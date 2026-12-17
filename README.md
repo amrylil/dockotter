@@ -1,0 +1,169 @@
+# DockPilot
+
+**DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
+
+> **Status Saat Ini:** `v0.2.0` (Tahap 0 & Tahap 1 selesai — Core Foundation, Auth Session, Host Metrics, CRUD Projects, dan Encrypted Env Vault).
+
+---
+
+## Fitur Utama
+
+* **Ringan & Single-Binary:** Dibangun dengan Go (`CGO_ENABLED=0`), SQLite (WAL mode), dan frontend React yang di-embed via `//go:embed` (pada rilis `v1.0.0`).
+* **3 Mode Deployment (Per Project):**
+  * **`build`** — `git pull` + inject `.env` + `docker compose build` + `up -d` (untuk server dengan CPU/RAM lega).
+  * **`pull`** — `docker compose pull` dari GHCR / Docker Hub / Private Registry + `up -d` (untuk VM hemat RAM & rollback cepat).
+  * **`upload`** — Upload tarball `.tar`/`.tar.gz` hasil `docker save` (termasuk dukungan **chunked upload** untuk menembus batas 100 MB Cloudflare Tunnel) + `docker load` + `up -d` (untuk server terisolasi / air-gapped).
+* **Encrypted Secrets Vault:** Enkripsi **AES-256-GCM** dengan nonce acak per record untuk `.env`, token Git, dan password registry.
+* **Unified Observability (SSE):** Pantau live build logs, container logs (`stdout`/`stderr`), dan file-based application logs seperti `storage/logs/laravel.log` (lengkap dengan pengelompokan stack trace multi-baris).
+* **Single-Server First, Multi-Server Ready:** Kontrak `Executor` memisahkan Control Plane dari mesin eksekusi untuk ekspansi ke mode outbound WebSocket Agent di `v2.0.0`.
+
+---
+
+## Tech Stack
+
+| Layer | Teknologi |
+| --- | --- |
+| **Backend & Runner** | Go (1.22+, static build `CGO_ENABLED=0`) |
+| **HTTP Router** | `github.com/go-chi/chi/v5` |
+| **Database** | SQLite via `modernc.org/sqlite` (WAL mode, foreign keys, busy timeout) |
+| **Enkripsi & Auth** | AES-256-GCM, `bcrypt`, HttpOnly Session Cookie (`dockpilot_session`) |
+| **Host Monitoring** | `github.com/shirou/gopsutil/v4` |
+| **Docker & Logs** | Docker Go SDK + `docker compose` CLI + SSE *(planned `v0.3.0`–`v0.5.0`)* |
+| **Web UI** | React + Vite + TypeScript + Tailwind CSS *(planned `v1.0.0`)* |
+
+---
+
+## Roadmap & Status Progres (SemVer)
+
+DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MINOR.PATCH`):
+
+| Tahap | Versi | Milestone | Status | Issue |
+| --- | --- | --- | --- | --- |
+| **Tahap 0** | `v0.1.0` | Core Foundation (Config, AES-256-GCM Crypto, SQLite WAL & Migrations, Healthcheck, Version Info) | ✅ Selesai | — |
+| **Tahap 1** | `v0.2.0` | Auth Session Cookie + Rate Limiter, Host Metrics, CRUD Projects & Encrypted Env Vault | ✅ Selesai | — |
+| **Tahap 2** | `v0.3.0` | Integrasi Docker Engine SDK, Compose CLI Wrapper, Atomic `.env` & Abstraksi `Executor` | 🚧 Planned | [#1](https://github.com/amrylil/dockpilot/issues/1) |
+| **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | 🚧 Planned | [#2](https://github.com/amrylil/dockpilot/issues/2) |
+| **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | 🚧 Planned | [#3](https://github.com/amrylil/dockpilot/issues/3) |
+| **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | 🚧 Planned | [#4](https://github.com/amrylil/dockpilot/issues/4) |
+| **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | 🚧 Planned | [#5](https://github.com/amrylil/dockpilot/issues/5) |
+
+---
+
+## Quick Start (Local Development)
+
+### Prasyarat
+* **Go** 1.22+ (dikembangkan pada Go 1.27)
+* **Docker Engine** & **Docker Compose** (diperlukan mulai Tahap 2)
+* `make` dan `openssl`
+
+### Menjalankan Secara Lokal
+
+1. Clone repository dan salin konfigurasi environment:
+   ```bash
+   git clone https://github.com/amrylil/dockpilot.git
+   cd dockpilot
+   cp .env.example .env
+   ```
+
+2. Generate `PANEL_MASTER_KEY` (32-byte hex) dan isi ke `.env`:
+   ```bash
+   openssl rand -hex 32
+   ```
+
+3. Muat environment variables dan jalankan server:
+   ```bash
+   set -a && source .env && set +a
+   make dev
+   ```
+
+4. Verifikasi endpoint healthcheck:
+   ```bash
+   curl -s http://localhost:8080/api/health
+   ```
+
+### Perintah `Makefile`
+
+```bash
+make dev     # Jalankan server development dengan metadata versi via -ldflags
+make test    # Jalankan seluruh unit & integration test (go test -v -race ./...)
+make lint    # Jalankan go vet ./...
+make build   # Compile static binary ke bin/panel (CGO_ENABLED=0)
+make clean   # Hapus bin/ dan coverage.out
+```
+
+Cek metadata build pada binary hasil compile:
+```bash
+./bin/panel version
+```
+
+---
+
+## Konfigurasi Environment Variables
+
+| Variable | Default | Wajib | Keterangan |
+| --- | --- | --- | --- |
+| `PANEL_PORT` | `8080` | Tidak | Port HTTP server control panel |
+| `PANEL_DB_PATH` | `./data/panel.db` | Tidak | Lokasi file database SQLite |
+| `PANEL_DATA_DIR` | `./data` | Tidak | Direktori penyimpanan runtime (`logs/`, `uploads/`) |
+| `PANEL_MASTER_KEY` | — | **Ya** | Kunci enkripsi AES-256-GCM 32-byte (64-char hex, base64, atau raw 32-byte) |
+| `PANEL_ALLOWED_BASE_DIR` | `/var/www` | Tidak | Direktori dasar allowlist untuk validasi `work_dir` & `custom_log_path` |
+| `PANEL_ADMIN_USER` | — | Opsional | Username admin awal (di-seed otomatis jika tabel `users` kosong) |
+| `PANEL_ADMIN_PASS` | — | Opsional | Password admin awal (wajib diisi berpasangan dengan `PANEL_ADMIN_USER`) |
+| `PANEL_COOKIE_SECURE` | `false` | Tidak | Set `true` di produksi HTTPS (misal di belakang Cloudflare Tunnel) |
+| `PANEL_SESSION_TTL` | `168h` | Tidak | Masa berlaku session login (contoh: `24h`, `168h`) |
+
+---
+
+## Endpoint API Saat Ini (`v0.2.0`)
+
+### Public
+* `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
+* `POST /api/auth/login` — Autentikasi username/password; menerbitkan HttpOnly session cookie `dockpilot_session` (dilengkapi rate limiter per-IP).
+* `POST /api/auth/logout` — Menghapus session di DB dan menghapus cookie.
+
+### Authenticated (membutuhkan cookie `dockpilot_session`)
+* `GET /api/auth/me` — Profil user yang sedang login.
+* `GET /api/host/metrics` — Statistik real-time CPU, RAM, Disk (`/` & `PANEL_DATA_DIR`), uptime, dan info OS.
+* `GET /api/projects` — Daftar seluruh project.
+* `POST /api/projects` — Tambah project baru (`build` / `pull` / `upload`) dengan validasi path & enkripsi secret.
+* `GET /api/projects/{id}` — Detail project.
+* `PUT /api/projects/{id}` — Update konfigurasi project (termasuk opsi `rotate_webhook_secret`, `clear_git_token`, `clear_registry_pass`).
+* `DELETE /api/projects/{id}` — Hapus project (beserta `env_vars` & `deployments` secara cascade).
+* `GET /api/projects/{id}/env` — Ambil daftar env var (`?reveal=true` untuk membuka nilai secret; default masked untuk `is_secret=true`).
+* `PUT /api/projects/{id}/env` — Simpan/ganti bulk env var secara transaksional & terenkripsi AES-256-GCM.
+
+---
+
+## Struktur Repository
+
+```text
+dockpilot/
+├── cmd/panel/main.go             # Entrypoint binary & graceful shutdown
+├── internal/
+│   ├── api/                      # HTTP router, auth, middleware, rate limiter, handlers, integration tests
+│   ├── config/                   # Loader & validator env PANEL_*
+│   ├── crypto/                   # Helper enkripsi AES-256-GCM & masking secret
+│   ├── db/                       # SQLite connector (WAL), embedded SQL migrations, query layer
+│   ├── metrics/                  # Host resource collector (gopsutil/v4)
+│   ├── version/                  # Build metadata (Version, Commit, BuildDate)
+│   ├── docker/                   # [Tahap 2] Docker SDK & Compose wrapper
+│   ├── executor/                 # [Tahap 2] Kontrak Executor (Local & Remote Agent)
+│   ├── runner/                   # [Tahap 3] Queue & eksekutor build/pull/upload/rollback
+│   ├── webhook/                  # [Tahap 3] Verifier webhook GitHub & GitLab
+│   └── logtail/                  # [Tahap 4] Container & file app log streamer/parser
+├── web/                          # [Tahap 5] Frontend React + Vite + Tailwind
+├── .env.example
+├── CHANGELOG.md
+├── Makefile
+├── PLAN.md
+└── blueprint-self-hosted-paas-ci-cd-control-panel-go.md
+```
+
+---
+
+## Referensi Dokumen
+
+* [Rencana Implementasi Detail (`PLAN.md`)](./PLAN.md)
+* [Blueprint Arsitektur (`blueprint-self-hosted-paas-ci-cd-control-panel-go.md`)](./blueprint-self-hosted-paas-ci-cd-control-panel-go.md)
+* [Riwayat Perubahan (`CHANGELOG.md`)](./CHANGELOG.md)
+* [Lisensi (`LICENSE`)](./LICENSE)
