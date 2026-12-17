@@ -120,53 +120,53 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
 **Tujuan:** Seluruh endpoint CRUD data dan statistik host berjalan aman di balik autentikasi session cookie.
 
 #### 1.1 Autentikasi & Session Management (`internal/api/auth.go`, `internal/api/middleware.go`)
-- [ ] Tambahkan migrasi/store session (tabel `sessions` di SQLite dengan `token_hash`, `user_id`, `expires_at` agar tetap persisten meski panel restart).
-- [ ] Implementasikan `POST /api/auth/login` (verifikasi `bcrypt`, set HttpOnly cookie `dockpilot_session`, `SameSite=Lax`, `Path=/`).
-- [ ] Implementasikan `POST /api/auth/logout` (hapus session dari DB dan expire cookie).
-- [ ] Implementasikan `GET /api/auth/me` (kembalikan profil user aktif tanpa `password_hash`).
-- [ ] Implementasikan middleware `RequireAuth` untuk melindungi seluruh endpoint privat `/api/*`.
-- [ ] Tambahkan rate limiter sederhana per-IP pada `POST /api/auth/login` untuk mencegah brute-force.
+- [x] Tambahkan migrasi/store session (tabel `sessions` di SQLite dengan `token_hash`, `user_id`, `expires_at` agar tetap persisten meski panel restart).
+- [x] Implementasikan `POST /api/auth/login` (verifikasi `bcrypt`, set HttpOnly cookie `dockpilot_session`, `SameSite=Lax`, `Path=/`).
+- [x] Implementasikan `POST /api/auth/logout` (hapus session dari DB dan expire cookie).
+- [x] Implementasikan `GET /api/auth/me` (kembalikan profil user aktif tanpa `password_hash`).
+- [x] Implementasikan middleware `RequireAuth` untuk melindungi seluruh endpoint privat `/api/*`.
+- [x] Tambahkan rate limiter sederhana per-IP pada `POST /api/auth/login` untuk mencegah brute-force.
 
 #### 1.2 Host Metrics Collector (`internal/metrics`)
-- [ ] Integrasikan `github.com/shirou/gopsutil/v4` (CPU, Mem, Disk, Host).
-- [ ] Kumpulkan metrik: CPU usage %, RAM (used, total, percent), Disk pada root `/` dan `PANEL_DATA_DIR` (used, total, percent), host uptime, hostname, OS/arch.
-- [ ] Tambahkan short-lived cache (1–2 detik) agar polling UI tidak membebani CPU.
-- [ ] Expose endpoint `GET /api/host/metrics`.
+- [x] Integrasikan `github.com/shirou/gopsutil/v4` (CPU, Mem, Disk, Host).
+- [x] Kumpulkan metrik: CPU usage %, RAM (used, total, percent), Disk pada root `/` dan `PANEL_DATA_DIR` (used, total, percent), host uptime, hostname, OS/arch.
+- [x] Tambahkan short-lived cache (1–2 detik) agar polling UI tidak membebani CPU.
+- [x] Expose endpoint `GET /api/host/metrics`.
 
 #### 1.3 CRUD Projects (`internal/db/projects.go`, `internal/api/projects.go`)
-- [ ] Implementasikan query layer DB & HTTP handlers:
+- [x] Implementasikan query layer DB & HTTP handlers:
   - `GET /api/projects`
   - `POST /api/projects`
   - `GET /api/projects/:id`
   - `PUT /api/projects/:id`
   - `DELETE /api/projects/:id`
-- [ ] Validasi input project:
+- [x] Validasi input project:
   - `name` wajib & unik; `slug` auto-generate dari `name` (atau divalidasi `^[a-z0-9][a-z0-9-]*$`) dan unik.
   - `deploy_mode` hanya `build` | `pull` | `upload`.
   - `log_parser_type` hanya `plain` | `laravel` | `json`.
   - `compose_file` default `docker-compose.yml` (cegah `..` keluar dari `work_dir`).
-- [ ] Validasi keamanan path (`work_dir` dan `custom_log_path`):
+- [x] Validasi keamanan path (`work_dir` dan `custom_log_path`):
   - Bersihkan dengan `filepath.Clean` & resolve symlink jika direktori/file sudah ada.
   - Tolak jika berada di luar `PANEL_ALLOWED_BASE_DIR` (cegah path traversal seperti `/etc/shadow`).
-- [ ] Auto-generate `webhook_secret` acak (32-byte hex) saat create (+ opsi rotate secret saat update).
-- [ ] Enkripsi `git_token_enc` dan `registry_pass_enc` menggunakan `internal/crypto` saat simpan; pada response `GET`, **jangan** kirim plaintext secret (kirim flag `has_git_token` dan `has_registry_pass`, dan pada `PUT` biarkan nilai lama jika field dikosongkan/tidak diubah).
+- [x] Auto-generate `webhook_secret` acak (32-byte hex) saat create (+ opsi rotate secret saat update).
+- [x] Enkripsi `git_token_enc` dan `registry_pass_enc` menggunakan `internal/crypto` saat simpan; pada response `GET`, **jangan** kirim plaintext secret (kirim flag `has_git_token` dan `has_registry_pass`, dan pada `PUT` biarkan nilai lama jika field dikosongkan/tidak diubah).
 
 #### 1.4 Encrypted Env Vars Vault (`internal/db/env_vars.go`, `internal/api/env_vars.go`)
-- [ ] Implementasikan `GET /api/projects/:id/env`:
+- [x] Implementasikan `GET /api/projects/:id/env`:
   - Kembalikan daftar env var terurut berdasarkan `key`.
   - Dekripsi `value_enc` untuk admin terautentikasi (dukung parameter `?reveal=true|false`; jika `false` dan `is_secret=1`, kembalikan nilai masked).
-- [ ] Implementasikan `PUT /api/projects/:id/env`:
+- [x] Implementasikan `PUT /api/projects/:id/env`:
   - Terima array `{ key, value, is_secret }` untuk bulk save/replace dalam **1 transaksi SQLite**.
   - Validasi nama key sesuai standar env (`^[A-Za-z_][A-Za-z0-9_]*$`).
   - Enkripsi setiap `value` ke `value_enc` dengan AES-256-GCM sebelum disimpan.
 
 #### Verifikasi Tahap 1 (`v0.2.0`)
-- [ ] Integration test Go (`httptest` + SQLite temp) mencakup:
+- [x] Integration test Go (`httptest` + SQLite temp) mencakup:
   - Login valid/invalid, akses endpoint tanpa cookie ditolak (`401`), logout membatalkan session.
   - `GET /api/host/metrics` mengembalikan angka valid.
   - Full CRUD project + penolakan path traversal (`work_dir=/etc`).
   - Simpan bulk env vars, pastikan di DB tersimpan terenkripsi, dan `GET` mengembalikan nilai terdekripsi dengan benar.
-- [ ] Update `CHANGELOG.md` dan buat Git tag `v0.2.0`.
+- [x] Update `CHANGELOG.md` dan buat Git tag `v0.2.0`.
 
 ---
 

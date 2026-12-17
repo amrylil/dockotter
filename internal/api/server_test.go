@@ -9,13 +9,17 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/metrics"
 	"github.com/amrylil/dockpilot/internal/version"
 )
 
 func TestHandleHealth(t *testing.T) {
-	database, err := db.Open(filepath.Join(t.TempDir(), "health.db"))
+	tmp := t.TempDir()
+	database, err := db.Open(filepath.Join(tmp, "health.db"))
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
@@ -25,8 +29,16 @@ func TestHandleHealth(t *testing.T) {
 		t.Fatalf("migrate db: %v", err)
 	}
 
+	cfg := &config.Config{
+		Port:           "8080",
+		DBPath:         filepath.Join(tmp, "health.db"),
+		DataDir:        tmp,
+		MasterKey:      make([]byte, 32),
+		AllowedBaseDir: tmp,
+		SessionTTL:     24 * time.Hour,
+	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := NewServer(database, logger)
+	srv := NewServer(database, cfg, metrics.NewCollector(tmp, time.Second), logger)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	rec := httptest.NewRecorder()

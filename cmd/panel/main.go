@@ -14,6 +14,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/api"
 	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/metrics"
 	"github.com/amrylil/dockpilot/internal/version"
 )
 
@@ -65,7 +66,8 @@ func main() {
 	}
 	cancel()
 
-	apiServer := api.NewServer(database, logger)
+	metricsCollector := metrics.NewCollector(cfg.DataDir, 1500*time.Millisecond)
+	apiServer := api.NewServer(database, cfg, metricsCollector, logger)
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiServer.Router(),

@@ -1,0 +1,356 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/amrylil/dockpilot/internal/crypto"
+	"github.com/amrylil/dockpilot/internal/db"
+)
+
+type projectPayload struct {
+	Name                string `json:"name"`
+	Slug                string `json:"slug"`
+	DeployMode          string `json:"deploy_mode"`
+	WorkDir             string `json:"work_dir"`
+	ComposeFile         string `json:"compose_file"`
+	GitRepoURL          string `json:"git_repo_url"`
+	GitBranch           string `json:"git_branch"`
+	GitToken            string `json:"git_token"`
+	ClearGitToken       bool   `json:"clear_git_token"`
+	RegistryURL         string `json:"registry_url"`
+	RegistryUser        string `json:"registry_user"`
+	RegistryPass        string `json:"registry_pass"`
+	ClearRegistryPass   bool   `json:"clear_registry_pass"`
+	ImageRef            string `json:"image_ref"`
+	CustomLogPath       string `json:"custom_log_path"`
+	LogParserType       string `json:"log_parser_type"`
+	NodeID              int64  `json:"node_id"`
+	RotateWebhookSecret bool   `json:"rotate_webhook_secret"`
+}
+
+type projectResponse struct {
+	ID              int64     `json:"id"`
+	Name            string    `json:"name"`
+	Slug            string    `json:"slug"`
+	DeployMode      string    `json:"deploy_mode"`
+	WorkDir         string    `json:"work_dir"`
+	ComposeFile     string    `json:"compose_file"`
+	GitRepoURL      string    `json:"git_repo_url"`
+	GitBranch       string    `json:"git_branch"`
+	HasGitToken     bool      `json:"has_git_token"`
+	WebhookSecret   string    `json:"webhook_secret"`
+	RegistryURL     string    `json:"registry_url"`
+	RegistryUser    string    `json:"registry_user"`
+	HasRegistryPass bool      `json:"has_registry_pass"`
+	ImageRef        string    `json:"image_ref"`
+	CustomLogPath   string    `json:"custom_log_path"`
+	LogParserType   string    `json:"log_parser_type"`
+	NodeID          int64     `json:"node_id"`
+	Status          string    `json:"status"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+func toProjectResponse(p *db.Project) projectResponse {
+	return projectResponse{
+		ID:              p.ID,
+		Name:            p.Name,
+		Slug:            p.Slug,
+		DeployMode:      p.DeployMode,
+		WorkDir:         p.WorkDir,
+		ComposeFile:     p.ComposeFile,
+		GitRepoURL:      p.GitRepoURL,
+		GitBranch:       p.GitBranch,
+		HasGitToken:     p.GitTokenEnc != "",
+		WebhookSecret:   p.WebhookSecret,
+		RegistryURL:     p.RegistryURL,
+		RegistryUser:    p.RegistryUser,
+		HasRegistryPass: p.RegistryPassEnc != "",
+		ImageRef:        p.ImageRef,
+		CustomLogPath:   p.CustomLogPath,
+		LogParserType:   p.LogParserType,
+		NodeID:          p.NodeID,
+		Status:          p.Status,
+		CreatedAt:       p.CreatedAt,
+		UpdatedAt:       p.UpdatedAt,
+	}
+}
+
+func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
+	projects, err := db.ListProjects(r.Context(), s.db)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Error("list projects failed", "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to list projects")
+		return
+	}
+
+	resp := make([]projectResponse, 0, len(projects))
+	for i := range projects {
+		resp = append(resp, toProjectResponse(&projects[i]))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"projects": resp,
+	})
+}
+
+func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
+	var req projectPayload
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request payload")
+		return
+	}
+
+	project, errMsg := s.validateAndBuildProject(&req, nil)
+	if errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	secret, err := generateRandomHex(32)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to generate webhook secret")
+		return
+	}
+	project.WebhookSecret = secret
+
+	created, err := db.CreateProject(r.Context(), s.db, project)
+	if err != nil {
+		if errors.Is(err, db.ErrConflict) {
+			writeError(w, http.StatusConflict, "project with the same name or slug already exists")
+			return
+		}
+		if s.logger != nil {
+			s.logger.Error("create project failed", "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to create project")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"project": toProjectResponse(created),
+	})
+}
+
+func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
+	id, err := parseIDParam(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid project id")
+		return
+	}
+
+	project, err := db.GetProjectByID(r.Context(), s.db, id)
+	if err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "project not found")
+			return
+		}
+		if s.logger != nil {
+			s.logger.Error("get project failed", "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to fetch project")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"project": toProjectResponse(project),
+	})
+}
+
+func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
+	id, err := parseIDParam(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid project id")
+		return
+	}
+
+	existing, err := db.GetProjectByID(r.Context(), s.db, id)
+	if err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "project not found")
+			return
+		}
+		if s.logger != nil {
+			s.logger.Error("lookup project for update failed", "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to fetch project")
+		return
+	}
+
+	var req projectPayload
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request payload")
+		return
+	}
+
+	updatedModel, errMsg := s.validateAndBuildProject(&req, existing)
+	if errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+	updatedModel.ID = existing.ID
+	updatedModel.WebhookSecret = existing.WebhookSecret
+
+	if req.RotateWebhookSecret {
+		secret, err := generateRandomHex(32)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to rotate webhook secret")
+			return
+		}
+		updatedModel.WebhookSecret = secret
+	}
+
+	updated, err := db.UpdateProject(r.Context(), s.db, updatedModel)
+	if err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "project not found")
+			return
+		}
+		if errors.Is(err, db.ErrConflict) {
+			writeError(w, http.StatusConflict, "project with the same name or slug already exists")
+			return
+		}
+		if s.logger != nil {
+			s.logger.Error("update project failed", "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to update project")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"project": toProjectResponse(updated),
+	})
+}
+
+func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
+	id, err := parseIDParam(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid project id")
+		return
+	}
+
+	if err := db.DeleteProject(r.Context(), s.db, id); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "project not found")
+			return
+		}
+		if s.logger != nil {
+			s.logger.Error("delete project failed", "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to delete project")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func (s *Server) validateAndBuildProject(req *projectPayload, existing *db.Project) (*db.Project, string) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, "name is required"
+	}
+
+	slug := strings.TrimSpace(req.Slug)
+	if slug == "" {
+		slug = slugify(name)
+	}
+	if !validSlug(slug) {
+		return nil, "slug must match ^[a-z0-9][a-z0-9-]{0,62}$"
+	}
+
+	deployMode := strings.TrimSpace(req.DeployMode)
+	if !validDeployMode(deployMode) {
+		return nil, "deploy_mode must be one of: build, pull, upload"
+	}
+
+	workDir, err := validateAllowedPath(s.cfg.AllowedBaseDir, req.WorkDir)
+	if err != nil {
+		return nil, "invalid work_dir: " + err.Error()
+	}
+
+	composeFile, err := validateComposeFile(req.ComposeFile)
+	if err != nil {
+		return nil, err.Error()
+	}
+
+	gitBranch := strings.TrimSpace(req.GitBranch)
+	if gitBranch == "" {
+		gitBranch = "main"
+	}
+
+	logParserType := strings.TrimSpace(req.LogParserType)
+	if logParserType == "" {
+		logParserType = "plain"
+	}
+	if !validLogParserType(logParserType) {
+		return nil, "log_parser_type must be one of: plain, laravel, json"
+	}
+
+	customLogPath := strings.TrimSpace(req.CustomLogPath)
+	if customLogPath != "" {
+		validatedLogPath, err := validateAllowedPath(s.cfg.AllowedBaseDir, customLogPath)
+		if err != nil {
+			return nil, "invalid custom_log_path: " + err.Error()
+		}
+		customLogPath = validatedLogPath
+	}
+
+	nodeID := req.NodeID
+	if nodeID <= 0 {
+		if existing != nil && existing.NodeID > 0 {
+			nodeID = existing.NodeID
+		} else {
+			nodeID = 1
+		}
+	}
+
+	var gitTokenEnc string
+	if existing != nil {
+		gitTokenEnc = existing.GitTokenEnc
+	}
+	if req.ClearGitToken {
+		gitTokenEnc = ""
+	} else if req.GitToken != "" {
+		enc, err := crypto.Encrypt(req.GitToken, s.cfg.MasterKey)
+		if err != nil {
+			return nil, "failed to encrypt git_token"
+		}
+		gitTokenEnc = enc
+	}
+
+	var registryPassEnc string
+	if existing != nil {
+		registryPassEnc = existing.RegistryPassEnc
+	}
+	if req.ClearRegistryPass {
+		registryPassEnc = ""
+	} else if req.RegistryPass != "" {
+		enc, err := crypto.Encrypt(req.RegistryPass, s.cfg.MasterKey)
+		if err != nil {
+			return nil, "failed to encrypt registry_pass"
+		}
+		registryPassEnc = enc
+	}
+
+	return &db.Project{
+		Name:            name,
+		Slug:            slug,
+		DeployMode:      deployMode,
+		WorkDir:         workDir,
+		ComposeFile:     composeFile,
+		GitRepoURL:      strings.TrimSpace(req.GitRepoURL),
+		GitBranch:       gitBranch,
+		GitTokenEnc:     gitTokenEnc,
+		RegistryURL:     strings.TrimSpace(req.RegistryURL),
+		RegistryUser:    strings.TrimSpace(req.RegistryUser),
+		RegistryPassEnc: registryPassEnc,
+		ImageRef:        strings.TrimSpace(req.ImageRef),
+		CustomLogPath:   customLogPath,
+		LogParserType:   logParserType,
+		NodeID:          nodeID,
+	}, ""
+}

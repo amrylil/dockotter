@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-17
+
+### Added
+- Persistent SQLite session authentication (`internal/db/auth.go`, `internal/api/auth.go`, `internal/api/middleware.go`) with HttpOnly cookies (`dockpilot_session`), `RequireAuth` middleware, and per-IP login rate limiting (`internal/api/ratelimit.go`).
+- Host resource metrics collector (`internal/metrics`) via `gopsutil/v4` with short-lived caching and `GET /api/host/metrics`.
+- Full Projects CRUD (`internal/db/projects.go`, `internal/api/projects.go`) with slug generation, path-traversal and symlink-escape validation (`internal/api/validate.go`), automatic `webhook_secret` generation/rotation, and AES-256-GCM encryption for `git_token` and `registry_pass`.
+- Encrypted Environment Variables Vault (`internal/db/env_vars.go`, `internal/api/env_vars.go`) supporting bulk transactional updates (`PUT /api/projects/:id/env`) and masked/revealed retrieval (`GET /api/projects/:id/env`).
+- End-to-end API integration tests (`internal/api/integration_test.go`) and metrics unit tests (`internal/metrics/metrics_test.go`).
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
