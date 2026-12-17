@@ -1,0 +1,24 @@
+# Build artifacts
+bin/
+*.exe
+*.out
+coverage.out
+
+# Runtime & database files
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Local environment files
+.env
+.env.local
+
+# Frontend artifacts
+web/node_modules/
+web/dist/
+
+# Editor / OS files
+.DS_Store
+.idea/
+.vscode/
