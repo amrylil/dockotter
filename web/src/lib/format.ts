@@ -21,7 +21,7 @@ export function formatUptime(seconds: number): string {
 }
 
 export function formatDateTime(iso?: string): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString(undefined, {
@@ -35,10 +35,10 @@ export function formatDateTime(iso?: string): string {
 }
 
 export function formatDuration(startIso?: string, endIso?: string): string {
-  if (!startIso) return '—';
+  if (!startIso) return '-';
   const start = new Date(startIso).getTime();
   const end = endIso ? new Date(endIso).getTime() : Date.now();
-  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return '—';
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return '-';
   const sec = Math.round((end - start) / 1000);
   if (sec < 60) return `${sec}s`;
   const m = Math.floor(sec / 60);
