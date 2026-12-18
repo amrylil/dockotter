@@ -14,6 +14,8 @@ import (
 	"github.com/amrylil/dockpilot/internal/api"
 	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
 	"github.com/amrylil/dockpilot/internal/version"
 )
@@ -66,8 +68,21 @@ func main() {
 	}
 	cancel()
 
+	dockerClient, err := docker.NewClient()
+	if err != nil {
+		logger.Warn("failed to initialize docker client; container operations disabled", "error", err)
+		dockerClient = nil
+	} else {
+		defer func() {
+			if closeErr := dockerClient.Close(); closeErr != nil {
+				logger.Error("failed to close docker client", "error", closeErr)
+			}
+		}()
+	}
+
 	metricsCollector := metrics.NewCollector(cfg.DataDir, 1500*time.Millisecond)
-	apiServer := api.NewServer(database, cfg, metricsCollector, logger)
+	localExec := executor.NewLocalExecutor(dockerClient, metricsCollector)
+	apiServer := api.NewServer(database, cfg, localExec, logger)
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiServer.Router(),

@@ -175,41 +175,41 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
 **Tujuan:** Panel dapat membaca status container live dan mengontrol lifecycle stack Docker Compose dengan aman.
 
 #### 2.1 Abstraksi Interface `Executor` (`internal/executor`)
-- [ ] Definisikan Go interface `Executor` sebagai kontrak abstrak antara Control Plane dan mesin eksekusi:
+- [x] Definisikan Go interface `Executor` sebagai kontrak abstrak antara Control Plane dan mesin eksekusi:
   - `ListContainers(ctx, projectSlug)`
   - `ProjectAction(ctx, project, action)`
   - `WriteEnvFile(ctx, workDir, envVars)`
   - `ComposeBuild`, `ComposePull`, `ComposeUp`, `LoadImage`
   - `StreamContainerLogs`, `StreamFileLogs`
   - `HostMetrics(ctx)`
-- [ ] Implementasikan `LocalExecutor` untuk v1.0 yang mendelegasikan ke `internal/docker`, `internal/logtail`, dan `internal/metrics`.
+- [x] Implementasikan `LocalExecutor` untuk v1.0 yang mendelegasikan ke `internal/docker`, `internal/logtail`, dan `internal/metrics`.
 
 #### 2.2 Docker SDK Client Wrapper (`internal/docker/client.go`)
-- [ ] Inisialisasi Docker Go SDK client (`client.FromEnv` + `WithAPIVersionNegotiation()`).
-- [ ] Implementasikan `ListProjectContainers(ctx, slug string)`:
+- [x] Inisialisasi Docker Go SDK client (`client.FromEnv` + `WithAPIVersionNegotiation()`).
+- [x] Implementasikan `ListProjectContainers(ctx, slug string)`:
   - Filter container dengan label `com.docker.compose.project=<slug>` (`All: true` agar container yang stopped/exited tetap terlihat).
   - Kembalikan informasi terstruktur: `id`, `name`, `service`, `image`, `state` (`running`/`exited`/`restarting`), `status`, `ports`, `created_at`.
-- [ ] Perkaya response `GET /api/projects` dan `GET /api/projects/:id` dengan daftar container live & ringkasan status.
+- [x] Perkaya response `GET /api/projects` dan `GET /api/projects/:id` dengan daftar container live & ringkasan status.
 
 #### 2.3 Container & Stack Control (`internal/docker/actions.go`, `internal/api/actions.go`)
-- [ ] Implementasikan endpoint `POST /api/projects/:id/actions/:action` untuk action `start`, `stop`, `restart` (tolak action lain dengan `400`).
-- [ ] Jalankan `docker compose -p <slug> -f <compose_file> start|stop|restart` di `work_dir` (validasi keberadaan `work_dir` dan `compose_file`).
-- [ ] Perbarui status di tabel `projects` (`running` / `idle` / `error`) sesuai hasil eksekusi dan state container aktual.
+- [x] Implementasikan endpoint `POST /api/projects/:id/actions/:action` untuk action `start`, `stop`, `restart` (tolak action lain dengan `400`).
+- [x] Jalankan `docker compose -p <slug> -f <compose_file> start|stop|restart` di `work_dir` (validasi keberadaan `work_dir` dan `compose_file`).
+- [x] Perbarui status di tabel `projects` (`running` / `idle` / `error`) sesuai hasil eksekusi dan state container aktual.
 
 #### 2.4 Compose CLI Runner & Atomic `.env` Writer (`internal/docker/compose.go`, `internal/docker/envfile.go`)
-- [ ] Implementasikan wrapper `os/exec` untuk `docker compose -p <slug> -f <compose_file> <args...>`:
+- [x] Implementasikan wrapper `os/exec` untuk `docker compose -p <slug> -f <compose_file> <args...>`:
   - Set `cmd.Dir = project.WorkDir`.
   - Stream `stdout` dan `stderr` line-by-line secara bersamaan ke callback/writer tanpa deadlock buffer.
   - Dukung pembatalan/timeout via `context.Context`.
-- [ ] Implementasikan generator `work_dir/.env`:
+- [x] Implementasikan generator `work_dir/.env`:
   - Dekripsi seluruh `env_vars` project dari DB.
   - Format & escape nilai dengan aman (tangani spasi, tanda kutip, `#`, `$`, dan `\n`).
   - Tulis ke file temporary di `work_dir`, set permission `0600`, lalu lakukan atomic `os.Rename` ke `work_dir/.env`.
 
 #### Verifikasi Tahap 2 (`v0.3.0`)
-- [ ] Unit test formatter `.env` (karakter khusus, permission `0600`, atomic rename).
-- [ ] Uji integrasi terhadap dummy `docker-compose.yml` lokal (misal container ringan `alpine`/`nginx:alpine`): verifikasi `GET /api/projects/:id` menampilkan container live, dan `start`/`stop`/`restart` via API mengubah state container di Docker.
-- [ ] Update `CHANGELOG.md` dan buat Git tag `v0.3.0`.
+- [x] Unit test formatter `.env` (karakter khusus, permission `0600`, atomic rename).
+- [x] Uji integrasi terhadap dummy `docker-compose.yml` lokal (misal container ringan `alpine`/`nginx:alpine`): verifikasi `GET /api/projects/:id` menampilkan container live, dan `start`/`stop`/`restart` via API mengubah state container di Docker.
+- [x] Update `CHANGELOG.md` dan buat Git tag `v0.3.0`.
 
 ---
 

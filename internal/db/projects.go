@@ -240,6 +240,24 @@ func ProjectExists(ctx context.Context, database *sql.DB, id int64) (bool, error
 	return count > 0, nil
 }
 
+// UpdateProjectStatus updates the runtime status and updated_at timestamp of a project.
+func UpdateProjectStatus(ctx context.Context, database *sql.DB, id int64, status string) error {
+	res, err := database.ExecContext(ctx, `
+		UPDATE projects SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
+	`, status, id)
+	if err != nil {
+		return fmt.Errorf("update project status: %w", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check updated project status rows: %w", err)
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func defaultString(val, fallback string) string {
 	if val == "" {
 		return fallback

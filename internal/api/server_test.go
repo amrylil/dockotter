@@ -13,6 +13,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
 	"github.com/amrylil/dockpilot/internal/version"
 )
@@ -38,7 +39,8 @@ func TestHandleHealth(t *testing.T) {
 		SessionTTL:     24 * time.Hour,
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := NewServer(database, cfg, metrics.NewCollector(tmp, time.Second), logger)
+	exec := executor.NewLocalExecutor(nil, metrics.NewCollector(tmp, time.Second))
+	srv := NewServer(database, cfg, exec, logger)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	rec := httptest.NewRecorder()

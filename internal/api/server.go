@@ -14,7 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/amrylil/dockpilot/internal/config"
-	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/executor"
 )
 
 const maxJSONBodyBytes = 1 << 20 // 1 MiB
@@ -24,18 +24,18 @@ type Server struct {
 	router       chi.Router
 	db           *sql.DB
 	cfg          *config.Config
-	metrics      *metrics.Collector
+	exec         executor.Executor
 	logger       *slog.Logger
 	loginLimiter *ipRateLimiter
 }
 
 // NewServer constructs a configured HTTP router with security headers, auth, and API endpoints.
-func NewServer(database *sql.DB, cfg *config.Config, metricsCollector *metrics.Collector, logger *slog.Logger) *Server {
+func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, logger *slog.Logger) *Server {
 	s := &Server{
 		router:       chi.NewRouter(),
 		db:           database,
 		cfg:          cfg,
-		metrics:      metricsCollector,
+		exec:         exec,
 		logger:       logger,
 		loginLimiter: newIPRateLimiter(10, time.Minute),
 	}
@@ -63,6 +63,8 @@ func NewServer(database *sql.DB, cfg *config.Config, metricsCollector *metrics.C
 		r.Get("/api/projects/{id}", s.handleGetProject)
 		r.Put("/api/projects/{id}", s.handleUpdateProject)
 		r.Delete("/api/projects/{id}", s.handleDeleteProject)
+
+		r.Post("/api/projects/{id}/actions/{action}", s.handleProjectAction)
 
 		r.Get("/api/projects/{id}/env", s.handleGetProjectEnv)
 		r.Put("/api/projects/{id}/env", s.handlePutProjectEnv)

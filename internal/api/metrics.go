@@ -5,12 +5,12 @@ import (
 )
 
 func (s *Server) handleHostMetrics(w http.ResponseWriter, r *http.Request) {
-	if s.metrics == nil {
-		writeError(w, http.StatusServiceUnavailable, "metrics collector unavailable")
+	if s.exec == nil {
+		writeError(w, http.StatusServiceUnavailable, "executor unavailable")
 		return
 	}
 
-	snap, err := s.metrics.Collect(r.Context())
+	snap, err := s.exec.HostMetrics(r.Context())
 	if err != nil {
 		if s.logger != nil {
 			s.logger.Error("collect host metrics failed", "error", err)

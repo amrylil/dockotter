@@ -2,7 +2,7 @@
 
 **DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
 
-> **Status Saat Ini:** `v0.2.0` (Tahap 0 & Tahap 1 selesai — Core Foundation, Auth Session, Host Metrics, CRUD Projects, dan Encrypted Env Vault).
+> **Status Saat Ini:** `v0.3.0` (Tahap 0 – Tahap 2 selesai — Core Foundation, Auth Session, Host Metrics, CRUD Projects, Encrypted Env Vault, Docker Engine SDK, Compose Wrapper & Abstraksi `Executor`).
 
 ---
 
@@ -28,7 +28,7 @@
 | **Database** | SQLite via `modernc.org/sqlite` (WAL mode, foreign keys, busy timeout) |
 | **Enkripsi & Auth** | AES-256-GCM, `bcrypt`, HttpOnly Session Cookie (`dockpilot_session`) |
 | **Host Monitoring** | `github.com/shirou/gopsutil/v4` |
-| **Docker & Logs** | Docker Go SDK + `docker compose` CLI + SSE *(planned `v0.3.0`–`v0.5.0`)* |
+| **Docker & Logs** | Docker Go SDK + `docker compose` CLI (`v0.3.0`), SSE log streaming *(planned `v0.5.0`)* |
 | **Web UI** | React + Vite + TypeScript + Tailwind CSS *(planned `v1.0.0`)* |
 
 ---
@@ -41,7 +41,7 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | --- | --- | --- | --- | --- |
 | **Tahap 0** | `v0.1.0` | Core Foundation (Config, AES-256-GCM Crypto, SQLite WAL & Migrations, Healthcheck, Version Info) | ✅ Selesai | — |
 | **Tahap 1** | `v0.2.0` | Auth Session Cookie + Rate Limiter, Host Metrics, CRUD Projects & Encrypted Env Vault | ✅ Selesai | [#6](https://github.com/amrylil/dockpilot/issues/6) |
-| **Tahap 2** | `v0.3.0` | Integrasi Docker Engine SDK, Compose CLI Wrapper, Atomic `.env` & Abstraksi `Executor` | 🚧 Planned | [#1](https://github.com/amrylil/dockpilot/issues/1) |
+| **Tahap 2** | `v0.3.0` | Integrasi Docker Engine SDK, Compose CLI Wrapper, Atomic `.env` & Abstraksi `Executor` | ✅ Selesai | [#1](https://github.com/amrylil/dockpilot/issues/1) |
 | **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | 🚧 Planned | [#2](https://github.com/amrylil/dockpilot/issues/2) |
 | **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | 🚧 Planned | [#3](https://github.com/amrylil/dockpilot/issues/3) |
 | **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | 🚧 Planned | [#4](https://github.com/amrylil/dockpilot/issues/4) |
@@ -114,7 +114,7 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API Saat Ini (`v0.2.0`)
+## Endpoint API Saat Ini (`v0.3.0`)
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
@@ -124,11 +124,12 @@ Cek metadata build pada binary hasil compile:
 ### Authenticated (membutuhkan cookie `dockpilot_session`)
 * `GET /api/auth/me` — Profil user yang sedang login.
 * `GET /api/host/metrics` — Statistik real-time CPU, RAM, Disk (`/` & `PANEL_DATA_DIR`), uptime, dan info OS.
-* `GET /api/projects` — Daftar seluruh project.
+* `GET /api/projects` — Daftar seluruh project beserta status container live (`containers` & `container_summary`).
 * `POST /api/projects` — Tambah project baru (`build` / `pull` / `upload`) dengan validasi path & enkripsi secret.
-* `GET /api/projects/{id}` — Detail project.
+* `GET /api/projects/{id}` — Detail project beserta daftar container live (`containers` & `container_summary`).
 * `PUT /api/projects/{id}` — Update konfigurasi project (termasuk opsi `rotate_webhook_secret`, `clear_git_token`, `clear_registry_pass`).
 * `DELETE /api/projects/{id}` — Hapus project (beserta `env_vars` & `deployments` secara cascade).
+* `POST /api/projects/{id}/actions/{action}` — Jalankan aksi stack Docker Compose (`start`, `stop`, atau `restart`) dan sinkronkan status project.
 * `GET /api/projects/{id}/env` — Ambil daftar env var (`?reveal=true` untuk membuka nilai secret; default masked untuk `is_secret=true`).
 * `PUT /api/projects/{id}/env` — Simpan/ganti bulk env var secara transaksional & terenkripsi AES-256-GCM.
 

@@ -1,0 +1,83 @@
+package executor
+
+import (
+	"context"
+	"errors"
+
+	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/metrics"
+)
+
+// LocalExecutor implements Executor against the local host Docker daemon, filesystem, and OS metrics.
+type LocalExecutor struct {
+	docker  *docker.Client
+	metrics *metrics.Collector
+}
+
+// NewLocalExecutor constructs a LocalExecutor backed by the provided Docker client and metrics collector.
+func NewLocalExecutor(dockerClient *docker.Client, metricsCollector *metrics.Collector) *LocalExecutor {
+	return &LocalExecutor{
+		docker:  dockerClient,
+		metrics: metricsCollector,
+	}
+}
+
+func composeSpecFromProject(p *db.Project, extraEnv []string) docker.ComposeSpec {
+	composeFile := p.ComposeFile
+	if composeFile == "" {
+		composeFile = "docker-compose.yml"
+	}
+	return docker.ComposeSpec{
+		ProjectSlug: p.Slug,
+		WorkDir:     p.WorkDir,
+		ComposeFile: composeFile,
+		ExtraEnv:    extraEnv,
+	}
+}
+
+func (l *LocalExecutor) ListContainers(ctx context.Context, projectSlug string) ([]docker.ContainerInfo, error) {
+	if l.docker == nil {
+		return nil, ErrDockerUnavailable
+	}
+	return l.docker.ListProjectContainers(ctx, projectSlug)
+}
+
+func (l *LocalExecutor) ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error {
+	return docker.RunProjectAction(ctx, composeSpecFromProject(project, nil), action, onLine)
+}
+
+func (l *LocalExecutor) WriteEnvFile(_ context.Context, workDir string, vars []docker.EnvPair) (string, error) {
+	return docker.WriteEnvFileAtomic(workDir, vars)
+}
+
+func (l *LocalExecutor) ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
+	return docker.ComposeBuild(ctx, composeSpecFromProject(project, extraEnv), onLine)
+}
+
+func (l *LocalExecutor) ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
+	return docker.ComposePull(ctx, composeSpecFromProject(project, extraEnv), onLine)
+}
+
+func (l *LocalExecutor) ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error {
+	return docker.ComposeUp(ctx, composeSpecFromProject(project, extraEnv), noBuild, onLine)
+}
+
+func (l *LocalExecutor) LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error) {
+	return docker.LoadImage(ctx, tarPath, onLine)
+}
+
+func (l *LocalExecutor) StreamContainerLogs(_ context.Context, _, _ string, _ LogStreamOptions, _ func(line string)) error {
+	return ErrNotImplemented
+}
+
+func (l *LocalExecutor) StreamFileLogs(_ context.Context, _, _ string, _ LogStreamOptions, _ func(line string)) error {
+	return ErrNotImplemented
+}
+
+func (l *LocalExecutor) HostMetrics(ctx context.Context) (*metrics.Snapshot, error) {
+	if l.metrics == nil {
+		return nil, errors.New("metrics collector unavailable")
+	}
+	return l.metrics.Collect(ctx)
+}

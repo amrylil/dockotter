@@ -18,6 +18,8 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
 )
 
@@ -70,7 +72,8 @@ func setupTestEnv(t *testing.T) *testEnv {
 	}
 
 	collector := metrics.NewCollector(cfg.DataDir, time.Second)
-	srv := NewServer(database, cfg, collector, logger)
+	exec := executor.NewLocalExecutor(nil, collector)
+	srv := NewServer(database, cfg, exec, logger)
 
 	return &testEnv{
 		srv:         srv,
@@ -442,5 +445,196 @@ func TestEncryptedEnvVarsVault(t *testing.T) {
 	_ = json.Unmarshal(getReveal.Body.Bytes(), &revealBody)
 	if revealBody.EnvVars[1].Value != "super_db_pass_99" {
 		t.Fatalf("expected decrypted secret super_db_pass_99, got %q", revealBody.EnvVars[1].Value)
+	}
+}
+
+type mockExecutor struct {
+	executor.LocalExecutor
+	containers []docker.ContainerInfo
+	lastAction string
+	actionErr  error
+}
+
+func (m *mockExecutor) ListContainers(_ context.Context, _ string) ([]docker.ContainerInfo, error) {
+	return m.containers, nil
+}
+
+func (m *mockExecutor) ProjectAction(_ context.Context, _ *db.Project, action string, onLine func(string)) error {
+	m.lastAction = action
+	if onLine != nil {
+		onLine("mock executing " + action)
+	}
+	if m.actionErr != nil {
+		return m.actionErr
+	}
+	if action == "stop" {
+		m.containers = []docker.ContainerInfo{{ID: "c1", ShortID: "c1", Name: "web-1", Service: "web", State: "exited"}}
+	} else {
+		m.containers = []docker.ContainerInfo{{ID: "c1", ShortID: "c1", Name: "web-1", Service: "web", State: "running"}}
+	}
+	return nil
+}
+
+func TestProjectActionsValidationAndMockExecutor(t *testing.T) {
+	env := setupTestEnv(t)
+	mock := &mockExecutor{
+		LocalExecutor: *executor.NewLocalExecutor(nil, metrics.NewCollector(env.cfg.DataDir, time.Second)),
+	}
+	env.srv = NewServer(env.db, env.cfg, mock, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	cookie := env.loginAsAdmin(t)
+
+	workDir := filepath.Join(env.allowedBase, "action-app")
+	if err := os.MkdirAll(workDir, 0o750); err != nil {
+		t.Fatalf("mkdir workDir: %v", err)
+	}
+
+	createRec := env.doRequest(t, http.MethodPost, "/api/projects", map[string]any{
+		"name":        "Action App",
+		"deploy_mode": "build",
+		"work_dir":    workDir,
+	}, cookie)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create project: %d %s", createRec.Code, createRec.Body.String())
+	}
+	var createResp struct {
+		Project projectResponse `json:"project"`
+	}
+	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
+	pid := createResp.Project.ID
+
+	// Invalid action -> 400.
+	badAction := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/destroy", pid), nil, cookie)
+	if badAction.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid action, got %d", badAction.Code)
+	}
+
+	// Missing project -> 404.
+	missingProj := env.doRequest(t, http.MethodPost, "/api/projects/9999/actions/start", nil, cookie)
+	if missingProj.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for missing project, got %d", missingProj.Code)
+	}
+
+	// Missing compose file -> 400.
+	missingCompose := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/start", pid), nil, cookie)
+	if missingCompose.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for missing compose file, got %d %s", missingCompose.Code, missingCompose.Body.String())
+	}
+
+	// Create dummy docker-compose.yml and verify start -> stop -> restart.
+	if err := os.WriteFile(filepath.Join(workDir, "docker-compose.yml"), []byte("services:\n  web:\n    image: alpine:3.20\n"), 0o644); err != nil {
+		t.Fatalf("write compose file: %v", err)
+	}
+
+	startRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/start", pid), nil, cookie)
+	if startRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on start, got %d %s", startRec.Code, startRec.Body.String())
+	}
+	if !strings.Contains(startRec.Body.String(), `"status":"running"`) || mock.lastAction != "start" {
+		t.Fatalf("unexpected start response: %s", startRec.Body.String())
+	}
+
+	stopRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/stop", pid), nil, cookie)
+	if stopRec.Code != http.StatusOK || !strings.Contains(stopRec.Body.String(), `"status":"idle"`) {
+		t.Fatalf("unexpected stop response: %d %s", stopRec.Code, stopRec.Body.String())
+	}
+
+	restartRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/restart", pid), nil, cookie)
+	if restartRec.Code != http.StatusOK || !strings.Contains(restartRec.Body.String(), `"status":"running"`) {
+		t.Fatalf("unexpected restart response: %d %s", restartRec.Code, restartRec.Body.String())
+	}
+}
+
+func TestProjectActionsAndLiveContainersWithDocker(t *testing.T) {
+	cli, err := docker.NewClient()
+	if err != nil {
+		t.Skipf("docker client init failed: %v", err)
+	}
+	defer func() { _ = cli.Close() }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if err := cli.Ping(ctx); err != nil {
+		t.Skipf("docker daemon unavailable: %v", err)
+	}
+
+	var imageRef string
+	for _, candidate := range []string{"redis:7-alpine", "alpine:3.20", "busybox:latest"} {
+		if _, inspectErr := cli.Raw().ImageInspect(ctx, candidate); inspectErr == nil {
+			imageRef = candidate
+			break
+		}
+	}
+	if imageRef == "" {
+		t.Skip("no cached lightweight test image found locally")
+	}
+
+	env := setupTestEnv(t)
+	collector := metrics.NewCollector(env.cfg.DataDir, time.Second)
+	env.srv = NewServer(env.db, env.cfg, executor.NewLocalExecutor(cli, collector), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	cookie := env.loginAsAdmin(t)
+
+	slug := fmt.Sprintf("dockpilot-test-api-%d", time.Now().UnixNano())
+	workDir := filepath.Join(env.allowedBase, slug)
+	if err := os.MkdirAll(workDir, 0o750); err != nil {
+		t.Fatalf("mkdir workDir: %v", err)
+	}
+	composeBody := fmt.Sprintf("services:\n  web:\n    image: %s\n    command: [\"sh\", \"-c\", \"sleep 300\"]\n", imageRef)
+	if err := os.WriteFile(filepath.Join(workDir, "docker-compose.yml"), []byte(composeBody), 0o644); err != nil {
+		t.Fatalf("write docker-compose.yml: %v", err)
+	}
+
+	spec := docker.ComposeSpec{ProjectSlug: slug, WorkDir: workDir, ComposeFile: "docker-compose.yml"}
+	t.Cleanup(func() {
+		cleanCtx, cleanCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cleanCancel()
+		_ = docker.ComposeDown(cleanCtx, spec, true, nil)
+	})
+
+	createRec := env.doRequest(t, http.MethodPost, "/api/projects", map[string]any{
+		"name":        "Docker API Test",
+		"slug":        slug,
+		"deploy_mode": "pull",
+		"work_dir":    workDir,
+	}, cookie)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create project failed: %d %s", createRec.Code, createRec.Body.String())
+	}
+	var createResp struct {
+		Project projectResponse `json:"project"`
+	}
+	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
+	pid := createResp.Project.ID
+
+	if err := docker.ComposeUp(ctx, spec, true, nil); err != nil {
+		t.Fatalf("ComposeUp failed: %v", err)
+	}
+
+	// GET /api/projects/{id} should return 1 live running container.
+	getRec := env.doRequest(t, http.MethodGet, fmt.Sprintf("/api/projects/%d", pid), nil, cookie)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("GET project failed: %d %s", getRec.Code, getRec.Body.String())
+	}
+	var getResp struct {
+		Project projectResponse `json:"project"`
+	}
+	_ = json.Unmarshal(getRec.Body.Bytes(), &getResp)
+	if getResp.Project.ContainerSummary.Total != 1 || getResp.Project.ContainerSummary.Running != 1 {
+		t.Fatalf("expected 1 running container in GET /api/projects/{id}, got %+v", getResp.Project.ContainerSummary)
+	}
+
+	// Stop -> idle, Start -> running, Restart -> running.
+	stopRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/stop", pid), nil, cookie)
+	if stopRec.Code != http.StatusOK || !strings.Contains(stopRec.Body.String(), `"status":"idle"`) {
+		t.Fatalf("expected stop -> idle, got %d %s", stopRec.Code, stopRec.Body.String())
+	}
+
+	startRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/start", pid), nil, cookie)
+	if startRec.Code != http.StatusOK || !strings.Contains(startRec.Body.String(), `"status":"running"`) {
+		t.Fatalf("expected start -> running, got %d %s", startRec.Code, startRec.Body.String())
+	}
+
+	restartRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/restart", pid), nil, cookie)
+	if restartRec.Code != http.StatusOK || !strings.Contains(restartRec.Body.String(), `"status":"running"`) {
+		t.Fatalf("expected restart -> running, got %d %s", restartRec.Code, restartRec.Body.String())
 	}
 }

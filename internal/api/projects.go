@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/crypto"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/docker"
 )
 
 type projectPayload struct {
@@ -32,51 +34,78 @@ type projectPayload struct {
 }
 
 type projectResponse struct {
-	ID              int64     `json:"id"`
-	Name            string    `json:"name"`
-	Slug            string    `json:"slug"`
-	DeployMode      string    `json:"deploy_mode"`
-	WorkDir         string    `json:"work_dir"`
-	ComposeFile     string    `json:"compose_file"`
-	GitRepoURL      string    `json:"git_repo_url"`
-	GitBranch       string    `json:"git_branch"`
-	HasGitToken     bool      `json:"has_git_token"`
-	WebhookSecret   string    `json:"webhook_secret"`
-	RegistryURL     string    `json:"registry_url"`
-	RegistryUser    string    `json:"registry_user"`
-	HasRegistryPass bool      `json:"has_registry_pass"`
-	ImageRef        string    `json:"image_ref"`
-	CustomLogPath   string    `json:"custom_log_path"`
-	LogParserType   string    `json:"log_parser_type"`
-	NodeID          int64     `json:"node_id"`
-	Status          string    `json:"status"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID               int64                   `json:"id"`
+	Name             string                  `json:"name"`
+	Slug             string                  `json:"slug"`
+	DeployMode       string                  `json:"deploy_mode"`
+	WorkDir          string                  `json:"work_dir"`
+	ComposeFile      string                  `json:"compose_file"`
+	GitRepoURL       string                  `json:"git_repo_url"`
+	GitBranch        string                  `json:"git_branch"`
+	HasGitToken      bool                    `json:"has_git_token"`
+	WebhookSecret    string                  `json:"webhook_secret"`
+	RegistryURL      string                  `json:"registry_url"`
+	RegistryUser     string                  `json:"registry_user"`
+	HasRegistryPass  bool                    `json:"has_registry_pass"`
+	ImageRef         string                  `json:"image_ref"`
+	CustomLogPath    string                  `json:"custom_log_path"`
+	LogParserType    string                  `json:"log_parser_type"`
+	NodeID           int64                   `json:"node_id"`
+	Status           string                  `json:"status"`
+	Containers       []docker.ContainerInfo  `json:"containers"`
+	ContainerSummary docker.ContainerSummary `json:"container_summary"`
+	CreatedAt        time.Time               `json:"created_at"`
+	UpdatedAt        time.Time               `json:"updated_at"`
 }
 
-func toProjectResponse(p *db.Project) projectResponse {
-	return projectResponse{
-		ID:              p.ID,
-		Name:            p.Name,
-		Slug:            p.Slug,
-		DeployMode:      p.DeployMode,
-		WorkDir:         p.WorkDir,
-		ComposeFile:     p.ComposeFile,
-		GitRepoURL:      p.GitRepoURL,
-		GitBranch:       p.GitBranch,
-		HasGitToken:     p.GitTokenEnc != "",
-		WebhookSecret:   p.WebhookSecret,
-		RegistryURL:     p.RegistryURL,
-		RegistryUser:    p.RegistryUser,
-		HasRegistryPass: p.RegistryPassEnc != "",
-		ImageRef:        p.ImageRef,
-		CustomLogPath:   p.CustomLogPath,
-		LogParserType:   p.LogParserType,
-		NodeID:          p.NodeID,
-		Status:          p.Status,
-		CreatedAt:       p.CreatedAt,
-		UpdatedAt:       p.UpdatedAt,
+func toProjectResponse(p *db.Project, containers []docker.ContainerInfo) projectResponse {
+	if containers == nil {
+		containers = []docker.ContainerInfo{}
 	}
+	return projectResponse{
+		ID:               p.ID,
+		Name:             p.Name,
+		Slug:             p.Slug,
+		DeployMode:       p.DeployMode,
+		WorkDir:          p.WorkDir,
+		ComposeFile:      p.ComposeFile,
+		GitRepoURL:       p.GitRepoURL,
+		GitBranch:        p.GitBranch,
+		HasGitToken:      p.GitTokenEnc != "",
+		WebhookSecret:    p.WebhookSecret,
+		RegistryURL:      p.RegistryURL,
+		RegistryUser:     p.RegistryUser,
+		HasRegistryPass:  p.RegistryPassEnc != "",
+		ImageRef:         p.ImageRef,
+		CustomLogPath:    p.CustomLogPath,
+		LogParserType:    p.LogParserType,
+		NodeID:           p.NodeID,
+		Status:           p.Status,
+		Containers:       containers,
+		ContainerSummary: docker.SummarizeContainers(containers),
+		CreatedAt:        p.CreatedAt,
+		UpdatedAt:        p.UpdatedAt,
+	}
+}
+
+func (s *Server) listProjectContainersSafe(ctx context.Context, slug string) []docker.ContainerInfo {
+	if s.exec == nil {
+		return []docker.ContainerInfo{}
+	}
+	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	containers, err := s.exec.ListContainers(cctx, slug)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Warn("list project containers failed", "slug", slug, "error", err)
+		}
+		return []docker.ContainerInfo{}
+	}
+	if containers == nil {
+		return []docker.ContainerInfo{}
+	}
+	return containers
 }
 
 func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +120,8 @@ func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
 
 	resp := make([]projectResponse, 0, len(projects))
 	for i := range projects {
-		resp = append(resp, toProjectResponse(&projects[i]))
+		containers := s.listProjectContainersSafe(r.Context(), projects[i].Slug)
+		resp = append(resp, toProjectResponse(&projects[i], containers))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"projects": resp,
@@ -132,7 +162,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"project": toProjectResponse(created),
+		"project": toProjectResponse(created, nil),
 	})
 }
 
@@ -156,8 +186,9 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	containers := s.listProjectContainersSafe(r.Context(), project.Slug)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"project": toProjectResponse(project),
+		"project": toProjectResponse(project, containers),
 	})
 }
 
@@ -221,8 +252,9 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	containers := s.listProjectContainersSafe(r.Context(), updated.Slug)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"project": toProjectResponse(updated),
+		"project": toProjectResponse(updated, containers),
 	})
 }
 

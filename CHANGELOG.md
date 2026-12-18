@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-18
+
+### Added
+- `Executor` abstraction interface and `LocalExecutor` implementation (`internal/executor`) separating the control plane from host/Docker execution for future multi-server agent support.
+- Docker Engine Go SDK client wrapper (`internal/docker/client.go`, `internal/docker/types.go`) listing live project containers by `com.docker.compose.project=<slug>` label with container summary stats.
+- Streaming `docker compose -p <slug> -f <compose_file>` CLI runner (`internal/docker/compose.go`), `docker load` helper, and lifecycle stack actions (`internal/docker/actions.go`).
+- Atomic `.env` file formatter and writer (`internal/docker/envfile.go`) with special-character escaping and `0600` permissions.
+- `POST /api/projects/{id}/actions/{action}` endpoint (`internal/api/actions.go`) for `start`, `stop`, and `restart`, plus live `containers` & `container_summary` fields in `GET /api/projects` and `GET /api/projects/{id}` and `UpdateProjectStatus` helper (`internal/db/projects.go`).
+- Unit tests (`internal/docker/envfile_test.go`) and live Docker Compose integration tests (`internal/docker/docker_integration_test.go`, `internal/api/integration_test.go`).
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
