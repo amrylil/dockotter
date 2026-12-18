@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/amrylil/dockpilot/internal/agent"
 	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/runner"
@@ -26,6 +27,7 @@ type Server struct {
 	db           *sql.DB
 	cfg          *config.Config
 	exec         executor.Executor
+	hub          *agent.Hub
 	runner       *runner.Manager
 	uploads      *chunkUploadStore
 	logger       *slog.Logger
@@ -57,6 +59,7 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 	s.router.Post("/api/auth/logout", s.handleLogout)
 	s.router.Post("/api/webhooks/github/{slug}", s.handleGitHubWebhook)
 	s.router.Post("/api/webhooks/gitlab/{slug}", s.handleGitLabWebhook)
+	s.router.Get("/ws/agent", s.handleAgentWS)
 
 	// Authenticated routes
 	s.router.Group(func(r chi.Router) {
@@ -64,6 +67,11 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 
 		r.Get("/api/auth/me", s.handleMe)
 		r.Get("/api/host/metrics", s.handleHostMetrics)
+		r.Get("/api/nodes", s.handleListNodes)
+		r.Post("/api/nodes", s.handleCreateNode)
+		r.Post("/api/nodes/{id}/rotate-token", s.handleRotateNodeToken)
+		r.Delete("/api/nodes/{id}", s.handleDeleteNode)
+		r.Get("/api/nodes/{id}/metrics", s.handleNodeMetrics)
 
 		r.Get("/api/projects", s.handleListProjects)
 		r.Post("/api/projects", s.handleCreateProject)
@@ -92,6 +100,21 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 	s.router.NotFound(spa.ServeHTTP)
 
 	return s
+}
+
+// SetAgentHub attaches the remote WebSocket agent hub used for /ws/agent and /api/nodes endpoints.
+func (s *Server) SetAgentHub(hub *agent.Hub) {
+	s.hub = hub
+}
+
+func (s *Server) execForNode(nodeID int64) executor.Executor {
+	if nodeID <= 1 {
+		return s.exec
+	}
+	if resolver, ok := s.exec.(executor.NodeResolver); ok {
+		return resolver.ForNode(nodeID)
+	}
+	return s.exec
 }
 
 // Router returns the underlying http.Handler.

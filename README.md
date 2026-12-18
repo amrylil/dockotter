@@ -2,7 +2,7 @@
 
 **DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
 
-> **Status Saat Ini:** `v1.0.0` (Stable Release — Single-Server PaaS & CI/CD Control Panel lengkap dengan Embedded Web UI & Production Docker Packaging).
+> **Status Saat Ini:** `v2.0.0` (Multi-Server Agent Mode — Control Plane + Outbound WebSocket Worker Agents dengan Embedded Web UI & Production Docker Packaging).
 
 ---
 
@@ -15,7 +15,7 @@
   * **`upload`** — Upload tarball `.tar`/`.tar.gz` hasil `docker save` (termasuk dukungan **chunked upload** untuk menembus batas 100 MB Cloudflare Tunnel) + `docker load` + `up -d` (untuk server terisolasi / air-gapped).
 * **Encrypted Secrets Vault:** Enkripsi **AES-256-GCM** dengan nonce acak per record untuk `.env`, token Git, dan password registry.
 * **Unified Observability (SSE):** Pantau live build logs, container logs (`stdout`/`stderr`), dan file-based application logs seperti `storage/logs/laravel.log` (lengkap dengan pengelompokan stack trace multi-baris).
-* **Single-Server First, Multi-Server Ready:** Kontrak `Executor` memisahkan Control Plane dari mesin eksekusi untuk ekspansi ke mode outbound WebSocket Agent di `v2.0.0`.
+* **Single-Server First, Multi-Server Agent (`v2.0.0`):** Control Plane terhubung ke satu atau lebih worker VM di belakang NAT melalui outbound WebSocket (`panel server` + `panel agent`) dengan validasi SemVer `MAJOR`, RPC multiplexing, streaming log, dan chunked image upload.
 
 ---
 
@@ -45,7 +45,7 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | ✅ Selesai | [#2](https://github.com/amrylil/dockpilot/issues/2) |
 | **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | ✅ Selesai | [#3](https://github.com/amrylil/dockpilot/issues/3) |
 | **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | ✅ Selesai | [#4](https://github.com/amrylil/dockpilot/issues/4) |
-| **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | 🚧 Planned | [#5](https://github.com/amrylil/dockpilot/issues/5) |
+| **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | ✅ Selesai | [#5](https://github.com/amrylil/dockpilot/issues/5) |
 
 ---
 
@@ -106,6 +106,21 @@ Cek metadata build pada binary hasil compile:
    ```
 3. Panel listen di `127.0.0.1:8080` (siap di-expose lewat Cloudflare Tunnel atau reverse proxy HTTPS dengan `PANEL_COOKIE_SECURE=true`).
 
+### Multi-Server Agent Mode (`v2.0.0`)
+
+1. Buka halaman **Nodes** di Web UI (`POST /api/nodes`) untuk mendaftarkan worker baru dan salin `agent_token` serta perintah jalannya.
+2. Di server worker (meski di belakang NAT tanpa inbound port), jalankan binary yang sama dalam mode `agent` dengan Docker socket terpasang:
+   ```bash
+   dockpilot agent --server=https://panel.domain.com --token=AGENT_TOKEN --name=worker-1
+   ```
+   atau via container:
+   ```bash
+   docker run -d --name dockpilot-agent --restart unless-stopped \
+     -v /var/run/docker.sock:/var/run/docker.sock \
+     -v /var/www:/var/www \
+     dockpilot:v2.0.0 agent --server=http://panel-host:8080 --token=AGENT_TOKEN --name=worker-1
+   ```
+
 ---
 
 ## Konfigurasi Environment Variables
@@ -124,7 +139,7 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API (`v1.0.0`)
+## Endpoint API (`v2.0.0`)
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
@@ -155,6 +170,12 @@ Cek metadata build pada binary hasil compile:
 * `GET /api/projects/{id}/applog/stream` — Live SSE tail file log aplikasi (`plain` / `json` / `laravel` multi-line stack trace).
 * `GET /api/projects/{id}/env` — Ambil daftar env var (`?reveal=true` untuk membuka nilai secret; default masked untuk `is_secret=true`).
 * `PUT /api/projects/{id}/env` — Simpan/ganti bulk env var secara transaksional & terenkripsi AES-256-GCM.
+* `GET /api/nodes` — Daftar controller lokal dan worker node remote (`online`/`offline`, `agent_version`, `last_seen_at`).
+* `POST /api/nodes` — Daftarkan worker node baru dan terbitkan one-time `agent_token` + `install_command`.
+* `POST /api/nodes/{id}/rotate-token` — Putar ulang token agent worker dan putuskan sesi lama.
+* `DELETE /api/nodes/{id}` — Hapus worker node (melindungi node lokal `#1` dan node yang masih dipakai project).
+* `GET /api/nodes/{id}/metrics` & `GET /api/host/metrics?node_id=...` — Ambil telemetri host lokal atau remote node via WebSocket RPC.
+* `GET /ws/agent` — Endpoint outbound WebSocket worker agent (Bearer agent token + pengecekan SemVer `MAJOR`).
 
 ---
 
@@ -164,17 +185,18 @@ Cek metadata build pada binary hasil compile:
 dockpilot/
 ├── cmd/panel/main.go             # Entrypoint binary & graceful shutdown
 ├── internal/
+│   ├── agent/                    # WebSocket Hub, Outbound Client, RPC protocol, RemoteExecutor
 │   ├── api/                      # HTTP router, auth, middleware, rate limiter, handlers, integration tests
 │   ├── config/                   # Loader & validator env PANEL_*
 │   ├── crypto/                   # Helper enkripsi AES-256-GCM & masking secret
 │   ├── db/                       # SQLite connector (WAL), embedded SQL migrations, query layer
 │   ├── metrics/                  # Host resource collector (gopsutil/v4)
-│   ├── version/                  # Build metadata (Version, Commit, BuildDate)
-│   ├── docker/                   # [Tahap 2] Docker SDK & Compose wrapper
-│   ├── executor/                 # [Tahap 2] Kontrak Executor (Local & Remote Agent)
-│   ├── runner/                   # [Tahap 3] Queue & eksekutor build/pull/upload/rollback
-│   ├── webhook/                  # [Tahap 3] Verifier webhook GitHub & GitLab
-│   └── logtail/                  # [Tahap 4] Container & file app log streamer/parser
+│   ├── version/                  # Build metadata (Version, Commit, BuildDate) & SemVer compatibility
+│   ├── docker/                   # Docker SDK & Compose wrapper
+│   ├── executor/                 # Kontrak Executor & multi-node Resolver
+│   ├── runner/                   # Queue & eksekutor build/pull/upload/rollback
+│   ├── webhook/                  # Verifier webhook GitHub & GitLab
+│   └── logtail/                  # Container & file app log streamer/parser
 ├── web/                          # Embedded React + Vite + Tailwind Web UI (`//go:embed all:dist`)
 ├── .dockerignore
 ├── .env.example

@@ -1,0 +1,86 @@
+package executor
+
+import (
+	"context"
+
+	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/logtail"
+	"github.com/amrylil/dockpilot/internal/metrics"
+)
+
+// NodeResolver resolves the appropriate Executor for a target node ID (1 = local, >1 = remote agent).
+type NodeResolver interface {
+	ForNode(nodeID int64) Executor
+}
+
+// Resolver routes node 1 to the local executor and remote node IDs via a pluggable factory.
+// It also implements Executor directly by delegating to the local executor so existing callers keep working.
+type Resolver struct {
+	local       Executor
+	remoteBuild func(nodeID int64) Executor
+}
+
+// NewResolver builds a multi-node Executor resolver backed by local and optional remoteBuild factory.
+func NewResolver(local Executor, remoteBuild func(nodeID int64) Executor) *Resolver {
+	return &Resolver{
+		local:       local,
+		remoteBuild: remoteBuild,
+	}
+}
+
+// ForNode returns the local executor when nodeID <= 1, or a remote executor otherwise.
+func (r *Resolver) ForNode(nodeID int64) Executor {
+	if r == nil {
+		return nil
+	}
+	if nodeID <= 1 || r.remoteBuild == nil {
+		return r.local
+	}
+	return r.remoteBuild(nodeID)
+}
+
+func (r *Resolver) ListContainers(ctx context.Context, projectSlug string) ([]docker.ContainerInfo, error) {
+	return r.local.ListContainers(ctx, projectSlug)
+}
+
+func (r *Resolver) ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error {
+	return r.local.ProjectAction(ctx, project, action, onLine)
+}
+
+func (r *Resolver) WriteEnvFile(ctx context.Context, workDir string, vars []docker.EnvPair) (string, error) {
+	return r.local.WriteEnvFile(ctx, workDir, vars)
+}
+
+func (r *Resolver) ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
+	return r.local.ComposeBuild(ctx, project, extraEnv, onLine)
+}
+
+func (r *Resolver) ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
+	return r.local.ComposePull(ctx, project, extraEnv, onLine)
+}
+
+func (r *Resolver) ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error {
+	return r.local.ComposeUp(ctx, project, noBuild, extraEnv, onLine)
+}
+
+func (r *Resolver) LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error) {
+	return r.local.LoadImage(ctx, tarPath, onLine)
+}
+
+func (r *Resolver) StreamContainerLogs(ctx context.Context, projectSlug, containerID string, opts logtail.Options, onEvent func(logtail.LogEvent)) error {
+	return r.local.StreamContainerLogs(ctx, projectSlug, containerID, opts, onEvent)
+}
+
+func (r *Resolver) StreamFileLogs(ctx context.Context, filePath, parserType string, opts logtail.Options, onEvent func(logtail.LogEvent)) error {
+	return r.local.StreamFileLogs(ctx, filePath, parserType, opts, onEvent)
+}
+
+func (r *Resolver) HostMetrics(ctx context.Context) (*metrics.Snapshot, error) {
+	return r.local.HostMetrics(ctx)
+}
+
+var (
+	_ Executor     = (*Resolver)(nil)
+	_ NodeResolver = (*Resolver)(nil)
+)

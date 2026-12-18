@@ -12,9 +12,10 @@ import (
 )
 
 func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Deployment, imageTag string, log *DeploymentLogger) error {
+	exec := m.execForNode(project.NodeID)
 	var extraEnv []string
 
-	if project.RegistryURL != "" && project.RegistryUser != "" && project.RegistryPassEnc != "" {
+	if project.NodeID <= 1 && project.RegistryURL != "" && project.RegistryUser != "" && project.RegistryPassEnc != "" {
 		regPass, err := crypto.Decrypt(project.RegistryPassEnc, m.cfg.MasterKey)
 		if err != nil {
 			return fmt.Errorf("decrypt registry password: %w", err)
@@ -46,12 +47,12 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 	}
 
 	log.Log("Running docker compose pull")
-	if err := m.exec.ComposePull(ctx, project, extraEnv, log.Log); err != nil {
+	if err := exec.ComposePull(ctx, project, extraEnv, log.Log); err != nil {
 		return fmt.Errorf("docker compose pull: %w", err)
 	}
 
 	log.Log("Running docker compose up -d")
-	if err := m.exec.ComposeUp(ctx, project, true, extraEnv, log.Log); err != nil {
+	if err := exec.ComposeUp(ctx, project, true, extraEnv, log.Log); err != nil {
 		return fmt.Errorf("docker compose up: %w", err)
 	}
 

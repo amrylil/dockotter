@@ -5,6 +5,8 @@ import type {
   EnvVarItem,
   HealthInfo,
   HostMetrics,
+  NodeInfo,
+  CreateNodeResult,
   Project,
   ProjectPayload,
   User,
@@ -80,7 +82,28 @@ export const api = {
 
   getMe: () => apiFetch<{ user: User }>('/api/auth/me'),
 
-  getHostMetrics: () => apiFetch<HostMetrics>('/api/host/metrics'),
+  getHostMetrics: (nodeId?: number) =>
+    apiFetch<HostMetrics>(nodeId && nodeId > 1 ? `/api/host/metrics?node_id=${nodeId}` : '/api/host/metrics'),
+
+  listNodes: () => apiFetch<{ nodes: NodeInfo[] }>('/api/nodes'),
+
+  createNode: (name: string) =>
+    apiFetch<CreateNodeResult>('/api/nodes', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+
+  rotateNodeToken: (id: number | string) =>
+    apiFetch<CreateNodeResult>(`/api/nodes/${id}/rotate-token`, {
+      method: 'POST',
+    }),
+
+  deleteNode: (id: number | string) =>
+    apiFetch<{ status: string }>(`/api/nodes/${id}`, {
+      method: 'DELETE',
+    }),
+
+  getNodeMetrics: (id: number | string) => apiFetch<HostMetrics>(`/api/nodes/${id}/metrics`),
 
   listProjects: () => apiFetch<{ projects: Project[] }>('/api/projects'),
 

@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-19
+
+### Added
+- **Multi-Server Agent Mode (Outbound WebSocket)**:
+  - CLI subcommand split in `cmd/panel/main.go`: `panel server` (default control plane mode) and `panel agent --server=... --token=... [--name=...] [--data-dir=...]` (stateless worker mode without local SQLite or HTTP listener).
+  - WebSocket Hub & Outbound Client (`internal/agent/protocol.go`, `hub.go`, `client.go`) built on `github.com/gorilla/websocket` supporting multiplexed unary RPCs, streaming line/log channels, chunked tarball forwarding (`LoadImage`), context cancellation (`cancel` frames), ping/pong heartbeats with SQLite `last_seen_at`/`status` tracking, and exponential backoff auto-reconnect.
+  - `agent.RemoteExecutor` (`internal/agent/remote_executor.go`) and `executor.Resolver` (`internal/executor/resolver.go`) routing execution cleanly per `project.NodeID` across `api.Server` and `runner.Manager` (`build`, `pull`, `upload`, `rollback`, container actions, metrics, and SSE logs).
+  - SemVer `MAJOR` handshake compatibility checks (`ParseMajor`, `CompatibleMajor` in `internal/version/version.go`) rejecting incompatible agents with HTTP `426 Upgrade Required`.
+  - Node persistence & management API (`internal/db/nodes.go`, `internal/api/nodes.go`):
+    - `GET /api/nodes`, `POST /api/nodes` (issues one-time raw `agent_token` + copyable install command while storing SHA-256 hash), `POST /api/nodes/{id}/rotate-token`, `DELETE /api/nodes/{id}` (protects local node and prevents deleting nodes in use), `GET /api/nodes/{id}/metrics`, `GET /api/host/metrics?node_id=...`, and `GET /ws/agent`.
+  - Multi-Node Web UI (`web/src/pages/Nodes.tsx`, `Layout.tsx`, `ProjectForm.tsx`, `Settings.tsx`, `Overview.tsx`) for managing cluster nodes, viewing live remote telemetry, issuing/rotating agent tokens, and assigning projects to target nodes.
+- Unit & integration tests (`internal/version/version_test.go`, `internal/agent/agent_test.go`, `internal/api/nodes_test.go`).
+
 ## [1.0.0] - 2026-12-19
 
 ### Added

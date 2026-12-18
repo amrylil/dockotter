@@ -2,16 +2,18 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Check, Copy, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
-import type { DeployMode, LogParserType, Project } from '../lib/types';
+import type { DeployMode, LogParserType, NodeInfo, Project } from '../lib/types';
 
 export function Settings() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const [project, setProject] = useState<Project | null>(null);
+  const [nodes, setNodes] = useState<NodeInfo[]>([]);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [deployMode, setDeployMode] = useState<DeployMode>('build');
+  const [nodeId, setNodeId] = useState<number>(1);
   const [workDir, setWorkDir] = useState('');
   const [composeFile, setComposeFile] = useState('docker-compose.yml');
   const [gitRepoUrl, setGitRepoUrl] = useState('');
@@ -41,6 +43,7 @@ export function Settings() {
     setName(p.name);
     setSlug(p.slug);
     setDeployMode(p.deploy_mode);
+    setNodeId(p.node_id || 1);
     setWorkDir(p.work_dir);
     setComposeFile(p.compose_file || 'docker-compose.yml');
     setGitRepoUrl(p.git_repo_url || '');
@@ -55,6 +58,13 @@ export function Settings() {
     setCustomLogPath(p.custom_log_path || '');
     setLogParserType(p.log_parser_type || 'plain');
   };
+
+  useEffect(() => {
+    api
+      .listNodes()
+      .then((res) => setNodes(res.nodes ?? []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -91,6 +101,7 @@ export function Settings() {
         image_ref: imageRef.trim(),
         custom_log_path: customLogPath.trim(),
         log_parser_type: logParserType,
+        node_id: nodeId,
         rotate_webhook_secret: rotateSecret || undefined,
       });
       syncFromProject(res.project);
@@ -154,13 +165,27 @@ export function Settings() {
             </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-slate-300">Deploy Mode</span>
               <select value={deployMode} onChange={(e) => setDeployMode(e.target.value as DeployMode)} className={inputCls}>
                 <option value="build">build</option>
                 <option value="pull">pull</option>
                 <option value="upload">upload</option>
+              </select>
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-slate-300">Target Node</span>
+              <select value={nodeId} onChange={(e) => setNodeId(Number(e.target.value))} className={inputCls}>
+                {nodes.length === 0 ? (
+                  <option value={1}>local (controller)</option>
+                ) : (
+                  nodes.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.name} ({n.status})
+                    </option>
+                  ))
+                )}
               </select>
             </label>
             <label className="block space-y-1.5">

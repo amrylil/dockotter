@@ -15,11 +15,12 @@ import { ModeBadge, StatusBadge } from '../components/StatusBadge';
 import { UploadModal } from '../components/UploadModal';
 import { api } from '../lib/api';
 import { formatBytes, formatDateTime, formatUptime } from '../lib/format';
-import type { HostMetrics, Project } from '../lib/types';
+import type { HostMetrics, NodeInfo, Project } from '../lib/types';
 
 export function Overview() {
   const [metrics, setMetrics] = useState<HostMetrics | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [nodes, setNodes] = useState<NodeInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -29,8 +30,12 @@ export function Overview() {
 
   const loadProjects = async () => {
     try {
-      const res = await api.listProjects();
-      setProjects(res.projects ?? []);
+      const [projRes, nodesRes] = await Promise.all([
+        api.listProjects(),
+        api.listNodes().catch(() => ({ nodes: [] as NodeInfo[] })),
+      ]);
+      setProjects(projRes.projects ?? []);
+      setNodes(nodesRes.nodes ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load projects');
     } finally {
@@ -59,6 +64,14 @@ export function Overview() {
       window.clearInterval(timer);
     };
   }, []);
+
+  const nodeNames = useMemo(() => {
+    const map: Record<number, NodeInfo> = {};
+    for (const n of nodes) {
+      map[n.id] = n;
+    }
+    return map;
+  }, [nodes]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -212,6 +225,12 @@ export function Overview() {
                     </Link>
                     <ModeBadge mode={proj.deploy_mode} />
                     <StatusBadge status={proj.status} />
+                    {nodeNames[proj.node_id] && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                        <Server className="h-2.5 w-2.5 text-sky-400" />
+                        {nodeNames[proj.node_id].name}
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
                     <span className="font-mono text-slate-300">{proj.slug}</span>

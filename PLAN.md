@@ -394,29 +394,29 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
 **Tujuan:** Memungkinkan satu Control Plane mengelola banyak VM/server di belakang NAT melalui koneksi outbound WebSocket.
 
 #### 6.1 CLI Subcommand Split (`cmd/panel/main.go`)
-- [ ] Pecah entrypoint menjadi subcommand:
+- [x] Pecah entrypoint menjadi subcommand:
   - `panel server` (mode default: jalankan Web UI, DB, Webhook, WebSocket Hub).
   - `panel agent --server=wss://panel.domain.com/ws/agent --token=SECRET --name=node-2` (hanya jalankan Docker/Log/Metrics executor lokal dan koneksi outbound).
 
 #### 6.2 WebSocket Hub & Node Management (`internal/agent/`, `internal/api/nodes.go`)
-- [ ] Buat CRUD endpoint `/api/nodes` untuk mendaftarkan node baru dan menghasilkan `agent_token` (simpan `agent_token_hash` di DB).
-- [ ] Buat endpoint `GET /ws/agent` dengan autentikasi Bearer token agent + validasi kompatibilitas SemVer (minimal cek kesesuaian `MAJOR` version antara `panel server` dan `panel agent` saat handshake).
-- [ ] Implementasikan heartbeat ping/pong, update `nodes.last_seen_at` & `nodes.status` (`online`/`offline`).
-- [ ] Implementasikan auto-reconnect dengan exponential backoff di sisi `panel agent`.
+- [x] Buat CRUD endpoint `/api/nodes` untuk mendaftarkan node baru dan menghasilkan `agent_token` (simpan `agent_token_hash` di DB).
+- [x] Buat endpoint `GET /ws/agent` dengan autentikasi Bearer token agent + validasi kompatibilitas SemVer (minimal cek kesesuaian `MAJOR` version antara `panel server` dan `panel agent` saat handshake).
+- [x] Implementasikan heartbeat ping/pong, update `nodes.last_seen_at` & `nodes.status` (`online`/`offline`).
+- [x] Implementasikan auto-reconnect dengan exponential backoff di sisi `panel agent`.
 
-#### 6.3 `RemoteAgentExecutor` (`internal/executor/remote.go`)
-- [ ] Implementasikan interface `Executor` dengan RPC over WebSocket + multiplexed streaming channel:
+#### 6.3 `RemoteAgentExecutor` (`internal/agent/remote_executor.go`, `internal/executor/resolver.go`)
+- [x] Implementasikan interface `Executor` dengan RPC over WebSocket + multiplexed streaming channel:
   - Eksekusi `build` / `pull` / `upload` (forwarding chunk upload ke agent).
   - Container listing & `start`/`stop`/`restart`.
   - Streaming container logs, file logs, dan host metrics dari remote node.
 
 #### 6.4 UI Multi-Node
-- [ ] Tambahkan halaman manajemen **Nodes** di Web UI (status online/offline, metrik per node, generator perintah install agent).
-- [ ] Tambahkan dropdown pemilihan `node_id` saat membuat/mengedit project.
+- [x] Tambahkan halaman manajemen **Nodes** di Web UI (status online/offline, metrik per node, generator perintah install agent).
+- [x] Tambahkan dropdown pemilihan `node_id` saat membuat/mengedit project.
 
 #### Verifikasi Tahap 6 (`v2.0.0`)
-- [ ] Uji 1 `panel server` + 1 `panel agent` di container terpisah (tanpa akses SSH antar container): seluruh fitur listing container, deploy, metrics, dan live log streaming berjalan melalui outbound WebSocket.
-- [ ] Update `CHANGELOG.md` dan buat Git tag `v2.0.0`.
+- [x] Uji 1 `panel server` + 1 `panel agent` di container terpisah (tanpa akses SSH antar container): seluruh fitur listing container, deploy, metrics, dan live log streaming berjalan melalui outbound WebSocket.
+- [x] Update `CHANGELOG.md` dan buat Git tag `v2.0.0`.
 
 ---
 

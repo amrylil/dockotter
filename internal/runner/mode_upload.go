@@ -17,6 +17,8 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 	}
 	defer func() { _ = os.Remove(tarPath) }()
 
+	exec := m.execForNode(project.NodeID)
+
 	isGzip, err := isGzipFile(tarPath)
 	if err != nil {
 		return fmt.Errorf("inspect uploaded tarball: %w", err)
@@ -27,7 +29,7 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 		log.Logf("Detected tar archive (%s); loading image via docker load", tarPath)
 	}
 
-	loadedImages, err := m.exec.LoadImage(ctx, tarPath, log.Log)
+	loadedImages, err := exec.LoadImage(ctx, tarPath, log.Log)
 	if err != nil {
 		return fmt.Errorf("docker load: %w", err)
 	}
@@ -36,21 +38,26 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 	}
 
 	primaryLoaded := loadedImages[0]
-	snapshotTag := snapshotImageTag(project.Slug, dep.ID)
-	if err := docker.TagImage(ctx, primaryLoaded, snapshotTag); err != nil {
-		return fmt.Errorf("tag snapshot image %s -> %s: %w", primaryLoaded, snapshotTag, err)
-	}
-	log.Logf("Tagged loaded image %s -> %s", primaryLoaded, snapshotTag)
+	recordedTag := primaryLoaded
 
-	targetRef := strings.TrimSpace(project.ImageRef)
-	if targetRef != "" && targetRef != primaryLoaded {
-		if err := docker.TagImage(ctx, primaryLoaded, targetRef); err != nil {
-			return fmt.Errorf("re-tag loaded image %s -> %s: %w", primaryLoaded, targetRef, err)
+	if project.NodeID <= 1 {
+		snapshotTag := snapshotImageTag(project.Slug, dep.ID)
+		if err := docker.TagImage(ctx, primaryLoaded, snapshotTag); err != nil {
+			return fmt.Errorf("tag snapshot image %s -> %s: %w", primaryLoaded, snapshotTag, err)
 		}
-		log.Logf("Re-tagged loaded image %s -> %s", primaryLoaded, targetRef)
+		log.Logf("Tagged loaded image %s -> %s", primaryLoaded, snapshotTag)
+		recordedTag = snapshotTag
+
+		targetRef := strings.TrimSpace(project.ImageRef)
+		if targetRef != "" && targetRef != primaryLoaded {
+			if err := docker.TagImage(ctx, primaryLoaded, targetRef); err != nil {
+				return fmt.Errorf("re-tag loaded image %s -> %s: %w", primaryLoaded, targetRef, err)
+			}
+			log.Logf("Re-tagged loaded image %s -> %s", primaryLoaded, targetRef)
+		}
 	}
 
-	if err := db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", snapshotTag); err != nil {
+	if err := db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", recordedTag); err != nil {
 		return fmt.Errorf("record upload image tag: %w", err)
 	}
 
@@ -59,7 +66,7 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 	}
 
 	log.Log("Running docker compose up -d --no-build")
-	if err := m.exec.ComposeUp(ctx, project, true, nil, log.Log); err != nil {
+	if err := exec.ComposeUp(ctx, project, true, nil, log.Log); err != nil {
 		return fmt.Errorf("docker compose up: %w", err)
 	}
 	return nil

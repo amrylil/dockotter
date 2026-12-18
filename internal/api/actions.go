@@ -44,9 +44,11 @@ func (s *Server) handleProjectAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := docker.ValidateComposeWorkspace(project.WorkDir, project.ComposeFile); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+	if project.NodeID <= 1 {
+		if err := docker.ValidateComposeWorkspace(project.WorkDir, project.ComposeFile); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	var mu sync.Mutex
@@ -59,7 +61,7 @@ func (s *Server) handleProjectAction(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := s.exec.ProjectAction(r.Context(), project, action, collect); err != nil {
+	if err := s.execForNode(project.NodeID).ProjectAction(r.Context(), project, action, collect); err != nil {
 		_ = db.UpdateProjectStatus(r.Context(), s.db, project.ID, "error")
 		if s.logger != nil {
 			s.logger.Error("project action failed", "project_id", project.ID, "action", action, "error", err)
@@ -71,7 +73,7 @@ func (s *Server) handleProjectAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	containers := s.listProjectContainersSafe(r.Context(), project.Slug)
+	containers := s.listProjectContainersSafe(r.Context(), project.NodeID, project.Slug)
 	newStatus := docker.DeriveProjectStatus(containers)
 	if err := db.UpdateProjectStatus(r.Context(), s.db, project.ID, newStatus); err != nil && s.logger != nil {
 		s.logger.Warn("failed to update project status after action", "project_id", project.ID, "error", err)

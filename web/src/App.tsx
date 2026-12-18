@@ -6,6 +6,7 @@ import type { User } from './lib/types';
 import { EnvEditor } from './pages/EnvEditor';
 import { Login } from './pages/Login';
 import { Logs } from './pages/Logs';
+import { Nodes } from './pages/Nodes';
 import { Overview } from './pages/Overview';
 import { ProjectDetail } from './pages/ProjectDetail';
 import { ProjectForm } from './pages/ProjectForm';
@@ -49,6 +50,7 @@ function AppRoutes() {
       {user ? (
         <Route element={<Layout user={user} onLogout={() => setUser(null)} />}>
           <Route path="/" element={<Overview />} />
+          <Route path="/nodes" element={<Nodes />} />
           <Route path="/projects/new" element={<ProjectForm />} />
           <Route path="/projects/:id" element={<ProjectDetail />} />
           <Route path="/projects/:id/logs" element={<Logs />} />

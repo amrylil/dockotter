@@ -10,6 +10,16 @@ func (s *Server) handleHostMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	nodeID, err := parseOptionalNodeID(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if nodeID > 1 {
+		s.respondNodeMetrics(w, r, nodeID)
+		return
+	}
+
 	snap, err := s.exec.HostMetrics(r.Context())
 	if err != nil {
 		if s.logger != nil {

@@ -40,6 +40,8 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 	_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, targetCommit, commitMsg, targetTag)
 	log.Logf("%s (mode=%s, target_tag=%q, target_commit=%q)", commitMsg, project.DeployMode, targetTag, shortHash(targetCommit))
 
+	exec := m.execForNode(project.NodeID)
+
 	switch project.DeployMode {
 	case "pull":
 		if targetTag == "" {
@@ -51,22 +53,34 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		if targetTag == "" {
 			return errors.New("rollback in upload mode requires target snapshot image_tag")
 		}
-		if !docker.ImageExists(ctx, targetTag) {
-			return fmt.Errorf("local rollback image %q no longer exists", targetTag)
-		}
-		activeRef := resolvePrimaryComposeImage(ctx, project)
-		if activeRef != "" && activeRef != targetTag {
-			if err := docker.TagImage(ctx, targetTag, activeRef); err != nil {
-				return fmt.Errorf("re-tag rollback image %s -> %s: %w", targetTag, activeRef, err)
+		if project.NodeID <= 1 {
+			if !docker.ImageExists(ctx, targetTag) {
+				return fmt.Errorf("local rollback image %q no longer exists", targetTag)
 			}
-			log.Logf("Re-tagged %s -> %s", targetTag, activeRef)
+			activeRef := resolvePrimaryComposeImage(ctx, project)
+			if activeRef != "" && activeRef != targetTag {
+				if err := docker.TagImage(ctx, targetTag, activeRef); err != nil {
+					return fmt.Errorf("re-tag rollback image %s -> %s: %w", targetTag, activeRef, err)
+				}
+				log.Logf("Re-tagged %s -> %s", targetTag, activeRef)
+			}
 		}
 		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 			return err
 		}
-		return m.exec.ComposeUp(ctx, project, true, nil, log.Log)
+		return exec.ComposeUp(ctx, project, true, nil, log.Log)
 
 	case "build":
+		if project.NodeID > 1 {
+			if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+				return err
+			}
+			if err := exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
+				return fmt.Errorf("docker compose build: %w", err)
+			}
+			return exec.ComposeUp(ctx, project, false, nil, log.Log)
+		}
+
 		activeRef := resolvePrimaryComposeImage(ctx, project)
 		if targetTag != "" && docker.ImageExists(ctx, targetTag) && activeRef != "" {
 			if activeRef != targetTag {
@@ -78,7 +92,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 			if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 				return err
 			}
-			return m.exec.ComposeUp(ctx, project, true, nil, log.Log)
+			return exec.ComposeUp(ctx, project, true, nil, log.Log)
 		}
 
 		if targetCommit == "" {
@@ -94,10 +108,10 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 			return err
 		}
-		if err := m.exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
+		if err := exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
 			return fmt.Errorf("docker compose build: %w", err)
 		}
-		return m.exec.ComposeUp(ctx, project, false, nil, log.Log)
+		return exec.ComposeUp(ctx, project, false, nil, log.Log)
 
 	default:
 		return fmt.Errorf("unsupported deploy_mode %q", project.DeployMode)

@@ -1,9 +1,9 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Save } from 'lucide-react';
 import { api } from '../lib/api';
 import { slugify } from '../lib/format';
-import type { DeployMode, LogParserType, ProjectPayload } from '../lib/types';
+import type { DeployMode, LogParserType, NodeInfo, ProjectPayload } from '../lib/types';
 
 export function ProjectForm() {
   const navigate = useNavigate();
@@ -11,6 +11,8 @@ export function ProjectForm() {
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [deployMode, setDeployMode] = useState<DeployMode>('build');
+  const [nodeId, setNodeId] = useState<number>(1);
+  const [nodes, setNodes] = useState<NodeInfo[]>([]);
   const [workDir, setWorkDir] = useState('/var/www/');
   const [composeFile, setComposeFile] = useState('docker-compose.yml');
 
@@ -28,6 +30,13 @@ export function ProjectForm() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    api
+      .listNodes()
+      .then((res) => setNodes(res.nodes ?? []))
+      .catch(() => {});
+  }, []);
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -58,6 +67,7 @@ export function ProjectForm() {
       image_ref: imageRef.trim() || undefined,
       custom_log_path: customLogPath.trim() || undefined,
       log_parser_type: logParserType,
+      node_id: nodeId,
     };
 
     try {
@@ -130,7 +140,24 @@ export function ProjectForm() {
             </div>
           </Field>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label="Target Node">
+              <select
+                value={nodeId}
+                onChange={(e) => setNodeId(Number(e.target.value))}
+                className={inputCls}
+              >
+                {nodes.length === 0 ? (
+                  <option value={1}>local (controller)</option>
+                ) : (
+                  nodes.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.name} ({n.status})
+                    </option>
+                  ))
+                )}
+              </select>
+            </Field>
             <Field label="Work Directory *">
               <input
                 type="text"

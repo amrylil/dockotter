@@ -111,7 +111,23 @@ export interface ProjectPayload {
   image_ref?: string;
   custom_log_path?: string;
   log_parser_type?: LogParserType;
+  node_id?: number;
   rotate_webhook_secret?: boolean;
+}
+
+export interface NodeInfo {
+  id: number;
+  name: string;
+  is_local: boolean;
+  status: string;
+  last_seen_at?: string;
+  agent_version?: string;
+}
+
+export interface CreateNodeResult {
+  node: NodeInfo;
+  agent_token: string;
+  install_command: string;
 }
 
 export interface EnvVarItem {

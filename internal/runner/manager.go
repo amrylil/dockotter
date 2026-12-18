@@ -66,6 +66,16 @@ func NewManager(database *sql.DB, cfg *config.Config, exec executor.Executor, lo
 	}
 }
 
+func (m *Manager) execForNode(nodeID int64) executor.Executor {
+	if nodeID <= 1 {
+		return m.exec
+	}
+	if resolver, ok := m.exec.(executor.NodeResolver); ok {
+		return resolver.ForNode(nodeID)
+	}
+	return m.exec
+}
+
 // Broker returns the live deployment log pub/sub broker.
 func (m *Manager) Broker() *LogBroker {
 	return m.broker
@@ -244,7 +254,7 @@ func (m *Manager) runJob(project *db.Project, dep *db.Deployment, req DeployRequ
 	_ = db.UpdateDeploymentStatus(finishCtx, m.db, dep.ID, "success", true)
 
 	projStatus := "running"
-	if containers, listErr := m.exec.ListContainers(finishCtx, project.Slug); listErr == nil {
+	if containers, listErr := m.execForNode(project.NodeID).ListContainers(finishCtx, project.Slug); listErr == nil {
 		projStatus = docker.DeriveProjectStatus(containers)
 	}
 	_ = db.UpdateProjectStatus(finishCtx, m.db, project.ID, projStatus)
@@ -300,7 +310,7 @@ func (m *Manager) prepareEnvFile(ctx context.Context, project *db.Project, overr
 		pairs = append(pairs, docker.EnvPair{Key: k, Value: v})
 	}
 
-	destPath, err := m.exec.WriteEnvFile(ctx, project.WorkDir, pairs)
+	destPath, err := m.execForNode(project.NodeID).WriteEnvFile(ctx, project.WorkDir, pairs)
 	if err != nil {
 		return fmt.Errorf("write .env file: %w", err)
 	}

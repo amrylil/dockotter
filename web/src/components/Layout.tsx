@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   Plus,
+  Server,
   Settings,
   Terminal,
   X,
@@ -95,6 +96,10 @@ export function Layout({ user, onLogout }: LayoutProps) {
           <NavLink to="/projects/new" className={navItemClass}>
             <Plus className="h-4 w-4" />
             New Project
+          </NavLink>
+          <NavLink to="/nodes" className={navItemClass}>
+            <Server className="h-4 w-4" />
+            Nodes
           </NavLink>
 
           {projectId && (

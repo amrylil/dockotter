@@ -19,77 +19,85 @@ import (
 )
 
 func (m *Manager) runBuild(ctx context.Context, project *db.Project, dep *db.Deployment, log *DeploymentLogger) error {
-	branch := strings.TrimSpace(project.GitBranch)
-	if branch == "" {
-		branch = "main"
-	}
+	exec := m.execForNode(project.NodeID)
 
-	var gitToken string
-	if project.GitTokenEnc != "" {
-		dec, err := crypto.Decrypt(project.GitTokenEnc, m.cfg.MasterKey)
+	if project.NodeID <= 1 {
+		branch := strings.TrimSpace(project.GitBranch)
+		if branch == "" {
+			branch = "main"
+		}
+
+		var gitToken string
+		if project.GitTokenEnc != "" {
+			dec, err := crypto.Decrypt(project.GitTokenEnc, m.cfg.MasterKey)
+			if err != nil {
+				return fmt.Errorf("decrypt git token: %w", err)
+			}
+			gitToken = dec
+		}
+
+		gitDir := filepath.Join(project.WorkDir, ".git")
+		if _, err := os.Stat(gitDir); os.IsNotExist(err) {
+			if strings.TrimSpace(project.GitRepoURL) == "" {
+				return errors.New("git_repo_url is required when work_dir is not an existing git repository")
+			}
+			if err := os.MkdirAll(filepath.Dir(project.WorkDir), 0o750); err != nil {
+				return fmt.Errorf("create parent directory for work_dir: %w", err)
+			}
+			log.Logf("Cloning %s (branch %s) into %s", project.GitRepoURL, branch, project.WorkDir)
+			if _, err := runGit(ctx, "", gitToken, log.Log, "clone", "--branch", branch, "--single-branch", project.GitRepoURL, project.WorkDir); err != nil {
+				return fmt.Errorf("git clone: %w", err)
+			}
+		} else {
+			log.Logf("Updating repository in %s (branch %s)", project.WorkDir, branch)
+			if _, err := runGit(ctx, project.WorkDir, gitToken, log.Log, "fetch", "origin", branch); err != nil {
+				return fmt.Errorf("git fetch: %w", err)
+			}
+			if _, err := runGit(ctx, project.WorkDir, gitToken, log.Log, "checkout", branch); err != nil {
+				return fmt.Errorf("git checkout %s: %w", branch, err)
+			}
+			if _, err := runGit(ctx, project.WorkDir, gitToken, log.Log, "pull", "--ff-only", "origin", branch); err != nil {
+				return fmt.Errorf("git pull: %w", err)
+			}
+		}
+
+		commitHash, err := gitHeadHash(ctx, project.WorkDir)
 		if err != nil {
-			return fmt.Errorf("decrypt git token: %w", err)
+			return err
 		}
-		gitToken = dec
-	}
-
-	gitDir := filepath.Join(project.WorkDir, ".git")
-	if _, err := os.Stat(gitDir); os.IsNotExist(err) {
-		if strings.TrimSpace(project.GitRepoURL) == "" {
-			return errors.New("git_repo_url is required when work_dir is not an existing git repository")
+		commitMsg, _ := gitHeadMessage(ctx, project.WorkDir)
+		if err := db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, commitHash, commitMsg, ""); err != nil {
+			return fmt.Errorf("record git metadata: %w", err)
 		}
-		if err := os.MkdirAll(filepath.Dir(project.WorkDir), 0o750); err != nil {
-			return fmt.Errorf("create parent directory for work_dir: %w", err)
-		}
-		log.Logf("Cloning %s (branch %s) into %s", project.GitRepoURL, branch, project.WorkDir)
-		if _, err := runGit(ctx, "", gitToken, log.Log, "clone", "--branch", branch, "--single-branch", project.GitRepoURL, project.WorkDir); err != nil {
-			return fmt.Errorf("git clone: %w", err)
-		}
+		log.Logf("Checked out commit %s (%s)", shortHash(commitHash), commitMsg)
 	} else {
-		log.Logf("Updating repository in %s (branch %s)", project.WorkDir, branch)
-		if _, err := runGit(ctx, project.WorkDir, gitToken, log.Log, "fetch", "origin", branch); err != nil {
-			return fmt.Errorf("git fetch: %w", err)
-		}
-		if _, err := runGit(ctx, project.WorkDir, gitToken, log.Log, "checkout", branch); err != nil {
-			return fmt.Errorf("git checkout %s: %w", branch, err)
-		}
-		if _, err := runGit(ctx, project.WorkDir, gitToken, log.Log, "pull", "--ff-only", "origin", branch); err != nil {
-			return fmt.Errorf("git pull: %w", err)
-		}
+		log.Logf("Remote node #%d selected; executing compose build directly on remote workspace %s", project.NodeID, project.WorkDir)
 	}
-
-	commitHash, err := gitHeadHash(ctx, project.WorkDir)
-	if err != nil {
-		return err
-	}
-	commitMsg, _ := gitHeadMessage(ctx, project.WorkDir)
-	if err := db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, commitHash, commitMsg, ""); err != nil {
-		return fmt.Errorf("record git metadata: %w", err)
-	}
-	log.Logf("Checked out commit %s (%s)", shortHash(commitHash), commitMsg)
 
 	if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 		return err
 	}
 
 	log.Log("Running docker compose build")
-	if err := m.exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
+	if err := exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
 		return fmt.Errorf("docker compose build: %w", err)
 	}
 
-	// Snapshot primary image for future instant rollback.
-	if primaryRef := resolvePrimaryComposeImage(ctx, project); primaryRef != "" && docker.ImageExists(ctx, primaryRef) {
-		snapTag := snapshotImageTag(project.Slug, dep.ID)
-		if tagErr := docker.TagImage(ctx, primaryRef, snapTag); tagErr != nil {
-			log.Logf("Warning: could not snapshot image %s -> %s: %v", primaryRef, snapTag, tagErr)
-		} else {
-			_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", snapTag)
-			log.Logf("Created rollback snapshot tag %s", snapTag)
+	// Snapshot primary image locally for instant rollback on the local node.
+	if project.NodeID <= 1 {
+		if primaryRef := resolvePrimaryComposeImage(ctx, project); primaryRef != "" && docker.ImageExists(ctx, primaryRef) {
+			snapTag := snapshotImageTag(project.Slug, dep.ID)
+			if tagErr := docker.TagImage(ctx, primaryRef, snapTag); tagErr != nil {
+				log.Logf("Warning: could not snapshot image %s -> %s: %v", primaryRef, snapTag, tagErr)
+			} else {
+				_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", snapTag)
+				log.Logf("Created rollback snapshot tag %s", snapTag)
+			}
 		}
 	}
 
 	log.Log("Running docker compose up -d")
-	if err := m.exec.ComposeUp(ctx, project, false, nil, log.Log); err != nil {
+	if err := exec.ComposeUp(ctx, project, false, nil, log.Log); err != nil {
 		return fmt.Errorf("docker compose up: %w", err)
 	}
 	return nil

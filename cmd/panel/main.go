@@ -3,14 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/amrylil/dockpilot/internal/agent"
 	"github.com/amrylil/dockpilot/internal/api"
 	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/db"
@@ -22,18 +25,84 @@ import (
 )
 
 func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
+
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "version", "--version", "-v":
 			fmt.Println(version.String())
 			return
+		case "agent":
+			runAgent(os.Args[2:], logger)
+			return
+		case "server":
+			runServer(logger)
+			return
 		}
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
-	}))
+	runServer(logger)
+}
 
+func runAgent(args []string, logger *slog.Logger) {
+	fs := flag.NewFlagSet("agent", flag.ExitOnError)
+	serverURL := fs.String("server", strings.TrimSpace(os.Getenv("DOCKPILOT_SERVER_URL")), "DockPilot server URL (e.g. https://panel.example.com)")
+	token := fs.String("token", strings.TrimSpace(os.Getenv("DOCKPILOT_AGENT_TOKEN")), "Node agent token")
+	name := fs.String("name", strings.TrimSpace(os.Getenv("DOCKPILOT_AGENT_NAME")), "Optional agent host name")
+	dataDir := fs.String("data-dir", strings.TrimSpace(os.Getenv("DOCKPILOT_AGENT_DATA_DIR")), "Host disk path to monitor (default /)")
+	_ = fs.Parse(args)
+
+	if strings.TrimSpace(*serverURL) == "" || strings.TrimSpace(*token) == "" {
+		logger.Error("both --server (or DOCKPILOT_SERVER_URL) and --token (or DOCKPILOT_AGENT_TOKEN) are required")
+		os.Exit(2)
+	}
+
+	dockerClient, err := docker.NewClient()
+	if err != nil {
+		logger.Warn("failed to initialize docker client; container operations disabled", "error", err)
+		dockerClient = nil
+	} else {
+		defer func() {
+			if closeErr := dockerClient.Close(); closeErr != nil {
+				logger.Error("failed to close docker client", "error", closeErr)
+			}
+		}()
+	}
+
+	diskPath := strings.TrimSpace(*dataDir)
+	if diskPath == "" {
+		diskPath = "/"
+	}
+	collector := metrics.NewCollector(diskPath, 1500*time.Millisecond)
+	localExec := executor.NewLocalExecutor(dockerClient, collector)
+
+	client, err := agent.NewClient(agent.ClientConfig{
+		ServerURL: *serverURL,
+		Token:     *token,
+		Name:      *name,
+		Version:   version.Version,
+		Exec:      localExec,
+		Logger:    logger,
+	})
+	if err != nil {
+		logger.Error("failed to configure agent client", "error", err)
+		os.Exit(1)
+	}
+
+	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	logger.Info("starting dockpilot agent", "server", *serverURL, "version", version.Version, "commit", version.Commit)
+	if err := client.Run(sigCtx); err != nil && !errors.Is(err, context.Canceled) {
+		logger.Error("agent exited with error", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("dockpilot agent stopped cleanly")
+}
+
+func runServer(logger *slog.Logger) {
 	cfg, err := config.Load()
 	if err != nil {
 		logger.Error("failed to load configuration", "error", err)
@@ -67,6 +136,9 @@ func main() {
 		logger.Error("failed to seed database", "error", err)
 		os.Exit(1)
 	}
+	if err := db.MarkRemoteNodesOffline(ctx, database); err != nil {
+		logger.Warn("failed to reset remote node statuses on startup", "error", err)
+	}
 	cancel()
 
 	dockerClient, err := docker.NewClient()
@@ -83,7 +155,11 @@ func main() {
 
 	metricsCollector := metrics.NewCollector(cfg.DataDir, 1500*time.Millisecond)
 	localExec := executor.NewLocalExecutor(dockerClient, metricsCollector)
-	runnerMgr := runner.NewManager(database, cfg, localExec, logger)
+	hub := agent.NewHub(database, logger)
+	resolver := executor.NewResolver(localExec, func(nodeID int64) executor.Executor {
+		return agent.NewRemoteExecutor(hub, nodeID)
+	})
+	runnerMgr := runner.NewManager(database, cfg, resolver, logger)
 
 	recoverCtx, recoverCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	if err := runnerMgr.Recover(recoverCtx); err != nil {
@@ -91,7 +167,9 @@ func main() {
 	}
 	recoverCancel()
 
-	apiServer := api.NewServer(database, cfg, localExec, runnerMgr, logger)
+	apiServer := api.NewServer(database, cfg, resolver, runnerMgr, logger)
+	apiServer.SetAgentHub(hub)
+
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiServer.Router(),
@@ -127,6 +205,8 @@ func main() {
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer shutdownCancel()
+
+	hub.CloseAll()
 
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		logger.Error("graceful shutdown failed", "error", err)

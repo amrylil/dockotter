@@ -221,7 +221,8 @@ func (s *Server) handleContainerLogStream(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	containers, err := s.exec.ListContainers(r.Context(), project.Slug)
+	exec := s.execForNode(project.NodeID)
+	containers, err := exec.ListContainers(r.Context(), project.Slug)
 	if err != nil {
 		if errors.Is(err, executor.ErrDockerUnavailable) {
 			writeError(w, http.StatusServiceUnavailable, "docker engine unavailable")
@@ -251,7 +252,7 @@ func (s *Server) handleContainerLogStream(w http.ResponseWriter, r *http.Request
 	stopPing := sw.StartHeartbeat(r.Context(), defaultSSEHeartbeat)
 	defer stopPing()
 
-	streamErr := s.exec.StreamContainerLogs(r.Context(), project.Slug, resolvedID, opts, func(ev logtail.LogEvent) {
+	streamErr := exec.StreamContainerLogs(r.Context(), project.Slug, resolvedID, opts, func(ev logtail.LogEvent) {
 		_ = sw.SendEvent("log", ev)
 	})
 	if streamErr != nil && r.Context().Err() == nil {
@@ -310,7 +311,7 @@ func (s *Server) handleAppLogStream(w http.ResponseWriter, r *http.Request) {
 	stopPing := sw.StartHeartbeat(r.Context(), defaultSSEHeartbeat)
 	defer stopPing()
 
-	streamErr := s.exec.StreamFileLogs(r.Context(), validLogPath, project.LogParserType, opts, func(ev logtail.LogEvent) {
+	streamErr := s.execForNode(project.NodeID).StreamFileLogs(r.Context(), validLogPath, project.LogParserType, opts, func(ev logtail.LogEvent) {
 		_ = sw.SendEvent("log", ev)
 	})
 	if streamErr != nil && r.Context().Err() == nil {

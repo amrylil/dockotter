@@ -88,17 +88,17 @@ func toProjectResponse(p *db.Project, containers []docker.ContainerInfo) project
 	}
 }
 
-func (s *Server) listProjectContainersSafe(ctx context.Context, slug string) []docker.ContainerInfo {
+func (s *Server) listProjectContainersSafe(ctx context.Context, nodeID int64, slug string) []docker.ContainerInfo {
 	if s.exec == nil {
 		return []docker.ContainerInfo{}
 	}
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	containers, err := s.exec.ListContainers(cctx, slug)
+	containers, err := s.execForNode(nodeID).ListContainers(cctx, slug)
 	if err != nil {
 		if s.logger != nil {
-			s.logger.Warn("list project containers failed", "slug", slug, "error", err)
+			s.logger.Warn("list project containers failed", "node_id", nodeID, "slug", slug, "error", err)
 		}
 		return []docker.ContainerInfo{}
 	}
@@ -120,7 +120,7 @@ func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
 
 	resp := make([]projectResponse, 0, len(projects))
 	for i := range projects {
-		containers := s.listProjectContainersSafe(r.Context(), projects[i].Slug)
+		containers := s.listProjectContainersSafe(r.Context(), projects[i].NodeID, projects[i].Slug)
 		resp = append(resp, toProjectResponse(&projects[i], containers))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -138,6 +138,14 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	project, errMsg := s.validateAndBuildProject(&req, nil)
 	if errMsg != "" {
 		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+	if _, err := db.GetNodeByID(r.Context(), s.db, project.NodeID); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeError(w, http.StatusBadRequest, "selected node does not exist")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "failed to verify node")
 		return
 	}
 
@@ -186,7 +194,7 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	containers := s.listProjectContainersSafe(r.Context(), project.Slug)
+	containers := s.listProjectContainersSafe(r.Context(), project.NodeID, project.Slug)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"project": toProjectResponse(project, containers),
 	})
@@ -223,6 +231,14 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errMsg)
 		return
 	}
+	if _, err := db.GetNodeByID(r.Context(), s.db, updatedModel.NodeID); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeError(w, http.StatusBadRequest, "selected node does not exist")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "failed to verify node")
+		return
+	}
 	updatedModel.ID = existing.ID
 	updatedModel.WebhookSecret = existing.WebhookSecret
 
@@ -252,7 +268,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	containers := s.listProjectContainersSafe(r.Context(), updated.Slug)
+	containers := s.listProjectContainersSafe(r.Context(), updated.NodeID, updated.Slug)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"project": toProjectResponse(updated, containers),
 	})
