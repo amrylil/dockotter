@@ -281,31 +281,31 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
 **Tujuan:** Build log, container log (`stdout`/`stderr`), dan file app log (`laravel.log` / custom file) dapat dipantau real-time via SSE dan tahan terhadap buffering proxy.
 
 #### 4.1 Infrastruktur SSE (`internal/api/sse.go`)
-- [ ] Buat helper SSE writer dengan header wajib:
+- [x] Buat helper SSE writer dengan header wajib:
   - `Content-Type: text/event-stream`
   - `Cache-Control: no-cache`
   - `Connection: keep-alive`
   - `X-Accel-Buffering: no`
-- [ ] Implementasikan keep-alive heartbeat (`: ping\n\n`) setiap 15 detik agar koneksi tidak diputus Cloudflare Tunnel / Nginx saat log sedang sepi.
-- [ ] Pastikan setiap stream mendengarkan `r.Context().Done()` agar goroutine & file descriptor langsung tertutup saat client disconnect.
+- [x] Implementasikan keep-alive heartbeat (`: ping\n\n`) setiap 15 detik agar koneksi tidak diputus Cloudflare Tunnel / Nginx saat log sedang sepi.
+- [x] Pastikan setiap stream mendengarkan `r.Context().Done()` agar goroutine & file descriptor langsung tertutup saat client disconnect.
 
 #### 4.2 Build / Deploy Log Stream (`GET /api/deployments/:id/logs/stream`)
-- [ ] Jika status deployment sudah `success` atau `failed`, baca isi `log_file_path` dari disk, kirim seluruh baris via SSE, lalu kirim event `done` dan tutup koneksi.
-- [ ] Jika status masih `pending` atau `running`, baca backlog yang sudah tertulis di file + subscribe ke broker runner tanpa kehilangan baris atau duplikasi di batas transisi, lalu kirim event `done` saat deployment selesai.
+- [x] Jika status deployment sudah `success` atau `failed`, baca isi `log_file_path` dari disk, kirim seluruh baris via SSE, lalu kirim event `done` dan tutup koneksi.
+- [x] Jika status masih `pending` atau `running`, baca backlog yang sudah tertulis di file + subscribe ke broker runner tanpa kehilangan baris atau duplikasi di batas transisi, lalu kirim event `done` saat deployment selesai.
 
 #### 4.3 Container Log Stream (`internal/logtail/container.go`)
-- [ ] Implementasikan endpoint `GET /api/projects/:id/containers/:containerId/logs/stream`.
-- [ ] Verifikasi keamanan: pastikan `containerId` memiliki label `com.docker.compose.project=<project.slug>` sebelum membuka stream.
-- [ ] Panggil Docker SDK `ContainerLogs` (`ShowStdout: true`, `ShowStderr: true`, `Follow: true`, `Timestamps: true`, `Tail: <n>`).
-- [ ] Cek apakah container berjalan dengan TTY (`ContainerInspect`); jika non-TTY, demultiplex header 8-byte Docker menggunakan `stdcopy.StdCopy` agar tidak muncul karakter biner.
-- [ ] Dukung query param `?filter=all|error&q=<keyword>&tail=200`.
-- [ ] Implementasikan deteksi error default (case-insensitive): `ERROR`, `FATAL`, `PANIC`, `Exception`, `500`, `Traceback`.
+- [x] Implementasikan endpoint `GET /api/projects/:id/containers/:containerId/logs/stream`.
+- [x] Verifikasi keamanan: pastikan `containerId` memiliki label `com.docker.compose.project=<project.slug>` sebelum membuka stream.
+- [x] Panggil Docker SDK `ContainerLogs` (`ShowStdout: true`, `ShowStderr: true`, `Follow: true`, `Timestamps: true`, `Tail: <n>`).
+- [x] Cek apakah container berjalan dengan TTY (`ContainerInspect`); jika non-TTY, demultiplex header 8-byte Docker menggunakan `stdcopy.StdCopy` agar tidak muncul karakter biner.
+- [x] Dukung query param `?filter=all|error&q=<keyword>&tail=200`.
+- [x] Implementasikan deteksi error default (case-insensitive): `ERROR`, `FATAL`, `PANIC`, `Exception`, `500`, `Traceback`.
 
 #### 4.4 File-Based App Log Tailer & Parser (`internal/logtail/file.go`, `internal/logtail/parser.go`)
-- [ ] Implementasikan endpoint `GET /api/projects/:id/applog/stream?filter=all|error&q=<keyword>&tail=100`.
-- [ ] Validasi ulang `project.custom_log_path` terhadap `PANEL_ALLOWED_BASE_DIR`; tangani kasus file belum ada dengan pesan informatif (atau tunggu file dibuat).
-- [ ] Gunakan tailer (`nxadm/tail` atau custom `fsnotify` reader) yang tahan terhadap **log rotation / truncate** (reopen otomatis saat inode berubah atau ukuran file mengecil).
-- [ ] Implementasikan 3 mode parser berdasarkan `project.log_parser_type`:
+- [x] Implementasikan endpoint `GET /api/projects/:id/applog/stream?filter=all|error&q=<keyword>&tail=100`.
+- [x] Validasi ulang `project.custom_log_path` terhadap `PANEL_ALLOWED_BASE_DIR`; tangani kasus file belum ada dengan pesan informatif (atau tunggu file dibuat).
+- [x] Gunakan tailer (`nxadm/tail` atau custom `fsnotify` reader) yang tahan terhadap **log rotation / truncate** (reopen otomatis saat inode berubah atau ukuran file mengecil).
+- [x] Implementasikan 3 mode parser berdasarkan `project.log_parser_type`:
   - `plain`: tiap baris sebagai 1 event log, filter berdasarkan keyword error/query.
   - `json`: coba parse JSON per baris (ekstrak `level`, `msg`/`message`, `time`/`timestamp`), fallback ke `plain` jika baris bukan JSON valid.
   - `laravel`:
@@ -314,12 +314,12 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
     - Gunakan buffer flush timeout singkat (~200 ms) agar entri terakhir tetap terkirim meski belum ada entri baru berikutnya.
 
 #### Verifikasi Tahap 4 (`v0.5.0`)
-- [ ] Unit test parser `laravel` (single line, multi-line stack trace, beberapa entri berurutan, baris tanpa header) dan filter `all` vs `error`.
-- [ ] Uji live streaming menggunakan `curl -N`:
+- [x] Unit test parser `laravel` (single line, multi-line stack trace, beberapa entri berurutan, baris tanpa header) dan filter `all` vs `error`.
+- [x] Uji live streaming menggunakan `curl -N`:
   - Stream deployment aktif hingga selesai (`done`).
   - Stream container aktif dengan filter `all` dan `error`.
   - Stream file `laravel.log` dummy sambil menambahkan stack trace multi-baris dan mensimulasikan truncate/logrotate.
-- [ ] Update `CHANGELOG.md` dan buat Git tag `v0.5.0`.
+- [x] Update `CHANGELOG.md` dan buat Git tag `v0.5.0`.
 
 ---
 

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-19
+
+### Added
+- SSE streaming infrastructure (`internal/api/sse.go`) with proxy-safe headers (`X-Accel-Buffering: no`), 15s keep-alive heartbeats, and context cancellation cleanup.
+- Unified log parsing and tailing engine (`internal/logtail`):
+  - `types.go` & `parser.go`: `plain`, `json`, and stateful multi-line `laravel` stack-trace parser (`LaravelParser`), plus `all`/`error` and keyword filtering (`ERROR`, `FATAL`, `PANIC`, `Exception`, `500`, `Traceback`).
+  - `container.go`: Docker SDK `ContainerLogs` streaming with project ownership verification and `stdcopy.StdCopy` demultiplexing for non-TTY containers.
+  - `file.go`: real-time file tailer powered by `fsnotify` + fallback polling with truncation and inode rotation recovery.
+- Wired `StreamContainerLogs` and `StreamFileLogs` into `Executor` / `LocalExecutor` (`internal/executor`) and exposed 3 live SSE endpoints (`internal/api/logs.go`):
+  - `GET /api/deployments/{id}/logs/stream` (historical replay and seamless live backlog-to-broker streaming)
+  - `GET /api/projects/{id}/containers/{containerId}/logs/stream`
+  - `GET /api/projects/{id}/applog/stream`
+- Unit tests (`internal/logtail/parser_test.go`, `internal/logtail/file_test.go`) and real HTTP/Docker SSE integration tests (`internal/api/logs_test.go`).
+
 ## [0.4.0] - 2026-12-18
 
 ### Added

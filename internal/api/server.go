@@ -80,6 +80,9 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 		r.Post("/api/projects/{id}/upload-image/{uploadId}/complete", s.handleUploadImageComplete)
 		r.Get("/api/projects/{id}/deployments", s.handleListDeployments)
 		r.Get("/api/deployments/{id}", s.handleGetDeployment)
+		r.Get("/api/deployments/{id}/logs/stream", s.handleDeploymentLogStream)
+		r.Get("/api/projects/{id}/containers/{containerId}/logs/stream", s.handleContainerLogStream)
+		r.Get("/api/projects/{id}/applog/stream", s.handleAppLogStream)
 
 		r.Get("/api/projects/{id}/env", s.handleGetProjectEnv)
 		r.Put("/api/projects/{id}/env", s.handlePutProjectEnv)

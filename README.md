@@ -2,7 +2,7 @@
 
 **DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
 
-> **Status Saat Ini:** `v0.4.0` (Tahap 0 – Tahap 3 selesai — Core Foundation, Auth Session, Host Metrics, CRUD Projects, Env Vault, Docker/Compose Wrapper, Deployment Runner 3 Mode, Chunked Upload, Rollback & Webhooks).
+> **Status Saat Ini:** `v0.5.0` (Tahap 0 – Tahap 4 selesai — Core Foundation, Auth, Metrics, Projects, Env Vault, Docker/Compose, Runner 3 Mode, Webhooks, dan Unified SSE Live Log Engine).
 
 ---
 
@@ -28,7 +28,7 @@
 | **Database** | SQLite via `modernc.org/sqlite` (WAL mode, foreign keys, busy timeout) |
 | **Enkripsi & Auth** | AES-256-GCM, `bcrypt`, HttpOnly Session Cookie (`dockpilot_session`) |
 | **Host Monitoring** | `github.com/shirou/gopsutil/v4` |
-| **Docker & Logs** | Docker Go SDK + `docker compose` CLI (`v0.3.0`), SSE log streaming *(planned `v0.5.0`)* |
+| **Docker & Logs** | Docker Go SDK + `docker compose` CLI (`v0.3.0`), Unified SSE Log Engine + Laravel parser (`v0.5.0`) |
 | **Web UI** | React + Vite + TypeScript + Tailwind CSS *(planned `v1.0.0`)* |
 
 ---
@@ -43,7 +43,7 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 1** | `v0.2.0` | Auth Session Cookie + Rate Limiter, Host Metrics, CRUD Projects & Encrypted Env Vault | ✅ Selesai | [#6](https://github.com/amrylil/dockpilot/issues/6) |
 | **Tahap 2** | `v0.3.0` | Integrasi Docker Engine SDK, Compose CLI Wrapper, Atomic `.env` & Abstraksi `Executor` | ✅ Selesai | [#1](https://github.com/amrylil/dockpilot/issues/1) |
 | **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | ✅ Selesai | [#2](https://github.com/amrylil/dockpilot/issues/2) |
-| **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | 🚧 Planned | [#3](https://github.com/amrylil/dockpilot/issues/3) |
+| **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | ✅ Selesai | [#3](https://github.com/amrylil/dockpilot/issues/3) |
 | **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | 🚧 Planned | [#4](https://github.com/amrylil/dockpilot/issues/4) |
 | **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | 🚧 Planned | [#5](https://github.com/amrylil/dockpilot/issues/5) |
 
@@ -114,7 +114,7 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API Saat Ini (`v0.4.0`)
+## Endpoint API Saat Ini (`v0.5.0`)
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
@@ -140,6 +140,9 @@ Cek metadata build pada binary hasil compile:
 * `POST /api/projects/{id}/upload-image/{uploadId}/complete` — Gabungkan chunk dan jalankan deployment `upload`.
 * `GET /api/projects/{id}/deployments` — Riwayat deployment project (paginasi `limit` & `offset`).
 * `GET /api/deployments/{id}` — Detail satu deployment.
+* `GET /api/deployments/{id}/logs/stream` — Live SSE stream build/deploy log (replay otomatis jika deployment sudah selesai).
+* `GET /api/projects/{id}/containers/{containerId}/logs/stream` — Live SSE stream log container (`?filter=all|error&q=...&tail=200`).
+* `GET /api/projects/{id}/applog/stream` — Live SSE tail file log aplikasi (`plain` / `json` / `laravel` multi-line stack trace).
 * `GET /api/projects/{id}/env` — Ambil daftar env var (`?reveal=true` untuk membuka nilai secret; default masked untuk `is_secret=true`).
 * `PUT /api/projects/{id}/env` — Simpan/ganti bulk env var secara transaksional & terenkripsi AES-256-GCM.
 

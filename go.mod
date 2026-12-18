@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/docker/docker v28.5.2+incompatible
+	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/shirou/gopsutil/v4 v4.26.11
 	golang.org/x/crypto v0.62.0

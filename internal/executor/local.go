@@ -6,6 +6,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
 )
 
@@ -67,12 +68,15 @@ func (l *LocalExecutor) LoadImage(ctx context.Context, tarPath string, onLine fu
 	return docker.LoadImage(ctx, tarPath, onLine)
 }
 
-func (l *LocalExecutor) StreamContainerLogs(_ context.Context, _, _ string, _ LogStreamOptions, _ func(line string)) error {
-	return ErrNotImplemented
+func (l *LocalExecutor) StreamContainerLogs(ctx context.Context, projectSlug, containerID string, opts logtail.Options, onEvent func(logtail.LogEvent)) error {
+	if l.docker == nil {
+		return ErrDockerUnavailable
+	}
+	return logtail.StreamContainerLogs(ctx, l.docker, projectSlug, containerID, opts, onEvent)
 }
 
-func (l *LocalExecutor) StreamFileLogs(_ context.Context, _, _ string, _ LogStreamOptions, _ func(line string)) error {
-	return ErrNotImplemented
+func (l *LocalExecutor) StreamFileLogs(ctx context.Context, filePath, parserType string, opts logtail.Options, onEvent func(logtail.LogEvent)) error {
+	return logtail.StreamFileLogs(ctx, filePath, parserType, opts, onEvent)
 }
 
 func (l *LocalExecutor) HostMetrics(ctx context.Context) (*metrics.Snapshot, error) {

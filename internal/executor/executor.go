@@ -6,6 +6,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
 )
 
@@ -16,14 +17,6 @@ var (
 	ErrDockerUnavailable = errors.New("docker client unavailable")
 )
 
-// LogStreamOptions configures container or file log streaming.
-type LogStreamOptions struct {
-	Filter string
-	Query  string
-	Tail   int
-	Follow bool
-}
-
 // Executor abstracts host/Docker execution so local and remote agent runners share one contract.
 type Executor interface {
 	ListContainers(ctx context.Context, projectSlug string) ([]docker.ContainerInfo, error)
@@ -33,7 +26,7 @@ type Executor interface {
 	ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error
 	ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error
 	LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error)
-	StreamContainerLogs(ctx context.Context, projectSlug, containerID string, opts LogStreamOptions, onLine func(line string)) error
-	StreamFileLogs(ctx context.Context, filePath, parserType string, opts LogStreamOptions, onLine func(line string)) error
+	StreamContainerLogs(ctx context.Context, projectSlug, containerID string, opts logtail.Options, onEvent func(logtail.LogEvent)) error
+	StreamFileLogs(ctx context.Context, filePath, parserType string, opts logtail.Options, onEvent func(logtail.LogEvent)) error
 	HostMetrics(ctx context.Context) (*metrics.Snapshot, error)
 }
