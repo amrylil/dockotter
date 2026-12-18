@@ -2,7 +2,7 @@
 
 **DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
 
-> **Status Saat Ini:** `v0.5.0` (Tahap 0 – Tahap 4 selesai — Core Foundation, Auth, Metrics, Projects, Env Vault, Docker/Compose, Runner 3 Mode, Webhooks, dan Unified SSE Live Log Engine).
+> **Status Saat Ini:** `v1.0.0` (Stable Release — Single-Server PaaS & CI/CD Control Panel lengkap dengan Embedded Web UI & Production Docker Packaging).
 
 ---
 
@@ -29,7 +29,7 @@
 | **Enkripsi & Auth** | AES-256-GCM, `bcrypt`, HttpOnly Session Cookie (`dockpilot_session`) |
 | **Host Monitoring** | `github.com/shirou/gopsutil/v4` |
 | **Docker & Logs** | Docker Go SDK + `docker compose` CLI (`v0.3.0`), Unified SSE Log Engine + Laravel parser (`v0.5.0`) |
-| **Web UI** | React + Vite + TypeScript + Tailwind CSS *(planned `v1.0.0`)* |
+| **Web UI** | React 19 + Vite + TypeScript + Tailwind CSS v4 (embedded via `//go:embed`, `v1.0.0`) |
 
 ---
 
@@ -44,7 +44,7 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 2** | `v0.3.0` | Integrasi Docker Engine SDK, Compose CLI Wrapper, Atomic `.env` & Abstraksi `Executor` | ✅ Selesai | [#1](https://github.com/amrylil/dockpilot/issues/1) |
 | **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | ✅ Selesai | [#2](https://github.com/amrylil/dockpilot/issues/2) |
 | **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | ✅ Selesai | [#3](https://github.com/amrylil/dockpilot/issues/3) |
-| **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | 🚧 Planned | [#4](https://github.com/amrylil/dockpilot/issues/4) |
+| **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | ✅ Selesai | [#4](https://github.com/amrylil/dockpilot/issues/4) |
 | **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | 🚧 Planned | [#5](https://github.com/amrylil/dockpilot/issues/5) |
 
 ---
@@ -84,17 +84,27 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 ### Perintah `Makefile`
 
 ```bash
-make dev     # Jalankan server development dengan metadata versi via -ldflags
-make test    # Jalankan seluruh unit & integration test (go test -v -race ./...)
-make lint    # Jalankan go vet ./...
-make build   # Compile static binary ke bin/panel (CGO_ENABLED=0)
-make clean   # Hapus bin/ dan coverage.out
+make dev      # Jalankan server development dengan metadata versi via -ldflags
+make test     # Jalankan seluruh unit & integration test (go test -v -race ./...)
+make lint     # Jalankan go vet ./...
+make build-ui # Build produksi frontend React ke web/dist
+make build    # Build Web UI lalu compile single binary statis ke bin/panel (CGO_ENABLED=0)
+make clean    # Hapus bin/ dan coverage.out
 ```
 
 Cek metadata build pada binary hasil compile:
 ```bash
 ./bin/panel version
 ```
+
+### Production Deployment (Docker Compose)
+
+1. Siapkan `.env` di server dengan `PANEL_MASTER_KEY` (32-byte hex dari `openssl rand -hex 32`) serta `PANEL_ADMIN_USER` dan `PANEL_ADMIN_PASS`.
+2. Jalankan panel via Docker Compose:
+   ```bash
+   docker compose up -d --build
+   ```
+3. Panel listen di `127.0.0.1:8080` (siap di-expose lewat Cloudflare Tunnel atau reverse proxy HTTPS dengan `PANEL_COOKIE_SECURE=true`).
 
 ---
 
@@ -114,7 +124,7 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API Saat Ini (`v0.5.0`)
+## Endpoint API (`v1.0.0`)
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
@@ -165,12 +175,15 @@ dockpilot/
 │   ├── runner/                   # [Tahap 3] Queue & eksekutor build/pull/upload/rollback
 │   ├── webhook/                  # [Tahap 3] Verifier webhook GitHub & GitLab
 │   └── logtail/                  # [Tahap 4] Container & file app log streamer/parser
-├── web/                          # [Tahap 5] Frontend React + Vite + Tailwind
+├── web/                          # Embedded React + Vite + Tailwind Web UI (`//go:embed all:dist`)
+├── .dockerignore
 ├── .env.example
 ├── CHANGELOG.md
+├── Dockerfile
 ├── Makefile
 ├── PLAN.md
-└── blueprint-self-hosted-paas-ci-cd-control-panel-go.md
+├── blueprint-self-hosted-paas-ci-cd-control-panel-go.md
+└── docker-compose.yml
 ```
 
 ---

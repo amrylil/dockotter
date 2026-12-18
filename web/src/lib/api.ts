@@ -1,0 +1,176 @@
+import type {
+  ContainerInfo,
+  ContainerSummary,
+  Deployment,
+  EnvVarItem,
+  HealthInfo,
+  HostMetrics,
+  Project,
+  ProjectPayload,
+  User,
+} from './types';
+
+export class ApiError extends Error {
+  status: number;
+  payload?: unknown;
+
+  constructor(status: number, message: string, payload?: unknown) {
+    super(message);
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  unauthorizedHandler = fn;
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  const isBodyPlain = !(init.body instanceof Blob) && !(init.body instanceof FormData);
+  if (init.body && isBodyPlain && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(path, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { error: text };
+    }
+  }
+
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/login') && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    const msg =
+      typeof data === 'object' && data !== null && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+        ? (data as { error: string }).error
+        : `Request failed with status ${res.status}`;
+    throw new ApiError(res.status, msg, data);
+  }
+
+  return data as T;
+}
+
+export const api = {
+  getHealth: () => apiFetch<HealthInfo>('/api/health'),
+
+  login: (username: string, password: string) =>
+    apiFetch<{ user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+
+  logout: () =>
+    apiFetch<{ status: string }>('/api/auth/logout', {
+      method: 'POST',
+    }),
+
+  getMe: () => apiFetch<{ user: User }>('/api/auth/me'),
+
+  getHostMetrics: () => apiFetch<HostMetrics>('/api/host/metrics'),
+
+  listProjects: () => apiFetch<{ projects: Project[] }>('/api/projects'),
+
+  getProject: (id: number | string) => apiFetch<{ project: Project }>(`/api/projects/${id}`),
+
+  createProject: (payload: ProjectPayload) =>
+    apiFetch<{ project: Project }>('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateProject: (id: number | string, payload: ProjectPayload) =>
+    apiFetch<{ project: Project }>(`/api/projects/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteProject: (id: number | string) =>
+    apiFetch<{ status: string }>(`/api/projects/${id}`, {
+      method: 'DELETE',
+    }),
+
+  projectAction: (id: number | string, action: 'start' | 'stop' | 'restart') =>
+    apiFetch<{
+      status: string;
+      action: string;
+      containers: ContainerInfo[];
+      container_summary: ContainerSummary;
+      output: string[];
+    }>(`/api/projects/${id}/actions/${action}`, {
+      method: 'POST',
+    }),
+
+  triggerDeploy: (id: number | string, imageTag?: string) =>
+    apiFetch<{ deployment: Deployment }>(`/api/projects/${id}/deploy`, {
+      method: 'POST',
+      body: JSON.stringify(imageTag ? { image_tag: imageTag } : {}),
+    }),
+
+  rollbackProject: (id: number | string, payload: { deployment_id?: number; image_tag?: string }) =>
+    apiFetch<{ deployment: Deployment }>(`/api/projects/${id}/rollback`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listDeployments: (id: number | string, limit = 20, offset = 0) =>
+    apiFetch<{ deployments: Deployment[]; total: number; limit: number; offset: number }>(
+      `/api/projects/${id}/deployments?limit=${limit}&offset=${offset}`,
+    ),
+
+  getDeployment: (id: number | string) => apiFetch<{ deployment: Deployment }>(`/api/deployments/${id}`),
+
+  getProjectEnv: (id: number | string, reveal = true) =>
+    apiFetch<{ env_vars: EnvVarItem[] }>(`/api/projects/${id}/env?reveal=${reveal ? 'true' : 'false'}`),
+
+  putProjectEnv: (id: number | string, envVars: EnvVarItem[]) =>
+    apiFetch<{ count: number; env_vars: EnvVarItem[] }>(`/api/projects/${id}/env`, {
+      method: 'PUT',
+      body: JSON.stringify({ env_vars: envVars }),
+    }),
+
+  initChunkUpload: (id: number | string, filename: string, totalSize: number, totalChunks: number) =>
+    apiFetch<{ upload_id: string; total_chunks: number }>(`/api/projects/${id}/upload-image/init`, {
+      method: 'POST',
+      body: JSON.stringify({
+        filename,
+        total_size: totalSize,
+        total_chunks: totalChunks,
+      }),
+    }),
+
+  uploadChunk: (
+    id: number | string,
+    uploadId: string,
+    index: number,
+    chunk: Blob,
+    signal?: AbortSignal,
+  ) =>
+    apiFetch<{ upload_id: string; index: number; received_chunks: number; total_chunks: number }>(
+      `/api/projects/${id}/upload-image/${uploadId}/chunk/${index}`,
+      {
+        method: 'PUT',
+        body: chunk,
+        signal,
+      },
+    ),
+
+  completeChunkUpload: (id: number | string, uploadId: string, signal?: AbortSignal) =>
+    apiFetch<{ deployment: Deployment }>(`/api/projects/${id}/upload-image/${uploadId}/complete`, {
+      method: 'POST',
+      signal,
+    }),
+};

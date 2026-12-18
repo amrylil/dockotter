@@ -68,4 +68,26 @@ func TestHandleHealth(t *testing.T) {
 	if body.Version != version.Version {
 		t.Fatalf("expected version %q, got %q", version.Version, body.Version)
 	}
+
+	// Unknown /api/* routes must always return 404 JSON instead of SPA index.html.
+	api404Req := httptest.NewRequest(http.MethodGet, "/api/nonexistent", nil)
+	api404Rec := httptest.NewRecorder()
+	srv.Router().ServeHTTP(api404Rec, api404Req)
+	if api404Rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown /api route, got %d", api404Rec.Code)
+	}
+	if ct := api404Rec.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
+		t.Fatalf("expected application/json 404 for unknown /api route, got %q", ct)
+	}
+
+	// SPA root should serve index.html when web/dist is built.
+	rootReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	rootRec := httptest.NewRecorder()
+	srv.Router().ServeHTTP(rootRec, rootReq)
+	if rootRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for SPA /, got %d (%s)", rootRec.Code, rootRec.Body.String())
+	}
+	if ct := rootRec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+		t.Fatalf("expected text/html for SPA /, got %q", ct)
+	}
 }

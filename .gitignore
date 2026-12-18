@@ -16,7 +16,8 @@ data/
 
 # Frontend artifacts
 web/node_modules/
-web/dist/
+web/dist/*
+!web/dist/.gitkeep
 
 # Editor / OS files
 .DS_Store

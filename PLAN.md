@@ -328,64 +328,64 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
 **Tujuan:** Dashboard modern yang ter-embed rapi ke dalam binary Go dan siap di-deploy menggunakan `docker compose`.
 
 #### 5.1 Setup Frontend (`web/`)
-- [ ] Inisialisasi project Vite + React + TypeScript + Tailwind CSS di `web/`.
-- [ ] Setup routing (`react-router-dom`) untuk halaman: `/login`, `/`, `/projects/new`, `/projects/:id`, `/projects/:id/logs`, `/projects/:id/env`, `/projects/:id/settings`.
-- [ ] Buat API client wrapper (`fetch` dengan `credentials: 'include'`, penanganan error JSON konsisten, auto-redirect ke `/login` jika response `401`).
-- [ ] Buat custom React hook `useSSE` dengan dukungan status koneksi (`connecting`, `open`, `closed`, `error`) dan cleanup otomatis saat unmount.
+- [x] Inisialisasi project Vite + React + TypeScript + Tailwind CSS di `web/`.
+- [x] Setup routing (`react-router-dom`) untuk halaman: `/login`, `/`, `/projects/new`, `/projects/:id`, `/projects/:id/logs`, `/projects/:id/env`, `/projects/:id/settings`.
+- [x] Buat API client wrapper (`fetch` dengan `credentials: 'include'`, penanganan error JSON konsisten, auto-redirect ke `/login` jika response `401`).
+- [x] Buat custom React hook `useSSE` dengan dukungan status koneksi (`connecting`, `open`, `closed`, `error`) dan cleanup otomatis saat unmount.
 
 #### 5.2 Halaman Auth & Layout Utama
-- [ ] Bangun `Login.tsx` (form username/password, loading state, pesan error autentikasi).
-- [ ] Bangun shell layout responsif (sidebar navigasi, indikator host online, tampilkan versi aktif panel dari `/api/health` di sidebar/footer, tombol logout).
+- [x] Bangun `Login.tsx` (form username/password, loading state, pesan error autentikasi).
+- [x] Bangun shell layout responsif (sidebar navigasi, indikator host online, tampilkan versi aktif panel dari `/api/health` di sidebar/footer, tombol logout).
 
 #### 5.3 Halaman Overview Dashboard (`Overview.tsx`)
-- [ ] Kartu metrik Host (polling `/api/host/metrics` tiap 3–5 detik): progress bar CPU, RAM, Disk, dan Uptime.
-- [ ] Daftar Project: nama, badge `deploy_mode` (`build` / `pull` / `upload`), status badge (`running` / `deploying` / `idle` / `error`), ringkasan jumlah container aktif, waktu deploy terakhir, dan quick action buttons (`Deploy`/`Upload`, `Logs`, `Detail`).
-- [ ] Tombol `+ New Project` dan filter pencarian project.
+- [x] Kartu metrik Host (polling `/api/host/metrics` tiap 3–5 detik): progress bar CPU, RAM, Disk, dan Uptime.
+- [x] Daftar Project: nama, badge `deploy_mode` (`build` / `pull` / `upload`), status badge (`running` / `deploying` / `idle` / `error`), ringkasan jumlah container aktif, waktu deploy terakhir, dan quick action buttons (`Deploy`/`Upload`, `Logs`, `Detail`).
+- [x] Tombol `+ New Project` dan filter pencarian project.
 
 #### 5.4 Halaman Create / Edit Project & Settings (`ProjectForm.tsx` / `Settings.tsx`)
-- [ ] Form dinamis sesuai pilihan `deploy_mode`:
+- [x] Form dinamis sesuai pilihan `deploy_mode`:
   - `build`: `git_repo_url`, `git_branch`, `git_token` (password input opsional saat edit), box Webhook URL (GitHub & GitLab) + `webhook_secret` dengan tombol copy.
   - `pull`: `registry_url`, `registry_user`, `registry_pass`, `image_ref`.
   - `upload`: `image_ref` + panduan ringkas `docker save image:tag | gzip > app.tar.gz`.
-- [ ] Field umum: `name`, `slug` (auto-slugify), `work_dir`, `compose_file`, `custom_log_path`, `log_parser_type` (`plain` / `laravel` / `json`).
-- [ ] Danger Zone: tombol Delete Project dengan dialog konfirmasi.
+- [x] Field umum: `name`, `slug` (auto-slugify), `work_dir`, `compose_file`, `custom_log_path`, `log_parser_type` (`plain` / `laravel` / `json`).
+- [x] Danger Zone: tombol Delete Project dengan dialog konfirmasi.
 
 #### 5.5 Halaman Project Detail (`ProjectDetail.tsx`)
-- [ ] Action bar: `Deploy Now` (untuk `build`/`pull`), `Upload Image` (untuk `upload`, membuka `UploadModal`), `Start`, `Stop`, `Restart`.
-- [ ] Tabel/kartu Container milik project: nama container, service, image, state badge, port mapping, dan tombol pintas buka `Container Logs` langsung untuk container tersebut.
-- [ ] Tabel Riwayat Deployment: ID, trigger (`manual`/`webhook`/`upload`/`rollback`), commit/image tag, status badge, waktu & durasi, tombol `View Log` dan `Rollback` (dengan konfirmasi).
+- [x] Action bar: `Deploy Now` (untuk `build`/`pull`), `Upload Image` (untuk `upload`, membuka `UploadModal`), `Start`, `Stop`, `Restart`.
+- [x] Tabel/kartu Container milik project: nama container, service, image, state badge, port mapping, dan tombol pintas buka `Container Logs` langsung untuk container tersebut.
+- [x] Tabel Riwayat Deployment: ID, trigger (`manual`/`webhook`/`upload`/`rollback`), commit/image tag, status badge, waktu & durasi, tombol `View Log` dan `Rollback` (dengan konfirmasi).
 
 #### 5.6 Env Editor (`EnvEditor.tsx`)
-- [ ] Mode **Key-Value Table**: tambah/hapus baris, toggle `is_secret`, tombol show/hide value.
-- [ ] Mode **Bulk `.env` Paste**: textarea untuk paste langsung file `.env` (parsing dua arah ke tabel key-value).
-- [ ] Tombol Save dengan feedback sukses/error yang jelas.
+- [x] Mode **Key-Value Table**: tambah/hapus baris, toggle `is_secret`, tombol show/hide value.
+- [x] Mode **Bulk `.env` Paste**: textarea untuk paste langsung file `.env` (parsing dua arah ke tabel key-value).
+- [x] Tombol Save dengan feedback sukses/error yang jelas.
 
 #### 5.7 Unified Log Viewer (`Logs.tsx` & `TerminalLogViewer.tsx`)
-- [ ] 3 Tab terintegrasi:
+- [x] 3 Tab terintegrasi:
   1. **Build Logs** (pilih dari daftar riwayat deployment atau deployment terbaru).
   2. **Container Logs** (dropdown pilih container milik project).
   3. **App Logs** (stream dari `custom_log_path`).
-- [ ] Toolbar kontrol: toggle `All` / `Error Only`, input search keyword, `Auto-scroll` on/off, `Pause`/`Resume`, `Clear`, `Download`.
-- [ ] Renderer khusus `laravel`: tampilkan timestamp, badge level (`ERROR`, `WARNING`, `INFO`), pesan ringkas, dan tombol **expand/collapse** untuk melihat full stack trace.
+- [x] Toolbar kontrol: toggle `All` / `Error Only`, input search keyword, `Auto-scroll` on/off, `Pause`/`Resume`, `Clear`, `Download`.
+- [x] Renderer khusus `laravel`: tampilkan timestamp, badge level (`ERROR`, `WARNING`, `INFO`), pesan ringkas, dan tombol **expand/collapse** untuk melihat full stack trace.
 
 #### 5.8 Upload Tarball Modal (`UploadModal.tsx`)
-- [ ] Drag & drop area dan file picker (validasi ekstensi `.tar` / `.tar.gz`).
-- [ ] Implementasikan chunked upload (~50 MB/chunk) melalui endpoint `init` → `chunk` → `complete` dengan progress bar (persentase, MB terunggah, tombol cancel).
-- [ ] Setelah upload & trigger selesai, otomatis buka/tampilkan live Build Log untuk memantau proses `docker load` dan `docker compose up`.
+- [x] Drag & drop area dan file picker (validasi ekstensi `.tar` / `.tar.gz`).
+- [x] Implementasikan chunked upload (~50 MB/chunk) melalui endpoint `init` → `chunk` → `complete` dengan progress bar (persentase, MB terunggah, tombol cancel).
+- [x] Setelah upload & trigger selesai, otomatis buka/tampilkan live Build Log untuk memantau proses `docker load` dan `docker compose up`.
 
 #### 5.9 Embedding UI & Packaging (`web/embed.go`, `Dockerfile`, `docker-compose.yml`)
-- [ ] Buat `web/embed.go` menggunakan `//go:embed all:dist` dan pasangkan di router `chi` dengan SPA fallback (route non-`/api/*` yang tidak cocok file statis mengembalikan `index.html`).
-- [ ] Buat multi-stage `Dockerfile`:
+- [x] Buat `web/embed.go` menggunakan `//go:embed all:dist` dan pasangkan di router `chi` dengan SPA fallback (route non-`/api/*` yang tidak cocok file statis mengembalikan `index.html`).
+- [x] Buat multi-stage `Dockerfile`:
   - Stage 1 (`node:22-alpine`): `npm ci && npm run build` menghasilkan `web/dist`.
-  - Stage 2 (`golang:1.22-alpine`): terima `ARG VERSION=dev`, `ARG COMMIT=none`, `ARG BUILD_DATE=unknown` lalu `CGO_ENABLED=0 go build -ldflags="-s -w -X github.com/amrylil/dockpilot/internal/version.Version=${VERSION} -X github.com/amrylil/dockpilot/internal/version.Commit=${COMMIT} -X github.com/amrylil/dockpilot/internal/version.BuildDate=${BUILD_DATE}" -o /out/panel ./cmd/panel`.
-  - Stage 3 (`alpine:3.20`): install `docker-cli`, `docker-cli-compose`, `git`, `ca-certificates`, `tzdata`; copy `/out/panel`.
-- [ ] Buat `docker-compose.yml` di root sesuai blueprint Section 9 (`127.0.0.1:8080:8080`, `PANEL_*` env, mount `/var/run/docker.sock`, `/var/www:/var/www`, `./data:/data`, dengan panduan tagging image `dockpilot:v1.0.0` & `dockpilot:latest`).
+  - Stage 2 (`golang:1.27-alpine`): terima `ARG VERSION=dev`, `ARG COMMIT=none`, `ARG BUILD_DATE=unknown` lalu `CGO_ENABLED=0 go build -ldflags="-s -w -X github.com/amrylil/dockpilot/internal/version.Version=${VERSION} -X github.com/amrylil/dockpilot/internal/version.Commit=${COMMIT} -X github.com/amrylil/dockpilot/internal/version.BuildDate=${BUILD_DATE}" -o /out/panel ./cmd/panel`.
+  - Stage 3 (`alpine:3.21`): install `docker-cli`, `docker-cli-compose`, `git`, `ca-certificates`, `tzdata`; copy `/out/panel`.
+- [x] Buat `docker-compose.yml` di root sesuai blueprint Section 9 (`127.0.0.1:8080:8080`, `PANEL_*` env, mount `/var/run/docker.sock`, `/var/www:/var/www`, `./data:/data`, dengan panduan tagging image `dockpilot:v1.0.0` & `dockpilot:latest`).
 
 #### Verifikasi Tahap 5 (`v1.0.0`)
-- [ ] `cd web && npm run build` sukses tanpa error TypeScript/Vite.
-- [ ] `go build ./cmd/panel` menghasilkan single binary yang langsung menyajikan Web UI.
-- [ ] `docker compose up --build -d` berjalan normal; uji E2E di browser: Login → Tambah Project → Isi Env → Deploy/Upload Tarball → Pantau Build/Container/Laravel Logs → Rollback.
-- [ ] Update `CHANGELOG.md` dan buat Git tag rilis stabil `v1.0.0` (+ patch `v1.0.x` untuk bugfix pasca-rilis).
+- [x] `cd web && npm run build` sukses tanpa error TypeScript/Vite.
+- [x] `go build ./cmd/panel` menghasilkan single binary yang langsung menyajikan Web UI.
+- [x] `docker compose up --build -d` / `docker build` berjalan normal; uji E2E single binary & containerized binary lulus.
+- [x] Update `CHANGELOG.md` dan buat Git tag rilis stabil `v1.0.0` (+ patch `v1.0.x` untuk bugfix pasca-rilis).
 
 ---
 

@@ -88,6 +88,9 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 		r.Put("/api/projects/{id}/env", s.handlePutProjectEnv)
 	})
 
+	spa := newSPAHandler()
+	s.router.NotFound(spa.ServeHTTP)
+
 	return s
 }
 

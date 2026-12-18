@@ -1,0 +1,146 @@
+export type DeployMode = 'build' | 'pull' | 'upload';
+export type LogParserType = 'plain' | 'laravel' | 'json';
+
+export interface HealthInfo {
+  status: string;
+  database: string;
+  version: string;
+  commit: string;
+  build_date: string;
+}
+
+export interface User {
+  id: number;
+  username: string;
+  role: string;
+  created_at: string;
+}
+
+export interface MemoryStats {
+  used_bytes: number;
+  total_bytes: number;
+  used_percent: number;
+}
+
+export interface DiskStats {
+  path: string;
+  used_bytes: number;
+  total_bytes: number;
+  used_percent: number;
+}
+
+export interface HostMetrics {
+  cpu_percent: number;
+  cpu_cores: number;
+  memory: MemoryStats;
+  disk_root: DiskStats;
+  disk_data: DiskStats;
+  uptime_seconds: number;
+  hostname: string;
+  os: string;
+  platform: string;
+  arch: string;
+  collected_at: string;
+}
+
+export interface PortBinding {
+  ip?: string;
+  private_port: number;
+  public_port?: number;
+  type: string;
+}
+
+export interface ContainerInfo {
+  id: string;
+  short_id: string;
+  name: string;
+  service: string;
+  image: string;
+  state: string;
+  status: string;
+  ports: PortBinding[];
+  created_at: string;
+}
+
+export interface ContainerSummary {
+  total: number;
+  running: number;
+  stopped: number;
+  state: string;
+}
+
+export interface Project {
+  id: number;
+  name: string;
+  slug: string;
+  deploy_mode: DeployMode;
+  work_dir: string;
+  compose_file: string;
+  git_repo_url: string;
+  git_branch: string;
+  has_git_token: boolean;
+  webhook_secret: string;
+  registry_url: string;
+  registry_user: string;
+  has_registry_pass: boolean;
+  image_ref: string;
+  custom_log_path: string;
+  log_parser_type: LogParserType;
+  node_id: number;
+  status: string;
+  containers: ContainerInfo[];
+  container_summary: ContainerSummary;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectPayload {
+  name: string;
+  slug?: string;
+  deploy_mode: DeployMode;
+  work_dir: string;
+  compose_file?: string;
+  git_repo_url?: string;
+  git_branch?: string;
+  git_token?: string;
+  clear_git_token?: boolean;
+  registry_url?: string;
+  registry_user?: string;
+  registry_pass?: string;
+  clear_registry_pass?: boolean;
+  image_ref?: string;
+  custom_log_path?: string;
+  log_parser_type?: LogParserType;
+  rotate_webhook_secret?: boolean;
+}
+
+export interface EnvVarItem {
+  key: string;
+  value: string;
+  is_secret: boolean;
+  updated_at?: string;
+}
+
+export interface Deployment {
+  id: number;
+  project_id: number;
+  trigger_type: string;
+  deploy_mode: DeployMode;
+  commit_hash?: string;
+  commit_message?: string;
+  image_tag?: string;
+  status: string;
+  log_file_path?: string;
+  started_at: string;
+  finished_at?: string;
+}
+
+export interface LogEvent {
+  timestamp?: string;
+  stream?: string;
+  env?: string;
+  level?: string;
+  message: string;
+  stacktrace?: string;
+  is_error: boolean;
+}

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-19
+
+### Added
+- Complete React + TypeScript + Vite + Tailwind CSS v4 Web UI (`web/src/`):
+  - Session-authenticated `Login` and responsive `Layout` shell with live host online status and panel SemVer display (`GET /api/health`).
+  - `Overview` dashboard with live host metrics polling (`CPU`, `RAM`, `Disk`, `Uptime`), project search, container counts, and quick Deploy/Upload/Logs actions.
+  - `ProjectForm` & `Settings` supporting dynamic mode fields (`build` / `pull` / `upload`), GitHub & GitLab webhook URL/secret copy and rotation, custom log parser selection, and Danger Zone deletion.
+  - `ProjectDetail` with lifecycle actions (`Deploy Now`, `Upload Image`, `Start`, `Stop`, `Restart`), live container table, deployment history, and rollback confirmation modal.
+  - `EnvEditor` with bidirectional Key-Value Table (secret masking/reveal) and Bulk `.env` Paste editor.
+  - `Logs` & `TerminalLogViewer` powered by `useSSE` (Build Logs, Container Logs, and App Logs) featuring `All` / `Error Only`, keyword search, `Auto-scroll`, `Pause`/`Resume`, `.log` download, and expand/collapse stack trace rendering for Laravel logs.
+  - `UploadModal` implementing Cloudflare-safe 50 MiB chunked tarball upload (`init` / `chunk` / `complete`) with real-time progress bar and cancellation.
+- Embedded frontend asset serving (`web/embed.go`, `internal/api/spa.go`) with SPA history fallback and strict `404` JSON responses for unknown `/api/*` paths.
+- Multi-stage `Dockerfile` (Node 22 UI build → static Go 1.27 build with SemVer `-ldflags` → Alpine 3.21 runtime with `docker-cli`, `docker-cli-compose`, and `git`), `.dockerignore`, and production `docker-compose.yml`.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added

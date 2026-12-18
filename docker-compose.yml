@@ -1,0 +1,28 @@
+services:
+  panel:
+    # Tag images with SemVer on release: dockpilot:v1.0.0 and dockpilot:latest
+    image: dockpilot:${PANEL_VERSION:-v1.0.0}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${PANEL_VERSION:-v1.0.0}
+        COMMIT: ${PANEL_COMMIT:-none}
+        BUILD_DATE: ${PANEL_BUILD_DATE:-unknown}
+    container_name: dockpilot-panel
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080" # Expose via Cloudflare Tunnel or reverse proxy
+    environment:
+      - PANEL_PORT=8080
+      - PANEL_DB_PATH=/data/panel.db
+      - PANEL_DATA_DIR=/data
+      - PANEL_MASTER_KEY=${PANEL_MASTER_KEY} # 32-byte key (openssl rand -hex 32)
+      - PANEL_ALLOWED_BASE_DIR=/var/www
+      - PANEL_ADMIN_USER=${PANEL_ADMIN_USER:-admin}
+      - PANEL_ADMIN_PASS=${PANEL_ADMIN_PASS:-change-me-please}
+      - PANEL_COOKIE_SECURE=${PANEL_COOKIE_SECURE:-false}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/www:/var/www
+      - ./data:/data

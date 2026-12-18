@@ -10,7 +10,7 @@ LDFLAGS := -s -w \
 	-X github.com/amrylil/dockpilot/internal/version.Commit=$(COMMIT) \
 	-X github.com/amrylil/dockpilot/internal/version.BuildDate=$(BUILD_DATE)
 
-.PHONY: dev test build lint clean
+.PHONY: dev test build build-ui build-go lint clean
 
 dev:
 	go run -ldflags="$(LDFLAGS)" $(CMD)
@@ -18,8 +18,13 @@ dev:
 test:
 	go test -v -race ./...
 
-build:
+build-ui:
+	cd web && npm run build
+
+build-go:
 	CGO_ENABLED=0 go build -ldflags="$(LDFLAGS)" -o $(BINARY) $(CMD)
+
+build: build-ui build-go
 
 lint:
 	go vet ./...

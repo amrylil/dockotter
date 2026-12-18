@@ -1,0 +1,11 @@
+.git/
+bin/
+data/
+.env
+.env.local
+coverage.out
+web/node_modules/
+web/dist/
+*.db
+*.db-wal
+*.db-shm
