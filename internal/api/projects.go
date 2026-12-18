@@ -281,6 +281,14 @@ func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.domains != nil {
+		if projectDomains, listErr := db.ListDomains(r.Context(), s.db, &id); listErr == nil {
+			for _, d := range projectDomains {
+				_ = s.domains.RemoveDomain(r.Context(), d)
+			}
+		}
+	}
+
 	if err := db.DeleteProject(r.Context(), s.db, id); err != nil {
 		if errors.Is(err, db.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "project not found")

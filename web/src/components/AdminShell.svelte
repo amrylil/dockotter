@@ -36,6 +36,7 @@
 
   let breadcrumb = $derived.by(() => {
     if (router.pathname === '/nodes') return 'Cluster nodes';
+    if (router.pathname === '/domains') return 'Domains';
     if (router.pathname === '/projects/new') return 'New project';
     if (projectMatch) {
       const subLabel: Record<string, string> = {
@@ -144,6 +145,23 @@
             <path d="M6 6.5h.01M6 17.5h.01" />
           </svg>
           Cluster nodes
+        </a>
+
+        <a
+          href="/domains"
+          onclick={(e) => go(e, '/domains')}
+          class="relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors duration-150 {isPrimaryActive('/domains')
+            ? 'bg-[#1e293b] text-white'
+            : 'text-[#94a3b8] hover:bg-[#1e293b]/60 hover:text-white'}"
+        >
+          {#if isPrimaryActive('/domains')}
+            <span class="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-[#3b82f6]"></span>
+          {/if}
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          </svg>
+          Domains
         </a>
 
         <a

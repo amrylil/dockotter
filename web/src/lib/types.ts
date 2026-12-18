@@ -130,6 +130,77 @@ export interface CreateNodeResult {
   install_command: string;
 }
 
+export type DomainProvider = 'cloudflare' | 'caddy' | 'nginx';
+export type DomainTLSMode = 'auto' | 'off' | 'custom';
+
+export interface DomainProviderInfo {
+  provider: DomainProvider;
+  enabled: boolean;
+  has_api_token?: boolean;
+  account_id?: string;
+  tunnel_id?: string;
+  zone_id?: string;
+  api_base_url?: string;
+  sites_dir?: string;
+  admin_url?: string;
+  reload_cmd?: string;
+  auto_reload?: boolean;
+  default_ssl_cert?: string;
+  default_ssl_key?: string;
+  updated_at?: string;
+}
+
+export interface SaveDomainProviderPayload {
+  enabled: boolean;
+  api_token?: string;
+  clear_api_token?: boolean;
+  account_id?: string;
+  tunnel_id?: string;
+  zone_id?: string;
+  api_base_url?: string;
+  sites_dir?: string;
+  admin_url?: string;
+  reload_cmd?: string;
+  auto_reload?: boolean;
+  default_ssl_cert?: string;
+  default_ssl_key?: string;
+}
+
+export interface DomainItem {
+  id: number;
+  project_id: number | null;
+  project_name?: string;
+  target_label: string;
+  hostname: string;
+  provider: DomainProvider;
+  target_url: string;
+  tls_mode: DomainTLSMode;
+  websocket_enabled: boolean;
+  sse_enabled: boolean;
+  status: 'pending' | 'active' | 'error' | string;
+  last_error?: string;
+  provider_record_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DomainPayload {
+  project_id: number | null;
+  hostname: string;
+  provider: DomainProvider;
+  target_url: string;
+  tls_mode: DomainTLSMode;
+  websocket_enabled: boolean;
+  sse_enabled: boolean;
+}
+
+export interface DomainPreview {
+  provider: DomainProvider;
+  format: string;
+  target_path?: string;
+  config_text: string;
+}
+
 export interface EnvVarItem {
   key: string;
   value: string;

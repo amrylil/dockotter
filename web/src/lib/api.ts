@@ -2,6 +2,11 @@ import type {
   ContainerInfo,
   ContainerSummary,
   Deployment,
+  DomainItem,
+  DomainPayload,
+  DomainPreview,
+  DomainProvider,
+  DomainProviderInfo,
   EnvVarItem,
   HealthInfo,
   HostMetrics,
@@ -9,6 +14,7 @@ import type {
   CreateNodeResult,
   Project,
   ProjectPayload,
+  SaveDomainProviderPayload,
   User,
 } from './types';
 
@@ -104,6 +110,48 @@ export const api = {
     }),
 
   getNodeMetrics: (id: number | string) => apiFetch<HostMetrics>(`/api/nodes/${id}/metrics`),
+
+  listDomainProviders: () => apiFetch<{ providers: DomainProviderInfo[] }>('/api/domains/providers'),
+
+  saveDomainProvider: (provider: DomainProvider, payload: SaveDomainProviderPayload) =>
+    apiFetch<{ provider: DomainProviderInfo }>(`/api/domains/providers/${provider}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  testDomainProvider: (provider: DomainProvider) =>
+    apiFetch<{ ok: boolean; message: string }>(`/api/domains/providers/${provider}/test`, {
+      method: 'POST',
+    }),
+
+  listDomains: (projectId?: number | string) =>
+    apiFetch<{ domains: DomainItem[] }>(
+      projectId !== undefined && projectId !== '' ? `/api/domains?project_id=${projectId}` : '/api/domains',
+    ),
+
+  createDomain: (payload: DomainPayload) =>
+    apiFetch<{ domain: DomainItem; sync_error?: string }>('/api/domains', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateDomain: (id: number | string, payload: DomainPayload) =>
+    apiFetch<{ domain: DomainItem; sync_error?: string }>(`/api/domains/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  syncDomain: (id: number | string) =>
+    apiFetch<{ domain: DomainItem; sync_error?: string }>(`/api/domains/${id}/sync`, {
+      method: 'POST',
+    }),
+
+  previewDomain: (id: number | string) => apiFetch<DomainPreview>(`/api/domains/${id}/preview`),
+
+  deleteDomain: (id: number | string, force = false) =>
+    apiFetch<{ status: string }>(`/api/domains/${id}${force ? '?force=true' : ''}`, {
+      method: 'DELETE',
+    }),
 
   listProjects: () => apiFetch<{ projects: Project[] }>('/api/projects'),
 

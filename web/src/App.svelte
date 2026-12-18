@@ -3,6 +3,7 @@
   import { api, setUnauthorizedHandler } from './lib/api';
   import { router } from './lib/router.svelte';
   import type { User } from './lib/types';
+  import Domains from './pages/Domains.svelte';
   import EnvEditor from './pages/EnvEditor.svelte';
   import Login from './pages/Login.svelte';
   import Logs from './pages/Logs.svelte';
@@ -52,6 +53,8 @@
   <AdminShell {user} onLogout={() => (user = null)}>
     {#if router.pathname === '/nodes'}
       <Nodes />
+    {:else if router.pathname === '/domains'}
+      <Domains />
     {:else if router.pathname === '/projects/new'}
       <ProjectForm />
     {:else if projectMatch}

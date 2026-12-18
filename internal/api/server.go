@@ -15,6 +15,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/agent"
 	"github.com/amrylil/dockpilot/internal/config"
+	"github.com/amrylil/dockpilot/internal/domains"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
@@ -29,6 +30,7 @@ type Server struct {
 	exec         executor.Executor
 	hub          *agent.Hub
 	runner       *runner.Manager
+	domains      *domains.Manager
 	uploads      *chunkUploadStore
 	logger       *slog.Logger
 	loginLimiter *ipRateLimiter
@@ -42,6 +44,7 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 		cfg:          cfg,
 		exec:         exec,
 		runner:       runnerMgr,
+		domains:      domains.NewManager(database, cfg, logger),
 		uploads:      newChunkUploadStore(),
 		logger:       logger,
 		loginLimiter: newIPRateLimiter(10, time.Minute),
@@ -72,6 +75,16 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 		r.Post("/api/nodes/{id}/rotate-token", s.handleRotateNodeToken)
 		r.Delete("/api/nodes/{id}", s.handleDeleteNode)
 		r.Get("/api/nodes/{id}/metrics", s.handleNodeMetrics)
+
+		r.Get("/api/domains/providers", s.handleListDomainProviders)
+		r.Put("/api/domains/providers/{provider}", s.handleSaveDomainProvider)
+		r.Post("/api/domains/providers/{provider}/test", s.handleTestDomainProvider)
+		r.Get("/api/domains", s.handleListDomains)
+		r.Post("/api/domains", s.handleCreateDomain)
+		r.Put("/api/domains/{id}", s.handleUpdateDomain)
+		r.Post("/api/domains/{id}/sync", s.handleSyncDomain)
+		r.Get("/api/domains/{id}/preview", s.handlePreviewDomain)
+		r.Delete("/api/domains/{id}", s.handleDeleteDomain)
 
 		r.Get("/api/projects", s.handleListProjects)
 		r.Post("/api/projects", s.handleCreateProject)

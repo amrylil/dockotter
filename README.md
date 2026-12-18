@@ -2,7 +2,7 @@
 
 **DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
 
-> **Status Saat Ini:** `v2.0.0` (Multi-Server Agent Mode — Control Plane + Outbound WebSocket Worker Agents dengan Embedded Web UI & Production Docker Packaging).
+> **Status Saat Ini:** `v2.1.0` (Svelte 5 Admin Dashboard + Multi-Server Agent Mode + Automatic Domain & SSL Management untuk Cloudflare Tunnel, Caddy, dan Nginx).
 
 ---
 
@@ -16,6 +16,7 @@
 * **Encrypted Secrets Vault:** Enkripsi **AES-256-GCM** dengan nonce acak per record untuk `.env`, token Git, dan password registry.
 * **Unified Observability (SSE):** Pantau live build logs, container logs (`stdout`/`stderr`), dan file-based application logs seperti `storage/logs/laravel.log` (lengkap dengan pengelompokan stack trace multi-baris).
 * **Single-Server First, Multi-Server Agent (`v2.0.0`):** Control Plane terhubung ke satu atau lebih worker VM di belakang NAT melalui outbound WebSocket (`panel server` + `panel agent`) dengan validasi SemVer `MAJOR`, RPC multiplexing, streaming log, dan chunked image upload.
+* **Automatic Domain & SSL (`v2.1.0`):** Pasang domain langsung dari Admin Panel untuk DockPilot Panel maupun project aplikasi melalui **Cloudflare Tunnel + DNS API**, **Caddy**, atau **Nginx** (lengkap dengan pratinjau config, WebSocket/SSE headers, enkripsi token, dan rollback otomatis saat reload gagal).
 
 ---
 
@@ -29,7 +30,7 @@
 | **Enkripsi & Auth** | AES-256-GCM, `bcrypt`, HttpOnly Session Cookie (`dockpilot_session`) |
 | **Host Monitoring** | `github.com/shirou/gopsutil/v4` |
 | **Docker & Logs** | Docker Go SDK + `docker compose` CLI (`v0.3.0`), Unified SSE Log Engine + Laravel parser (`v0.5.0`) |
-| **Web UI** | React 19 + Vite + TypeScript + Tailwind CSS v4 (embedded via `//go:embed`, `v1.0.0`) |
+| **Web UI** | Svelte 5 + Vite + TypeScript + Tailwind CSS v4 (embedded via `//go:embed`) |
 
 ---
 
@@ -139,7 +140,7 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API (`v2.0.0`)
+## Endpoint API (`v2.1.0`)
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
@@ -176,6 +177,11 @@ Cek metadata build pada binary hasil compile:
 * `DELETE /api/nodes/{id}` — Hapus worker node (melindungi node lokal `#1` dan node yang masih dipakai project).
 * `GET /api/nodes/{id}/metrics` & `GET /api/host/metrics?node_id=...` — Ambil telemetri host lokal atau remote node via WebSocket RPC.
 * `GET /ws/agent` — Endpoint outbound WebSocket worker agent (Bearer agent token + pengecekan SemVer `MAJOR`).
+* `GET /api/domains/providers` — Ringkasan status & konfigurasi provider domain (`cloudflare`, `caddy`, `nginx`; `api_token` tidak pernah dikirim ke client).
+* `PUT /api/domains/providers/{provider}` — Simpan konfigurasi provider domain terenkripsi AES-256-GCM.
+* `POST /api/domains/providers/{provider}/test` — Tes koneksi Cloudflare Tunnel API atau izin tulis direktori Caddy/Nginx.
+* `GET /api/domains` & `POST /api/domains` — Daftar & pasang domain ke DockPilot Panel atau Project dengan sinkronisasi otomatis.
+* `PUT /api/domains/{id}`, `POST /api/domains/{id}/sync`, `GET /api/domains/{id}/preview`, `DELETE /api/domains/{id}` — Update, re-sync, pratinjau config, dan hapus aturan domain.
 
 ---
 
@@ -190,6 +196,7 @@ dockpilot/
 │   ├── config/                   # Loader & validator env PANEL_*
 │   ├── crypto/                   # Helper enkripsi AES-256-GCM & masking secret
 │   ├── db/                       # SQLite connector (WAL), embedded SQL migrations, query layer
+│   ├── domains/                  # Cloudflare Tunnel + Caddy/Nginx proxy domain automation
 │   ├── metrics/                  # Host resource collector (gopsutil/v4)
 │   ├── version/                  # Build metadata (Version, Commit, BuildDate) & SemVer compatibility
 │   ├── docker/                   # Docker SDK & Compose wrapper
@@ -197,7 +204,7 @@ dockpilot/
 │   ├── runner/                   # Queue & eksekutor build/pull/upload/rollback
 │   ├── webhook/                  # Verifier webhook GitHub & GitLab
 │   └── logtail/                  # Container & file app log streamer/parser
-├── web/                          # Embedded React + Vite + Tailwind Web UI (`//go:embed all:dist`)
+├── web/                          # Embedded Svelte 5 + Vite + Tailwind Web UI (`//go:embed all:dist`)
 ├── .dockerignore
 ├── .env.example
 ├── CHANGELOG.md

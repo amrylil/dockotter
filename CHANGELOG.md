@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-19
+
+### Added
+- **Automatic Domain & SSL Management** (`internal/db/migrations/002_domains.sql`, `internal/db/domains.go`, `internal/domains/`, `internal/api/domains.go`):
+  - Encrypted provider configuration store (`domain_providers`) protected by `PANEL_MASTER_KEY` (`AES-256-GCM`) for **Cloudflare Tunnel + DNS API**, **Caddy Reverse Proxy**, and **Nginx Reverse Proxy**.
+  - **Cloudflare Zero Trust Tunnel & DNS** (`internal/domains/cloudflare.go`): test tunnel credentials (`TestConnection`), upsert Tunnel ingress rules while preserving existing rules and catch-all (`UpsertDomain`), manage proxied CNAME records (`<tunnel_id>.cfargotunnel.com`), and clean up rules/records on delete.
+  - **Reverse Proxy Provisioner** (`internal/domains/proxy.go`): renders Caddy site blocks and Nginx virtual host blocks (including optional Custom TLS, WebSocket `Upgrade`/`Connection`, and unbuffered SSE settings), writes atomically to `sites_dir`, runs configurable reload commands, and rolls back automatically on reload error.
+  - Strict FQDN (`NormalizeAndValidateHostname`) and upstream URL (`ValidateTargetURL`) validation to prevent config or path injection.
+  - Authenticated API endpoints: `/api/domains/providers`, `/api/domains/providers/{provider}`, `/api/domains/providers/{provider}/test`, `/api/domains`, `/api/domains/{id}`, `/api/domains/{id}/sync`, and `/api/domains/{id}/preview`.
+  - Automatic domain cleanup on project deletion (`DELETE /api/projects/{id}`).
+- **Svelte 5 Admin Dashboard Domains UI** (`web/src/pages/Domains.svelte`, `AdminShell.svelte`, `ProjectDetail.svelte`):
+  - `Domains` management page with `Attached domains` (bind domains to DockPilot Panel or any Project, preview generated snippets, re-sync, delete/force-delete) and `Provider settings` (save encrypted configs & test connectivity).
+  - Embedded `Attached domains` summary card inside `ProjectDetail`.
+- Unit & HTTP integration tests (`internal/domains/domains_test.go`, `internal/api/domains_test.go`).
+
 ## [2.0.0] - 2026-12-19
 
 ### Added

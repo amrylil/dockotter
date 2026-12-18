@@ -4,7 +4,7 @@
   import { api } from '../lib/api';
   import { formatDateTime, formatDuration } from '../lib/format';
   import { router } from '../lib/router.svelte';
-  import type { Deployment, Project } from '../lib/types';
+  import type { Deployment, DomainItem, Project } from '../lib/types';
 
   interface Props {
     projectId: string;
@@ -14,6 +14,7 @@
 
   let project = $state<Project | null>(null);
   let deployments = $state<Deployment[]>([]);
+  let domains = $state<DomainItem[]>([]);
   let totalDeps = $state(0);
   let loading = $state(true);
   let busyAction = $state('');
@@ -27,13 +28,15 @@
     if (!projectId) return;
     if (!silent) loading = true;
     try {
-      const [projRes, depRes] = await Promise.all([
+      const [projRes, depRes, domRes] = await Promise.all([
         api.getProject(projectId),
         api.listDeployments(projectId, 25, 0),
+        api.listDomains(projectId).catch(() => ({ domains: [] as DomainItem[] })),
       ]);
       project = projRes.project;
       deployments = depRes.deployments ?? [];
       totalDeps = depRes.total ?? 0;
+      domains = domRes.domains ?? [];
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to load project';
     } finally {
@@ -253,6 +256,47 @@
               {/each}
             </tbody>
           </table>
+        </div>
+      {/if}
+    </section>
+
+    <!-- Attached domains -->
+    <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+        <h2>Attached domains</h2>
+        <a
+          href="/domains?project={project.id}"
+          onclick={(e) => goLink(e, `/domains?project=${project!.id}`)}
+          class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-tint)] transition-colors duration-150"
+        >
+          Manage domains
+        </a>
+      </div>
+
+      {#if domains.length === 0}
+        <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">
+          No domains attached to this project yet.
+        </div>
+      {:else}
+        <div class="divide-y divide-[var(--border)]">
+          {#each domains as d (d.id)}
+            <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+              <div class="space-y-0.5">
+                <a
+                  href="{d.tls_mode === 'off' ? 'http' : 'https'}://{d.hostname}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="font-mono text-[14px] font-semibold text-[var(--accent)] hover:underline"
+                >
+                  {d.hostname}
+                </a>
+                <div class="font-mono text-[var(--ink-secondary)]">
+                  {d.target_url} ({d.provider} / TLS {d.tls_mode})
+                </div>
+              </div>
+              <StatusPill status={d.status} />
+            </div>
+          {/each}
         </div>
       {/if}
     </section>
