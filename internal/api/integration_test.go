@@ -3,11 +3,15 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,12 +25,14 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/runner"
 )
 
 type testEnv struct {
 	srv         *Server
 	db          *sql.DB
 	cfg         *config.Config
+	runner      *runner.Manager
 	allowedBase string
 }
 
@@ -73,12 +79,16 @@ func setupTestEnv(t *testing.T) *testEnv {
 
 	collector := metrics.NewCollector(cfg.DataDir, time.Second)
 	exec := executor.NewLocalExecutor(nil, collector)
-	srv := NewServer(database, cfg, exec, logger)
+	runnerMgr := runner.NewManager(database, cfg, exec, logger)
+	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
+
+	srv := NewServer(database, cfg, exec, runnerMgr, logger)
 
 	return &testEnv{
 		srv:         srv,
 		db:          database,
 		cfg:         cfg,
+		runner:      runnerMgr,
 		allowedBase: allowedBase,
 	}
 }
@@ -480,7 +490,7 @@ func TestProjectActionsValidationAndMockExecutor(t *testing.T) {
 	mock := &mockExecutor{
 		LocalExecutor: *executor.NewLocalExecutor(nil, metrics.NewCollector(env.cfg.DataDir, time.Second)),
 	}
-	env.srv = NewServer(env.db, env.cfg, mock, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	env.srv = NewServer(env.db, env.cfg, mock, env.runner, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	cookie := env.loginAsAdmin(t)
 
 	workDir := filepath.Join(env.allowedBase, "action-app")
@@ -540,8 +550,327 @@ func TestProjectActionsValidationAndMockExecutor(t *testing.T) {
 
 	restartRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/actions/restart", pid), nil, cookie)
 	if restartRec.Code != http.StatusOK || !strings.Contains(restartRec.Body.String(), `"status":"running"`) {
-		t.Fatalf("unexpected restart response: %d %s", restartRec.Code, restartRec.Body.String())
+		t.Fatalf("expected restart -> running, got %d %s", restartRec.Code, restartRec.Body.String())
 	}
+}
+
+type mockRunnerExecutor struct {
+	executor.LocalExecutor
+	loadedImages []string
+}
+
+func (m *mockRunnerExecutor) WriteEnvFile(_ context.Context, workDir string, vars []docker.EnvPair) (string, error) {
+	return docker.WriteEnvFileAtomic(workDir, vars)
+}
+
+func (m *mockRunnerExecutor) ListContainers(_ context.Context, _ string) ([]docker.ContainerInfo, error) {
+	return []docker.ContainerInfo{{ID: "c1", ShortID: "c1", Name: "web-1", Service: "web", State: "running"}}, nil
+}
+
+func (m *mockRunnerExecutor) ComposePull(_ context.Context, _ *db.Project, _ []string, onLine func(string)) error {
+	if onLine != nil {
+		onLine("mock pull done")
+	}
+	return nil
+}
+
+func (m *mockRunnerExecutor) ComposeUp(_ context.Context, _ *db.Project, _ bool, _ []string, onLine func(string)) error {
+	if onLine != nil {
+		onLine("mock compose up done")
+	}
+	return nil
+}
+
+func (m *mockRunnerExecutor) LoadImage(_ context.Context, _ string, onLine func(string)) ([]string, error) {
+	if onLine != nil {
+		onLine("Loaded image: mock/app:v1")
+	}
+	return m.loadedImages, nil
+}
+
+func waitAPIDeployment(t *testing.T, database *sql.DB, id int64) *db.Deployment {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		dep, err := db.GetDeploymentByID(context.Background(), database, id)
+		if err == nil && (dep.Status == "success" || dep.Status == "failed") {
+			return dep
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for deployment #%d", id)
+	return nil
+}
+
+func TestWebhooksDeployHistoryAndRollbackAPI(t *testing.T) {
+	env := setupTestEnv(t)
+	mockExec := &mockRunnerExecutor{
+		LocalExecutor: *executor.NewLocalExecutor(nil, metrics.NewCollector(env.cfg.DataDir, time.Second)),
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	runnerMgr := runner.NewManager(env.db, env.cfg, mockExec, logger)
+	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
+	env.srv = NewServer(env.db, env.cfg, mockExec, runnerMgr, logger)
+
+	cookie := env.loginAsAdmin(t)
+	workDir := filepath.Join(env.allowedBase, "webhook-app")
+	_ = os.MkdirAll(workDir, 0o750)
+
+	createRec := env.doRequest(t, http.MethodPost, "/api/projects", map[string]any{
+		"name":        "Webhook App",
+		"slug":        "webhook-app",
+		"deploy_mode": "pull",
+		"git_branch":  "main",
+		"image_ref":   "ghcr.io/org/webhook-app:v1",
+		"work_dir":    workDir,
+	}, cookie)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create project: %d %s", createRec.Code, createRec.Body.String())
+	}
+	var createResp struct {
+		Project projectResponse `json:"project"`
+	}
+	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
+	proj := createResp.Project
+
+	// 1. GitHub ping -> 200 OK.
+	pingBody := []byte(`{"zen":"keep it logically awesome"}`)
+	mac := hmac.New(sha256.New, []byte(proj.WebhookSecret))
+	_, _ = mac.Write(pingBody)
+	pingSig := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+
+	pingReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/github/"+proj.Slug, bytes.NewReader(pingBody))
+	pingReq.Header.Set("X-GitHub-Event", "ping")
+	pingReq.Header.Set("X-Hub-Signature-256", pingSig)
+	pingRec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(pingRec, pingReq)
+	if pingRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on github ping, got %d %s", pingRec.Code, pingRec.Body.String())
+	}
+
+	// 2. Invalid signature -> 401.
+	badSigReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/github/"+proj.Slug, bytes.NewReader(pingBody))
+	badSigReq.Header.Set("X-GitHub-Event", "push")
+	badSigReq.Header.Set("X-Hub-Signature-256", "sha256=deadbeef")
+	badSigRec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(badSigRec, badSigReq)
+	if badSigRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on invalid github signature, got %d", badSigRec.Code)
+	}
+
+	// 3. GitHub push on wrong branch -> 200 ignored.
+	wrongBranchBody := []byte(`{"ref":"refs/heads/feature","head_commit":{"id":"123","message":"wip"}}`)
+	mac2 := hmac.New(sha256.New, []byte(proj.WebhookSecret))
+	_, _ = mac2.Write(wrongBranchBody)
+	wrongReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/github/"+proj.Slug, bytes.NewReader(wrongBranchBody))
+	wrongReq.Header.Set("X-GitHub-Event", "push")
+	wrongReq.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac2.Sum(nil)))
+	wrongRec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(wrongRec, wrongReq)
+	if wrongRec.Code != http.StatusOK || !strings.Contains(wrongRec.Body.String(), "ignored") {
+		t.Fatalf("expected 200 ignored for wrong branch, got %d %s", wrongRec.Code, wrongRec.Body.String())
+	}
+
+	// 4. Valid GitHub push on main -> 202 Accepted.
+	pushBody := []byte(`{"ref":"refs/heads/main","head_commit":{"id":"abc1234","message":"release v1"}}`)
+	mac3 := hmac.New(sha256.New, []byte(proj.WebhookSecret))
+	_, _ = mac3.Write(pushBody)
+	pushReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/github/"+proj.Slug, bytes.NewReader(pushBody))
+	pushReq.Header.Set("X-GitHub-Event", "push")
+	pushReq.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac3.Sum(nil)))
+	pushRec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(pushRec, pushReq)
+	if pushRec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on valid github push, got %d %s", pushRec.Code, pushRec.Body.String())
+	}
+	var pushResp struct {
+		Deployment db.Deployment `json:"deployment"`
+	}
+	_ = json.Unmarshal(pushRec.Body.Bytes(), &pushResp)
+	gotGH := waitAPIDeployment(t, env.db, pushResp.Deployment.ID)
+	if gotGH.Status != "success" || gotGH.TriggerType != "webhook" {
+		t.Fatalf("unexpected github webhook deployment: %+v", gotGH)
+	}
+
+	// 5. GitLab webhook (invalid token -> 401, valid -> 202).
+	glBody := []byte(`{"ref":"refs/heads/main","checkout_sha":"def5678","commits":[{"id":"def5678","title":"gitlab release"}]}`)
+	glBad := httptest.NewRequest(http.MethodPost, "/api/webhooks/gitlab/"+proj.Slug, bytes.NewReader(glBody))
+	glBad.Header.Set("X-Gitlab-Token", "wrong-token")
+	glBadRec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(glBadRec, glBad)
+	if glBadRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on invalid gitlab token, got %d", glBadRec.Code)
+	}
+
+	glReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/gitlab/"+proj.Slug, bytes.NewReader(glBody))
+	glReq.Header.Set("X-Gitlab-Token", proj.WebhookSecret)
+	glRec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(glRec, glReq)
+	if glRec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on valid gitlab webhook, got %d %s", glRec.Code, glRec.Body.String())
+	}
+	var glResp struct {
+		Deployment db.Deployment `json:"deployment"`
+	}
+	_ = json.Unmarshal(glRec.Body.Bytes(), &glResp)
+	waitAPIDeployment(t, env.db, glResp.Deployment.ID)
+
+	// 6. Manual deploy with image_tag -> 202 Accepted.
+	manualRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/deploy", proj.ID), map[string]string{
+		"image_tag": "v1.2.3",
+	}, cookie)
+	if manualRec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on manual deploy, got %d %s", manualRec.Code, manualRec.Body.String())
+	}
+	var manualResp struct {
+		Deployment db.Deployment `json:"deployment"`
+	}
+	_ = json.Unmarshal(manualRec.Body.Bytes(), &manualResp)
+	gotManual := waitAPIDeployment(t, env.db, manualResp.Deployment.ID)
+	if gotManual.ImageTag != "v1.2.3" {
+		t.Fatalf("expected image_tag v1.2.3, got %q", gotManual.ImageTag)
+	}
+
+	// 7. Rollback to manual deployment -> 202 Accepted.
+	rbRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/rollback", proj.ID), map[string]any{
+		"deployment_id": gotManual.ID,
+	}, cookie)
+	if rbRec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on rollback, got %d %s", rbRec.Code, rbRec.Body.String())
+	}
+	var rbResp struct {
+		Deployment db.Deployment `json:"deployment"`
+	}
+	_ = json.Unmarshal(rbRec.Body.Bytes(), &rbResp)
+	gotRB := waitAPIDeployment(t, env.db, rbResp.Deployment.ID)
+	if gotRB.Status != "success" || gotRB.TriggerType != "rollback" {
+		t.Fatalf("unexpected rollback deployment: %+v", gotRB)
+	}
+
+	// 8. List deployments pagination & Get deployment detail.
+	listRec := env.doRequest(t, http.MethodGet, fmt.Sprintf("/api/projects/%d/deployments?limit=2&offset=0", proj.ID), nil, cookie)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on list deployments, got %d %s", listRec.Code, listRec.Body.String())
+	}
+	var listResp struct {
+		Deployments []db.Deployment `json:"deployments"`
+		Total       int             `json:"total"`
+	}
+	_ = json.Unmarshal(listRec.Body.Bytes(), &listResp)
+	if listResp.Total != 4 || len(listResp.Deployments) != 2 {
+		t.Fatalf("expected total=4 len=2, got total=%d len=%d", listResp.Total, len(listResp.Deployments))
+	}
+
+	detailRec := env.doRequest(t, http.MethodGet, fmt.Sprintf("/api/deployments/%d", gotRB.ID), nil, cookie)
+	if detailRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on deployment detail, got %d %s", detailRec.Code, detailRec.Body.String())
+	}
+}
+
+func TestUploadSingleAndChunkedAPI(t *testing.T) {
+	env := setupTestEnv(t)
+	mockExec := &mockRunnerExecutor{
+		LocalExecutor: *executor.NewLocalExecutor(nil, metrics.NewCollector(env.cfg.DataDir, time.Second)),
+		loadedImages:  []string{"mock/app:v1"},
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	runnerMgr := runner.NewManager(env.db, env.cfg, mockExec, logger)
+	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
+	env.srv = NewServer(env.db, env.cfg, mockExec, runnerMgr, logger)
+
+	cookie := env.loginAsAdmin(t)
+	workDir := filepath.Join(env.allowedBase, "upload-api-app")
+	_ = os.MkdirAll(workDir, 0o750)
+
+	createRec := env.doRequest(t, http.MethodPost, "/api/projects", map[string]any{
+		"name":        "Upload API App",
+		"deploy_mode": "upload",
+		"work_dir":    workDir,
+	}, cookie)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create project: %d %s", createRec.Code, createRec.Body.String())
+	}
+	var createResp struct {
+		Project projectResponse `json:"project"`
+	}
+	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
+	pid := createResp.Project.ID
+
+	// 1. Single multipart streaming upload.
+	var mpBuf bytes.Buffer
+	mw := multipart.NewWriter(&mpBuf)
+	fw, err := mw.CreateFormFile("file", "image.tar")
+	if err != nil {
+		t.Fatalf("CreateFormFile: %v", err)
+	}
+	_, _ = fw.Write([]byte("fake-tar-payload-bytes"))
+	_ = mw.Close()
+
+	mpReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/projects/%d/upload-image", pid), &mpBuf)
+	mpReq.Header.Set("Content-Type", mw.FormDataContentType())
+	mpReq.AddCookie(cookie)
+	mpRec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(mpRec, mpReq)
+	if mpRec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on multipart upload, got %d %s", mpRec.Code, mpRec.Body.String())
+	}
+	var mpResp struct {
+		Deployment db.Deployment `json:"deployment"`
+	}
+	_ = json.Unmarshal(mpRec.Body.Bytes(), &mpResp)
+	// Wait for goroutine to finish (it will fail at docker.TagImage because mock/app:v1 isn't in Docker, which is fine for API streaming test).
+	waitAPIDeployment(t, env.db, mpResp.Deployment.ID)
+
+	// 2. Chunked upload: init -> missing chunk check -> upload chunks -> complete.
+	chunk0 := []byte("first-half-")
+	chunk1 := []byte("second-half")
+	totalSize := len(chunk0) + len(chunk1)
+
+	initRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/upload-image/init", pid), map[string]any{
+		"filename":     "bundle.tar.gz",
+		"total_size":   totalSize,
+		"total_chunks": 2,
+	}, cookie)
+	if initRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 on chunk init, got %d %s", initRec.Code, initRec.Body.String())
+	}
+	var initResp struct {
+		UploadID string `json:"upload_id"`
+	}
+	_ = json.Unmarshal(initRec.Body.Bytes(), &initResp)
+
+	// Upload chunk 0 only, then complete -> expect 400 missing chunk 1.
+	c0Req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/projects/%d/upload-image/%s/chunk/0", pid, initResp.UploadID), bytes.NewReader(chunk0))
+	c0Req.AddCookie(cookie)
+	c0Rec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(c0Rec, c0Req)
+	if c0Rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on chunk 0, got %d %s", c0Rec.Code, c0Rec.Body.String())
+	}
+
+	premature := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/upload-image/%s/complete", pid, initResp.UploadID), nil, cookie)
+	if premature.Code != http.StatusBadRequest || !strings.Contains(premature.Body.String(), "missing chunks") {
+		t.Fatalf("expected 400 missing chunks, got %d %s", premature.Code, premature.Body.String())
+	}
+
+	// Upload chunk 1 and complete -> expect 202 Accepted.
+	c1Req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/projects/%d/upload-image/%s/chunk/1", pid, initResp.UploadID), bytes.NewReader(chunk1))
+	c1Req.AddCookie(cookie)
+	c1Rec := httptest.NewRecorder()
+	env.srv.Router().ServeHTTP(c1Rec, c1Req)
+	if c1Rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on chunk 1, got %d %s", c1Rec.Code, c1Rec.Body.String())
+	}
+
+	completeRec := env.doRequest(t, http.MethodPost, fmt.Sprintf("/api/projects/%d/upload-image/%s/complete", pid, initResp.UploadID), nil, cookie)
+	if completeRec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on chunk complete, got %d %s", completeRec.Code, completeRec.Body.String())
+	}
+	var compResp struct {
+		Deployment db.Deployment `json:"deployment"`
+	}
+	_ = json.Unmarshal(completeRec.Body.Bytes(), &compResp)
+	waitAPIDeployment(t, env.db, compResp.Deployment.ID)
 }
 
 func TestProjectActionsAndLiveContainersWithDocker(t *testing.T) {
@@ -570,7 +899,7 @@ func TestProjectActionsAndLiveContainersWithDocker(t *testing.T) {
 
 	env := setupTestEnv(t)
 	collector := metrics.NewCollector(env.cfg.DataDir, time.Second)
-	env.srv = NewServer(env.db, env.cfg, executor.NewLocalExecutor(cli, collector), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	env.srv = NewServer(env.db, env.cfg, executor.NewLocalExecutor(cli, collector), env.runner, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	cookie := env.loginAsAdmin(t)
 
 	slug := fmt.Sprintf("dockpilot-test-api-%d", time.Now().UnixNano())

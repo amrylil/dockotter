@@ -218,32 +218,32 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
 **Tujuan:** Mesin deployment bekerja penuh untuk mode `build`, `pull`, `upload` tarball (termasuk chunked upload), rollback, dan trigger otomatis via webhook GitHub/GitLab.
 
 #### 3.1 Runner Queue, Locking & Startup Recovery (`internal/runner/manager.go`)
-- [ ] Implementasikan per-project mutex/queue: deployment pada project yang sama berjalan berurutan (tidak bentrok), sedangkan project berbeda dapat berjalan paralel dengan batas max worker global.
-- [ ] Implementasikan **startup recovery**: saat aplikasi start, ubah semua `deployments` yang masih berstatus `pending`/`running` menjadi `failed` (catat alasan terputus oleh restart server), dan reset `projects.status` dari `deploying` ke `error`/`idle`.
-- [ ] Buat sistem pencatatan log deployment: tulis tiap baris output ke file `<PANEL_DATA_DIR>/logs/deployment-<id>.log` sekaligus broadcast ke in-memory pub/sub subscriber untuk live SSE.
-- [ ] Buat endpoint `GET /api/projects/:id/deployments` (urut terbaru, dukung pagination/limit) dan `GET /api/deployments/:id`.
+- [x] Implementasikan per-project mutex/queue: deployment pada project yang sama berjalan berurutan (tidak bentrok), sedangkan project berbeda dapat berjalan paralel dengan batas max worker global.
+- [x] Implementasikan **startup recovery**: saat aplikasi start, ubah semua `deployments` yang masih berstatus `pending`/`running` menjadi `failed` (catat alasan terputus oleh restart server), dan reset `projects.status` dari `deploying` ke `error`/`idle`.
+- [x] Buat sistem pencatatan log deployment: tulis tiap baris output ke file `<PANEL_DATA_DIR>/logs/deployment-<id>.log` sekaligus broadcast ke in-memory pub/sub subscriber untuk live SSE.
+- [x] Buat endpoint `GET /api/projects/:id/deployments` (urut terbaru, dukung pagination/limit) dan `GET /api/deployments/:id`.
 
 #### 3.2 Mode `build` (`internal/runner/mode_build.go`)
-- [ ] Cek apakah `work_dir/.git` sudah ada:
+- [x] Cek apakah `work_dir/.git` sudah ada:
   - Jika belum ada: `git clone --branch <git_branch> --single-branch <git_repo_url> <work_dir>`.
   - Jika sudah ada: `git fetch origin <git_branch>` → `git checkout <git_branch>` → `git pull --ff-only origin <git_branch>`.
-- [ ] Autentikasi repo privat secara aman: dekripsi `git_token_enc` dan suntikkan lewat temporary `GIT_ASKPASS` script atau `-c http.extraheader=...` (hapus file/script di `defer`, jangan pernah tulis token ke `.git/config` atau log output).
-- [ ] Ambil `commit_hash` (`git rev-parse HEAD`) dan `commit_message` (`git log -1 --pretty=%s`) lalu update record `deployments`.
-- [ ] Inject `.env` → jalankan `docker compose build` → buat snapshot tag lokal per deployment (misal `dockpilot-<slug>:dep-<id>`) untuk mendukung rollback → jalankan `docker compose up -d --remove-orphans`.
+- [x] Autentikasi repo privat secara aman: dekripsi `git_token_enc` dan suntikkan lewat temporary `GIT_ASKPASS` script atau `-c http.extraheader=...` (hapus file/script di `defer`, jangan pernah tulis token ke `.git/config` atau log output).
+- [x] Ambil `commit_hash` (`git rev-parse HEAD`) dan `commit_message` (`git log -1 --pretty=%s`) lalu update record `deployments`.
+- [x] Inject `.env` → jalankan `docker compose build` → buat snapshot tag lokal per deployment (misal `dockpilot-<slug>:dep-<id>`) untuk mendukung rollback → jalankan `docker compose up -d --remove-orphans`.
 
 #### 3.3 Mode `pull` (`internal/runner/mode_pull.go`)
-- [ ] Jika `registry_url`, `registry_user`, dan `registry_pass_enc` terisi: buat temporary directory untuk `DOCKER_CONFIG`, jalankan `docker login <registry_url> -u <user> --password-stdin` dengan `defer os.RemoveAll(tmpDir)` agar kredensial tidak tertinggal/bentrok antar project.
-- [ ] Inject `.env` (termasuk override `IMAGE_TAG` jika diberikan saat trigger manual/API).
-- [ ] Jalankan `docker compose pull` → `docker compose up -d --remove-orphans`.
-- [ ] Simpan `image_tag` / digest image ke record `deployments` untuk keperluan rollback.
+- [x] Jika `registry_url`, `registry_user`, dan `registry_pass_enc` terisi: buat temporary directory untuk `DOCKER_CONFIG`, jalankan `docker login <registry_url> -u <user> --password-stdin` dengan `defer os.RemoveAll(tmpDir)` agar kredensial tidak tertinggal/bentrok antar project.
+- [x] Inject `.env` (termasuk override `IMAGE_TAG` jika diberikan saat trigger manual/API).
+- [x] Jalankan `docker compose pull` → `docker compose up -d --remove-orphans`.
+- [x] Simpan `image_tag` / digest image ke record `deployments` untuk keperluan rollback.
 
 #### 3.4 Mode `upload` — Air-Gapped Tarball (`internal/runner/mode_upload.go`, `internal/api/upload.go`)
-- [ ] Implementasikan jalur **single streaming upload** `POST /api/projects/:id/upload-image` (stream langsung ke file sementara di `<PANEL_DATA_DIR>/uploads/` tanpa load ke RAM).
-- [ ] Implementasikan jalur **chunked upload** (untuk melewati batas 100 MB Cloudflare Tunnel):
+- [x] Implementasikan jalur **single streaming upload** `POST /api/projects/:id/upload-image` (stream langsung ke file sementara di `<PANEL_DATA_DIR>/uploads/` tanpa load ke RAM).
+- [x] Implementasikan jalur **chunked upload** (untuk melewati batas 100 MB Cloudflare Tunnel):
   - `POST /api/projects/:id/upload-image/init` (terima filename, total size, total chunks; kembalikan `upload_id`)
   - `PUT /api/projects/:id/upload-image/:uploadId/chunk/:index` (terima chunk ~50 MB, simpan berurutan)
   - `POST /api/projects/:id/upload-image/:uploadId/complete` (gabungkan chunk secara streaming ke `.tar`/`.tar.gz` lalu enqueue deployment)
-- [ ] Pada runner mode `upload`:
+- [x] Pada runner mode `upload`:
   - Deteksi format `.tar` vs `.tar.gz` (decompress streaming jika `.tar.gz` apabila diperlukan oleh Docker load).
   - Eksekusi `docker load -i <tar_path>` dan parse output `Loaded image: <repo:tag>`.
   - Simpan local snapshot tag `dockpilot-<slug>:dep-<id>` (dan re-tag ke `project.image_ref` jika dikonfigurasi).
@@ -251,28 +251,28 @@ Dokumen ini adalah rencana implementasi terstruktur dan granular untuk membangun
   - Hapus file tarball temporary setelah selesai (`defer os.Remove`).
 
 #### 3.5 Manual Deploy & Rollback (`internal/runner/rollback.go`, `internal/api/deploy.go`)
-- [ ] Implementasikan `POST /api/projects/:id/deploy` (validasi mode `build`/`pull`, opsional terima `image_tag`, kembalikan `202 Accepted` dengan `deployment_id`).
-- [ ] Implementasikan `POST /api/projects/:id/rollback` (terima `deployment_id` target atau `image_tag`):
+- [x] Implementasikan `POST /api/projects/:id/deploy` (validasi mode `build`/`pull`, opsional terima `image_tag`, kembalikan `202 Accepted` dengan `deployment_id`).
+- [x] Implementasikan `POST /api/projects/:id/rollback` (terima `deployment_id` target atau `image_tag`):
   - Mode `pull`: set tag target → `docker compose pull` → `docker compose up -d`.
   - Mode `build`: gunakan snapshot image lokal target (atau checkout `commit_hash` target dan build ulang jika snapshot lokal sudah terhapus) → `up -d`.
   - Mode `upload`: re-tag snapshot image lokal `dep-<target_id>` ke tag aktif → `docker compose up -d --no-build`.
   - Catat record baru di `deployments` dengan `trigger_type = 'rollback'`.
 
 #### 3.6 Webhook Receiver GitHub & GitLab (`internal/webhook/`)
-- [ ] Implementasikan `POST /api/webhooks/github/:slug`:
+- [x] Implementasikan `POST /api/webhooks/github/:slug`:
   - Baca raw body (batas ukuran aman, misal 5 MB).
   - Verifikasi header `X-Hub-Signature-256` (`sha256=<hex>`) menggunakan HMAC-SHA256 terhadap `project.webhook_secret` dengan `hmac.Equal` (constant-time).
   - Tangani event `ping` (balas `200 OK`) dan event `push` (cocokkan `ref` dengan `refs/heads/<project.git_branch>`, ekstrak `head_commit.id` & `head_commit.message`).
   - Enqueue deployment (`trigger_type = 'webhook'`) dan segera balas `202 Accepted`.
-- [ ] Implementasikan `POST /api/webhooks/gitlab/:slug`:
+- [x] Implementasikan `POST /api/webhooks/gitlab/:slug`:
   - Verifikasi header `X-Gitlab-Token` terhadap `project.webhook_secret` dengan `subtle.ConstantTimeCompare`.
   - Parse Push Hook payload, cocokkan `ref` dengan `refs/heads/<project.git_branch>`, ekstrak commit terbaru, enqueue deployment, balas `202 Accepted`.
 
 #### Verifikasi Tahap 3 (`v0.4.0`)
-- [ ] Unit test webhook verifier GitHub & GitLab (signature valid, invalid, branch berbeda di-skip, event ping).
-- [ ] Unit test runner locking/queueing dan startup recovery.
-- [ ] Uji E2E mode `build` (repo Git lokal/test), mode `pull` (image publik kecil seperti `nginx:alpine`), mode `upload` (tarball `docker save` via single & chunked upload), dan `rollback` ke versi sebelumnya.
-- [ ] Update `CHANGELOG.md` dan buat Git tag `v0.4.0`.
+- [x] Unit test webhook verifier GitHub & GitLab (signature valid, invalid, branch berbeda di-skip, event ping).
+- [x] Unit test runner locking/queueing dan startup recovery.
+- [x] Uji E2E mode `build` (repo Git lokal/test), mode `pull` (image publik kecil seperti `nginx:alpine`), mode `upload` (tarball `docker save` via single & chunked upload), dan `rollback` ke versi sebelumnya.
+- [x] Update `CHANGELOG.md` dan buat Git tag `v0.4.0`.
 
 ---
 

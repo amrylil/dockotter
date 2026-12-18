@@ -15,6 +15,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/config"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/runner"
 )
 
 const maxJSONBodyBytes = 1 << 20 // 1 MiB
@@ -25,17 +26,21 @@ type Server struct {
 	db           *sql.DB
 	cfg          *config.Config
 	exec         executor.Executor
+	runner       *runner.Manager
+	uploads      *chunkUploadStore
 	logger       *slog.Logger
 	loginLimiter *ipRateLimiter
 }
 
-// NewServer constructs a configured HTTP router with security headers, auth, and API endpoints.
-func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, logger *slog.Logger) *Server {
+// NewServer constructs a configured HTTP router with security headers, auth, webhooks, and API endpoints.
+func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, runnerMgr *runner.Manager, logger *slog.Logger) *Server {
 	s := &Server{
 		router:       chi.NewRouter(),
 		db:           database,
 		cfg:          cfg,
 		exec:         exec,
+		runner:       runnerMgr,
+		uploads:      newChunkUploadStore(),
 		logger:       logger,
 		loginLimiter: newIPRateLimiter(10, time.Minute),
 	}
@@ -50,6 +55,8 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, log
 	s.router.Get("/api/health", s.handleHealth)
 	s.router.Post("/api/auth/login", s.handleLogin)
 	s.router.Post("/api/auth/logout", s.handleLogout)
+	s.router.Post("/api/webhooks/github/{slug}", s.handleGitHubWebhook)
+	s.router.Post("/api/webhooks/gitlab/{slug}", s.handleGitLabWebhook)
 
 	// Authenticated routes
 	s.router.Group(func(r chi.Router) {
@@ -65,6 +72,14 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, log
 		r.Delete("/api/projects/{id}", s.handleDeleteProject)
 
 		r.Post("/api/projects/{id}/actions/{action}", s.handleProjectAction)
+		r.Post("/api/projects/{id}/deploy", s.handleTriggerDeploy)
+		r.Post("/api/projects/{id}/rollback", s.handleRollback)
+		r.Post("/api/projects/{id}/upload-image", s.handleUploadImage)
+		r.Post("/api/projects/{id}/upload-image/init", s.handleUploadImageInit)
+		r.Put("/api/projects/{id}/upload-image/{uploadId}/chunk/{index}", s.handleUploadImageChunk)
+		r.Post("/api/projects/{id}/upload-image/{uploadId}/complete", s.handleUploadImageComplete)
+		r.Get("/api/projects/{id}/deployments", s.handleListDeployments)
+		r.Get("/api/deployments/{id}", s.handleGetDeployment)
 
 		r.Get("/api/projects/{id}/env", s.handleGetProjectEnv)
 		r.Put("/api/projects/{id}/env", s.handlePutProjectEnv)

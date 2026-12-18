@@ -1,0 +1,105 @@
+package runner
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/docker"
+)
+
+func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.Deployment, req DeployRequest, log *DeploymentLogger) error {
+	targetTag := strings.TrimSpace(req.ImageTag)
+	targetCommit := ""
+	commitMsg := "Rollback"
+
+	if req.RollbackTargetDeploymentID > 0 {
+		targetDep, err := db.GetDeploymentByID(ctx, m.db, req.RollbackTargetDeploymentID)
+		if err != nil {
+			return fmt.Errorf("load rollback target deployment #%d: %w", req.RollbackTargetDeploymentID, err)
+		}
+		if targetDep.ProjectID != project.ID {
+			return fmt.Errorf("deployment #%d does not belong to project %s", targetDep.ID, project.Slug)
+		}
+		if targetDep.Status != "success" {
+			return fmt.Errorf("cannot rollback to deployment #%d with status %q", targetDep.ID, targetDep.Status)
+		}
+		if targetTag == "" {
+			targetTag = strings.TrimSpace(targetDep.ImageTag)
+		}
+		targetCommit = strings.TrimSpace(targetDep.CommitHash)
+		commitMsg = fmt.Sprintf("Rollback to deployment #%d", targetDep.ID)
+	} else if targetTag != "" {
+		commitMsg = fmt.Sprintf("Rollback to image tag %s", targetTag)
+	}
+
+	_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, targetCommit, commitMsg, targetTag)
+	log.Logf("%s (mode=%s, target_tag=%q, target_commit=%q)", commitMsg, project.DeployMode, targetTag, shortHash(targetCommit))
+
+	switch project.DeployMode {
+	case "pull":
+		if targetTag == "" {
+			return errors.New("rollback in pull mode requires target image_tag")
+		}
+		return m.runPull(ctx, project, dep, targetTag, log)
+
+	case "upload":
+		if targetTag == "" {
+			return errors.New("rollback in upload mode requires target snapshot image_tag")
+		}
+		if !docker.ImageExists(ctx, targetTag) {
+			return fmt.Errorf("local rollback image %q no longer exists", targetTag)
+		}
+		activeRef := resolvePrimaryComposeImage(ctx, project)
+		if activeRef != "" && activeRef != targetTag {
+			if err := docker.TagImage(ctx, targetTag, activeRef); err != nil {
+				return fmt.Errorf("re-tag rollback image %s -> %s: %w", targetTag, activeRef, err)
+			}
+			log.Logf("Re-tagged %s -> %s", targetTag, activeRef)
+		}
+		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+			return err
+		}
+		return m.exec.ComposeUp(ctx, project, true, nil, log.Log)
+
+	case "build":
+		activeRef := resolvePrimaryComposeImage(ctx, project)
+		if targetTag != "" && docker.ImageExists(ctx, targetTag) && activeRef != "" {
+			if activeRef != targetTag {
+				if err := docker.TagImage(ctx, targetTag, activeRef); err != nil {
+					return fmt.Errorf("re-tag rollback snapshot %s -> %s: %w", targetTag, activeRef, err)
+				}
+				log.Logf("Re-tagged local snapshot %s -> %s", targetTag, activeRef)
+			}
+			if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+				return err
+			}
+			return m.exec.ComposeUp(ctx, project, true, nil, log.Log)
+		}
+
+		if targetCommit == "" {
+			return errors.New("no local snapshot image or commit_hash available for build rollback")
+		}
+		if _, err := os.Stat(filepath.Join(project.WorkDir, ".git")); err != nil {
+			return fmt.Errorf("git repository missing at %s for commit rollback", project.WorkDir)
+		}
+		log.Logf("Local snapshot missing; checking out commit %s and rebuilding", shortHash(targetCommit))
+		if _, err := runGit(ctx, project.WorkDir, "", log.Log, "checkout", targetCommit); err != nil {
+			return fmt.Errorf("git checkout %s: %w", targetCommit, err)
+		}
+		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+			return err
+		}
+		if err := m.exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
+			return fmt.Errorf("docker compose build: %w", err)
+		}
+		return m.exec.ComposeUp(ctx, project, false, nil, log.Log)
+
+	default:
+		return fmt.Errorf("unsupported deploy_mode %q", project.DeployMode)
+	}
+}

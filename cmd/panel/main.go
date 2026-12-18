@@ -17,6 +17,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/runner"
 	"github.com/amrylil/dockpilot/internal/version"
 )
 
@@ -82,7 +83,15 @@ func main() {
 
 	metricsCollector := metrics.NewCollector(cfg.DataDir, 1500*time.Millisecond)
 	localExec := executor.NewLocalExecutor(dockerClient, metricsCollector)
-	apiServer := api.NewServer(database, cfg, localExec, logger)
+	runnerMgr := runner.NewManager(database, cfg, localExec, logger)
+
+	recoverCtx, recoverCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	if err := runnerMgr.Recover(recoverCtx); err != nil {
+		logger.Warn("failed to recover interrupted deployments", "error", err)
+	}
+	recoverCancel()
+
+	apiServer := api.NewServer(database, cfg, localExec, runnerMgr, logger)
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiServer.Router(),
@@ -122,6 +131,10 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		logger.Error("graceful shutdown failed", "error", err)
 		os.Exit(1)
+	}
+
+	if err := runnerMgr.Shutdown(shutdownCtx); err != nil {
+		logger.Warn("deployment runner shutdown timed out", "error", err)
 	}
 
 	logger.Info("dockpilot server stopped cleanly")

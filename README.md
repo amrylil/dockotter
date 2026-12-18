@@ -2,7 +2,7 @@
 
 **DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
 
-> **Status Saat Ini:** `v0.3.0` (Tahap 0 – Tahap 2 selesai — Core Foundation, Auth Session, Host Metrics, CRUD Projects, Encrypted Env Vault, Docker Engine SDK, Compose Wrapper & Abstraksi `Executor`).
+> **Status Saat Ini:** `v0.4.0` (Tahap 0 – Tahap 3 selesai — Core Foundation, Auth Session, Host Metrics, CRUD Projects, Env Vault, Docker/Compose Wrapper, Deployment Runner 3 Mode, Chunked Upload, Rollback & Webhooks).
 
 ---
 
@@ -42,7 +42,7 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 0** | `v0.1.0` | Core Foundation (Config, AES-256-GCM Crypto, SQLite WAL & Migrations, Healthcheck, Version Info) | ✅ Selesai | — |
 | **Tahap 1** | `v0.2.0` | Auth Session Cookie + Rate Limiter, Host Metrics, CRUD Projects & Encrypted Env Vault | ✅ Selesai | [#6](https://github.com/amrylil/dockpilot/issues/6) |
 | **Tahap 2** | `v0.3.0` | Integrasi Docker Engine SDK, Compose CLI Wrapper, Atomic `.env` & Abstraksi `Executor` | ✅ Selesai | [#1](https://github.com/amrylil/dockpilot/issues/1) |
-| **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | 🚧 Planned | [#2](https://github.com/amrylil/dockpilot/issues/2) |
+| **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | ✅ Selesai | [#2](https://github.com/amrylil/dockpilot/issues/2) |
 | **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | 🚧 Planned | [#3](https://github.com/amrylil/dockpilot/issues/3) |
 | **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | 🚧 Planned | [#4](https://github.com/amrylil/dockpilot/issues/4) |
 | **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | 🚧 Planned | [#5](https://github.com/amrylil/dockpilot/issues/5) |
@@ -114,12 +114,14 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API Saat Ini (`v0.3.0`)
+## Endpoint API Saat Ini (`v0.4.0`)
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
 * `POST /api/auth/login` — Autentikasi username/password; menerbitkan HttpOnly session cookie `dockpilot_session` (dilengkapi rate limiter per-IP).
 * `POST /api/auth/logout` — Menghapus session di DB dan menghapus cookie.
+* `POST /api/webhooks/github/{slug}` — Receiver webhook GitHub (verifikasi HMAC-SHA256 `X-Hub-Signature-256` & filter branch).
+* `POST /api/webhooks/gitlab/{slug}` — Receiver webhook GitLab (verifikasi `X-Gitlab-Token` & filter branch).
 
 ### Authenticated (membutuhkan cookie `dockpilot_session`)
 * `GET /api/auth/me` — Profil user yang sedang login.
@@ -130,6 +132,14 @@ Cek metadata build pada binary hasil compile:
 * `PUT /api/projects/{id}` — Update konfigurasi project (termasuk opsi `rotate_webhook_secret`, `clear_git_token`, `clear_registry_pass`).
 * `DELETE /api/projects/{id}` — Hapus project (beserta `env_vars` & `deployments` secara cascade).
 * `POST /api/projects/{id}/actions/{action}` — Jalankan aksi stack Docker Compose (`start`, `stop`, atau `restart`) dan sinkronkan status project.
+* `POST /api/projects/{id}/deploy` — Trigger deploy manual (`build` / `pull`, opsional `image_tag`).
+* `POST /api/projects/{id}/rollback` — Rollback ke `deployment_id` atau `image_tag` sebelumnya.
+* `POST /api/projects/{id}/upload-image` — Streaming upload tarball `.tar`/`.tar.gz` untuk mode `upload`.
+* `POST /api/projects/{id}/upload-image/init` — Inisialisasi sesi chunked upload tarball.
+* `PUT /api/projects/{id}/upload-image/{uploadId}/chunk/{index}` — Upload chunk tarball (~50 MB/chunk).
+* `POST /api/projects/{id}/upload-image/{uploadId}/complete` — Gabungkan chunk dan jalankan deployment `upload`.
+* `GET /api/projects/{id}/deployments` — Riwayat deployment project (paginasi `limit` & `offset`).
+* `GET /api/deployments/{id}` — Detail satu deployment.
 * `GET /api/projects/{id}/env` — Ambil daftar env var (`?reveal=true` untuk membuka nilai secret; default masked untuk `is_secret=true`).
 * `PUT /api/projects/{id}/env` — Simpan/ganti bulk env var secara transaksional & terenkripsi AES-256-GCM.
 

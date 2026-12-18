@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-18
+
+### Added
+- Deployment persistence layer (`internal/db/deployments.go`) with paginated deployment history, metadata updates, and transactional startup recovery for interrupted `pending`/`running` jobs.
+- Asynchronous deployment runner (`internal/runner/manager.go`, `internal/runner/logbroker.go`) with per-project serialization locks, global concurrency limit, persistent file logging (`deployment-<id>.log`), and in-memory log pub/sub broker.
+- Three deployment execution modes plus rollback:
+  - `build` (`internal/runner/mode_build.go`): git clone/pull with secure temporary `GIT_ASKPASS`, commit metadata capture, `.env` injection, `docker compose build`, local rollback snapshot tagging, and `compose up -d`.
+  - `pull` (`internal/runner/mode_pull.go`): isolated temporary `DOCKER_CONFIG` registry login, `IMAGE_TAG` overrides, `compose pull`, and `compose up -d`.
+  - `upload` (`internal/runner/mode_upload.go`, `internal/api/upload.go`): single streaming upload and Cloudflare-safe chunked upload (`init` / `chunk` / `complete`), `.tar`/`.tar.gz` inspection, `docker load`, snapshot tagging, and `compose up -d --no-build`.
+  - `rollback` (`internal/runner/rollback.go`, `internal/api/deploy.go`): rollback across `pull`, `upload`, and `build` modes.
+- Docker image helpers (`internal/docker/image.go`) for tagging, inspection, Compose image discovery, and isolated `docker login`.
+- Public GitHub (`X-Hub-Signature-256`) and GitLab (`X-Gitlab-Token`) webhook receivers (`internal/webhook/`, `internal/api/webhooks.go`) with constant-time verification and branch filtering.
+- Unit and E2E integration tests (`internal/webhook/webhook_test.go`, `internal/runner/runner_test.go`, `internal/api/integration_test.go`).
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

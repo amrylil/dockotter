@@ -143,6 +143,10 @@ func GetProjectBySlug(ctx context.Context, database *sql.DB, slug string) (*Proj
 
 // CreateProject inserts a new project and returns the persisted record.
 func CreateProject(ctx context.Context, database *sql.DB, p *Project) (*Project, error) {
+	nodeID := p.NodeID
+	if nodeID <= 0 {
+		nodeID = 1
+	}
 	res, err := database.ExecContext(ctx, `
 		INSERT INTO projects (
 			name, slug, deploy_mode, work_dir, compose_file,
@@ -151,10 +155,10 @@ func CreateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 			custom_log_path, log_parser_type, node_id, status
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
-		p.Name, p.Slug, p.DeployMode, p.WorkDir, p.ComposeFile,
-		p.GitRepoURL, p.GitBranch, p.GitTokenEnc, p.WebhookSecret,
+		p.Name, p.Slug, p.DeployMode, p.WorkDir, defaultString(p.ComposeFile, "docker-compose.yml"),
+		p.GitRepoURL, defaultString(p.GitBranch, "main"), p.GitTokenEnc, p.WebhookSecret,
 		p.RegistryURL, p.RegistryUser, p.RegistryPassEnc, p.ImageRef,
-		p.CustomLogPath, p.LogParserType, p.NodeID, defaultString(p.Status, "idle"),
+		p.CustomLogPath, defaultString(p.LogParserType, "plain"), nodeID, defaultString(p.Status, "idle"),
 	)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
