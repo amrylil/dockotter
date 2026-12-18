@@ -16,7 +16,7 @@
       return {
         bg: 'var(--status-ok-bg)',
         fg: 'var(--status-ok-fg)',
-        dot: '#0e7c47',
+        dot: 'var(--status-ok-dot)',
         pulse: false,
       };
     }
@@ -29,7 +29,7 @@
       return {
         bg: 'var(--status-warn-bg)',
         fg: 'var(--status-warn-fg)',
-        dot: '#b46900',
+        dot: 'var(--status-warn-dot)',
         pulse: true,
       };
     }
@@ -37,14 +37,14 @@
       return {
         bg: 'var(--status-err-bg)',
         fg: 'var(--status-err-fg)',
-        dot: '#c62828',
+        dot: 'var(--status-err-dot)',
         pulse: false,
       };
     }
     return {
       bg: 'var(--status-idle-bg)',
       fg: 'var(--status-idle-fg)',
-      dot: '#64748b',
+      dot: 'var(--status-idle-dot)',
       pulse: false,
     };
   });

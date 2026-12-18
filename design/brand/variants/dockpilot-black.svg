@@ -1,0 +1,14 @@
+<svg fill="#000000" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title"><title>DockPilot</title>
+  <title id="title">DockPilot Symbol - Compass Helm (Color)</title>
+  <g id="symbol">
+    <path
+      fill="#000000"
+      d="M 128 24 A 104 104 0 1 0 232 128 H 184 A 56 56 0 1 1 128 72 Z"
+    />
+    <circle cx="128" cy="128" r="28" fill="#000000" />
+    <path
+      fill="#000000"
+      d="M 152 24 H 232 V 104 H 184 V 72 H 152 Z"
+    />
+  </g>
+</svg>

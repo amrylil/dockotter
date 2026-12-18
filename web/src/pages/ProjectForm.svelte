@@ -91,7 +91,7 @@
     </p>
   </div>
 
-  <form onsubmit={handleSubmit} class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] overflow-hidden">
+  <form onsubmit={handleSubmit} class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] overflow-hidden">
     <!-- General section -->
     <section class="p-6 space-y-4">
       <h2>General configuration</h2>
@@ -289,7 +289,7 @@
     <div class="px-6 py-4 bg-[var(--bg-page)] flex flex-wrap items-center justify-between gap-3">
       <div>
         {#if error}
-          <span class="text-[13px] font-medium text-[#c62828]">{error}</span>
+          <span class="text-[13px] font-medium text-[var(--status-err-fg)]">{error}</span>
         {/if}
       </div>
       <div class="flex items-center gap-2.5">
@@ -303,7 +303,7 @@
         <button
           type="submit"
           disabled={submitting}
-          class="rounded-lg bg-[var(--accent)] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+          class="rounded-lg bg-[var(--accent-solid)] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
         >
           {submitting ? 'Creating...' : 'Create project'}
         </button>

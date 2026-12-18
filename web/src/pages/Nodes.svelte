@@ -123,7 +123,7 @@
   </div>
 
   {#if error}
-    <div class="rounded-lg border border-[#c62828]/30 bg-[#fdecec] px-4 py-2.5 text-[13px] text-[#c62828]">
+    <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
       {error}
     </div>
   {/if}
@@ -131,7 +131,7 @@
   <!-- Register remote worker -->
   <form
     onsubmit={handleCreate}
-    class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 flex flex-wrap items-end gap-3"
+    class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-5 flex flex-wrap items-end gap-3"
   >
     <label class="flex-1 min-w-[220px] space-y-1.5">
       <span class="block text-[13px] font-medium text-[var(--ink-primary)]">
@@ -148,7 +148,7 @@
     <button
       type="submit"
       disabled={creating}
-      class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+      class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
     >
       {creating ? 'Registering...' : 'Add worker node'}
     </button>
@@ -156,33 +156,33 @@
 
   <!-- One-time credential banner -->
   {#if issuedCreds}
-    <div class="rounded-xl border border-[#0e7c47]/35 bg-[#e7f6ee] p-5 space-y-3">
+    <div class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-5 space-y-3">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h2 class="text-[#0e7c47]">Credentials for {issuedCreds.node.name}</h2>
-          <p class="text-[13px] text-[#0e7c47]/90 mt-0.5">
+          <h2 class="text-[var(--status-ok-fg)]">Credentials for {issuedCreds.node.name}</h2>
+          <p class="text-[13px] text-[var(--status-ok-fg)] mt-0.5">
             Copy this token and launch command now. Only the SHA-256 hash is stored on the controller.
           </p>
         </div>
         <button
           type="button"
           onclick={() => (issuedCreds = null)}
-          class="text-[13px] font-medium text-[#0e7c47] hover:underline"
+          class="text-[13px] font-medium text-[var(--status-ok-fg)] hover:underline"
         >
           Dismiss
         </button>
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-[13px] font-medium text-[#0e7c47]">Agent token</div>
+        <div class="text-[13px] font-medium text-[var(--status-ok-fg)]">Agent token</div>
         <div class="flex items-center gap-2">
-          <code class="flex-1 truncate rounded-lg border border-[#0e7c47]/25 bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)]">
+          <code class="flex-1 truncate rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)]">
             {issuedCreds.agent_token}
           </code>
           <button
             type="button"
             onclick={() => issuedCreds && void copyValue('token', issuedCreds.agent_token)}
-            class="rounded-lg border border-[#0e7c47]/35 bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[#0e7c47] hover:bg-[#f0faf5] transition-colors duration-150"
+            class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--status-ok-fg)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
           >
             {copiedKey === 'token' ? 'Copied' : 'Copy'}
           </button>
@@ -190,15 +190,15 @@
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-[13px] font-medium text-[#0e7c47]">Worker run command</div>
+        <div class="text-[13px] font-medium text-[var(--status-ok-fg)]">Worker run command</div>
         <div class="flex items-center gap-2">
-          <code class="flex-1 truncate rounded-lg border border-[#0e7c47]/25 bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)]">
+          <code class="flex-1 truncate rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)]">
             {issuedCreds.install_command}
           </code>
           <button
             type="button"
             onclick={() => issuedCreds && void copyValue('cmd', issuedCreds.install_command)}
-            class="rounded-lg border border-[#0e7c47]/35 bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[#0e7c47] hover:bg-[#f0faf5] transition-colors duration-150"
+            class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--status-ok-fg)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
           >
             {copiedKey === 'cmd' ? 'Copied' : 'Copy'}
           </button>
@@ -215,7 +215,7 @@
     </div>
 
     {#if loading}
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-[14px] text-[var(--ink-secondary)]">
+      <div class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-[14px] text-[var(--ink-secondary)]">
         Loading nodes...
       </div>
     {:else}
@@ -223,7 +223,7 @@
         {#each nodes as node (node.id)}
           {@const snap = metricsByNode[node.id]}
           {@const busy = busyNodeId === node.id}
-          <article class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] flex flex-col justify-between">
+          <article class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] flex flex-col justify-between">
             <div class="p-5 space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div>
@@ -279,7 +279,7 @@
                     type="button"
                     disabled={busy}
                     onclick={() => void handleDelete(node)}
-                    class="rounded-md border border-[#c62828]/30 bg-[#fdecec] px-2.5 py-1 text-[13px] font-medium text-[#c62828] hover:bg-[#fbd5d5] disabled:opacity-45 transition-colors duration-150"
+                    class="rounded-md border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-err-fg)] hover:opacity-85 disabled:opacity-45 transition-colors duration-150"
                   >
                     Delete
                   </button>

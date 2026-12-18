@@ -124,12 +124,12 @@
 </script>
 
 <div
-  class="fixed inset-0 z-50 flex items-center justify-center bg-[#0f172a]/50 p-4"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
   role="dialog"
   aria-modal="true"
   aria-labelledby="upload-modal-title"
 >
-  <div class="w-full max-w-lg rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] shadow-xl overflow-hidden">
+  <div class="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-xl overflow-hidden">
     <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
       <div>
         <h2 id="upload-modal-title">Upload image tarball</h2>
@@ -226,7 +226,7 @@
       {/if}
 
       {#if error}
-        <div class="rounded-lg border border-[#c62828]/30 bg-[#fdecec] px-3.5 py-2.5 text-[13px] text-[#c62828]">
+        <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3.5 py-2.5 text-[13px] text-[var(--status-err-fg)]">
           {error}
         </div>
       {/if}
@@ -248,7 +248,7 @@
         type="button"
         disabled={!file || uploading}
         onclick={handleUpload}
-        class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+        class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
       >
         {uploading ? 'Uploading...' : 'Upload and deploy'}
       </button>

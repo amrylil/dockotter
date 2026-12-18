@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">DockPilot</title>
+  <rect width="256" height="256" rx="56" fill="#0F172A" />
+  <g transform="translate(128 128) scale(0.76) translate(-128 -128)">
+    <path
+      fill="#FFFFFF"
+      d="M 128 24 A 104 104 0 1 0 232 128 H 184 A 56 56 0 1 1 128 72 Z"
+    />
+    <circle cx="128" cy="128" r="26" fill="#FFFFFF" />
+    <path
+      fill="#3B82F6"
+      d="M 156 24 H 232 V 100 H 184 V 72 H 156 Z"
+    />
+  </g>
+</svg>

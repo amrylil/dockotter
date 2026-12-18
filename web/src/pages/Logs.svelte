@@ -123,64 +123,58 @@
 </script>
 
 <div class="space-y-5">
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <div class="space-y-1">
-      <h1>{project ? `Logs: ${project.name}` : 'Unified logs'}</h1>
-      <p class="text-[14px] text-[var(--ink-secondary)]">
-        Real-time Server-Sent Events stream for builds, containers, and application files.
-      </p>
-    </div>
+  <div class="space-y-1">
+    <h1>{project ? `Logs: ${project.name}` : 'Unified logs'}</h1>
+    <p class="text-[14px] text-[var(--ink-secondary)]">
+      Real-time Server-Sent Events stream for builds, containers, and application files.
+    </p>
+  </div>
 
-    <!-- Connected segmented tab switcher -->
-    <div
-      class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5"
-      role="tablist"
-      aria-label="Log source tabs"
+  <!-- Cloudflare-style underline tab bar -->
+  <div class="border-b border-[var(--border)] flex items-center gap-6" role="tablist" aria-label="Log source tabs">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === 'build'}
+      onclick={() => switchTab('build')}
+      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {tab === 'build'
+        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
+        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === 'build'}
-        onclick={() => switchTab('build')}
-        class="rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 {tab === 'build'
-          ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
-          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
-      >
-        Build logs
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === 'container'}
-        onclick={() => switchTab('container')}
-        class="rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 {tab === 'container'
-          ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
-          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
-      >
-        Container logs
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === 'applog'}
-        onclick={() => switchTab('applog')}
-        class="rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 {tab === 'applog'
-          ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
-          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
-      >
-        App logs
-      </button>
-    </div>
+      Build logs
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === 'container'}
+      onclick={() => switchTab('container')}
+      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {tab === 'container'
+        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
+        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+    >
+      Container logs
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === 'applog'}
+      onclick={() => switchTab('applog')}
+      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {tab === 'applog'
+        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
+        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+    >
+      App logs
+    </button>
   </div>
 
   {#if loadError}
-    <div class="rounded-lg border border-[#c62828]/30 bg-[#fdecec] px-4 py-2.5 text-[13px] text-[#c62828]">
+    <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
       {loadError}
     </div>
   {/if}
 
   <!-- Target selector strip -->
-  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-[13px]">
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-[13px]">
     {#if tab === 'build'}
       <div class="flex flex-wrap items-center gap-3">
         <span class="font-medium text-[var(--ink-secondary)]">Deployment target</span>
@@ -234,7 +228,7 @@
             Parser: <strong class="font-mono text-[var(--ink-primary)]">{project.log_parser_type}</strong>
           </span>
         {:else}
-          <span class="text-[#9a5b00]">
+          <span class="text-[var(--status-warn-fg)]">
             Custom log path is not configured.
             <a href="/projects/{projectId}/settings" onclick={goSettings} class="underline font-medium hover:text-[var(--ink-primary)]">
               Configure in Settings

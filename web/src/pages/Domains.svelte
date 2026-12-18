@@ -297,71 +297,65 @@
 </script>
 
 <div class="space-y-6">
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <div class="space-y-1">
-      <h1>Domains and SSL</h1>
-      <p class="text-[14px] text-[var(--ink-secondary)]">
-        Attach custom domains to DockPilot Panel or deployed apps using Cloudflare Tunnel, Caddy, or Nginx.
-      </p>
-    </div>
+  <div class="space-y-1">
+    <h1>Domains and SSL</h1>
+    <p class="text-[14px] text-[var(--ink-secondary)]">
+      Attach custom domains to DockPilot Panel or deployed apps using Cloudflare Tunnel, Caddy, or Nginx.
+    </p>
+  </div>
 
-    <!-- Connected view switcher -->
-    <div
-      class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5"
-      role="tablist"
-      aria-label="Domain sections"
+  <!-- Cloudflare-style full-width underline tabs -->
+  <div class="border-b border-[var(--border)] flex items-center gap-6" role="tablist" aria-label="Domain sections">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={activeView === 'domains'}
+      onclick={() => {
+        activeView = 'domains';
+        router.setQuery({ view: null }, true);
+      }}
+      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {activeView === 'domains'
+        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
+        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeView === 'domains'}
-        onclick={() => {
-          activeView = 'domains';
-          router.setQuery({ view: null }, true);
-        }}
-        class="rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 {activeView === 'domains'
-          ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
-          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
-      >
-        Attached domains
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeView === 'providers'}
-        onclick={() => {
-          activeView = 'providers';
-          router.setQuery({ view: 'providers' }, true);
-        }}
-        class="rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 {activeView === 'providers'
-          ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
-          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
-      >
-        Provider settings
-      </button>
-    </div>
+      Attached domains
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={activeView === 'providers'}
+      onclick={() => {
+        activeView = 'providers';
+        router.setQuery({ view: 'providers' }, true);
+      }}
+      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {activeView === 'providers'
+        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
+        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+    >
+      Provider settings
+    </button>
   </div>
 
   {#if notice}
-    <div class="rounded-lg border border-[#0e7c47]/30 bg-[#e7f6ee] px-4 py-2.5 text-[13px] text-[#0e7c47]">
+    <div class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-4 py-2.5 text-[13px] text-[var(--status-ok-fg)]">
       {notice}
     </div>
   {/if}
   {#if error}
-    <div class="rounded-lg border border-[#c62828]/30 bg-[#fdecec] px-4 py-2.5 text-[13px] text-[#c62828]">
+    <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
       {error}
     </div>
   {/if}
 
   {#if loading}
-    <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-[14px] text-[var(--ink-secondary)]">
+    <div class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-[14px] text-[var(--ink-secondary)]">
       Loading domain configuration...
     </div>
   {:else if activeView === 'domains'}
     <!-- Attach domain form -->
     <form
       onsubmit={handleAttachDomain}
-      class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-5"
+      class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-5"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2>Attach new domain</h2>
@@ -369,7 +363,7 @@
           <button
             type="button"
             onclick={() => (activeView = 'providers')}
-            class="text-[13px] font-medium text-[#9a5b00] underline hover:text-[#784500]"
+            class="text-[13px] font-medium text-[var(--status-warn-fg)] underline hover:opacity-80"
           >
             Provider "{selectedProvider}" is currently disabled. Configure provider settings.
           </button>
@@ -455,7 +449,7 @@
         <button
           type="submit"
           disabled={submitting}
-          class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+          class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
         >
           {submitting ? 'Provisioning...' : 'Attach domain'}
         </button>
@@ -463,7 +457,7 @@
     </form>
 
     <!-- Domains table -->
-    <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+    <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
         <h2>Managed domains</h2>
         <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{domains.length} total</span>
@@ -512,7 +506,7 @@
                   <td class="px-4 py-3.5 max-w-xs">
                     <StatusPill status={d.status} />
                     {#if d.last_error}
-                      <div class="mt-1 text-[13px] text-[#c62828] break-words">{d.last_error}</div>
+                      <div class="mt-1 text-[13px] text-[var(--status-err-fg)] break-words">{d.last_error}</div>
                     {/if}
                   </td>
                   <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
@@ -528,7 +522,7 @@
                       type="button"
                       disabled={busy}
                       onclick={() => void handleSync(d)}
-                      class="rounded-md border border-[var(--accent)]/30 bg-[var(--accent-tint)] px-2.5 py-1 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white disabled:opacity-45 transition-colors duration-150"
+                      class="rounded-md border border-[var(--accent)]/30 bg-[var(--accent-tint)] px-2.5 py-1 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-solid)] hover:text-white disabled:opacity-45 transition-colors duration-150"
                     >
                       Re-sync
                     </button>
@@ -537,7 +531,7 @@
                         type="button"
                         disabled={busy}
                         onclick={() => void handleDelete(d, true)}
-                        class="rounded-md bg-[#c62828] px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-[#a61b1b] disabled:opacity-45 transition-colors duration-150"
+                        class="rounded-md bg-[var(--status-err-solid)] px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-[var(--status-err-solid-hover)] disabled:opacity-45 transition-colors duration-150"
                       >
                         Force delete
                       </button>
@@ -546,7 +540,7 @@
                         type="button"
                         disabled={busy}
                         onclick={() => void handleDelete(d, false)}
-                        class="rounded-md border border-[#c62828]/30 bg-[#fdecec] px-2.5 py-1 text-[13px] font-medium text-[#c62828] hover:bg-[#fbd5d5] disabled:opacity-45 transition-colors duration-150"
+                        class="rounded-md border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-err-fg)] hover:opacity-85 disabled:opacity-45 transition-colors duration-150"
                       >
                         Delete
                       </button>
@@ -563,7 +557,7 @@
     <!-- Provider Settings View -->
     <div class="space-y-6 max-w-4xl">
       <!-- Cloudflare Tunnel API -->
-      <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
+      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2>Cloudflare Zero Trust Tunnel + DNS</h2>
@@ -612,8 +606,8 @@
         {#if testFeedback.cloudflare}
           <div
             class="rounded-lg border px-3.5 py-2 text-[13px] {testFeedback.cloudflare.ok
-              ? 'border-[#0e7c47]/30 bg-[#e7f6ee] text-[#0e7c47]'
-              : 'border-[#c62828]/30 bg-[#fdecec] text-[#c62828]'}"
+              ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
+              : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
           >
             {testFeedback.cloudflare.message}
           </div>
@@ -632,7 +626,7 @@
             type="button"
             disabled={savingProvider === 'cloudflare'}
             onclick={() => void saveProvider('cloudflare')}
-            class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
           >
             {savingProvider === 'cloudflare' ? 'Saving...' : 'Save Cloudflare'}
           </button>
@@ -640,7 +634,7 @@
       </section>
 
       <!-- Caddy Reverse Proxy -->
-      <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
+      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2>Caddy Reverse Proxy</h2>
@@ -673,8 +667,8 @@
         {#if testFeedback.caddy}
           <div
             class="rounded-lg border px-3.5 py-2 text-[13px] {testFeedback.caddy.ok
-              ? 'border-[#0e7c47]/30 bg-[#e7f6ee] text-[#0e7c47]'
-              : 'border-[#c62828]/30 bg-[#fdecec] text-[#c62828]'}"
+              ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
+              : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
           >
             {testFeedback.caddy.message}
           </div>
@@ -693,7 +687,7 @@
             type="button"
             disabled={savingProvider === 'caddy'}
             onclick={() => void saveProvider('caddy')}
-            class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
           >
             {savingProvider === 'caddy' ? 'Saving...' : 'Save Caddy'}
           </button>
@@ -701,7 +695,7 @@
       </section>
 
       <!-- Nginx Reverse Proxy -->
-      <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
+      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2>Nginx Reverse Proxy</h2>
@@ -742,8 +736,8 @@
         {#if testFeedback.nginx}
           <div
             class="rounded-lg border px-3.5 py-2 text-[13px] {testFeedback.nginx.ok
-              ? 'border-[#0e7c47]/30 bg-[#e7f6ee] text-[#0e7c47]'
-              : 'border-[#c62828]/30 bg-[#fdecec] text-[#c62828]'}"
+              ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
+              : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
           >
             {testFeedback.nginx.message}
           </div>
@@ -762,7 +756,7 @@
             type="button"
             disabled={savingProvider === 'nginx'}
             onclick={() => void saveProvider('nginx')}
-            class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
           >
             {savingProvider === 'nginx' ? 'Saving...' : 'Save Nginx'}
           </button>
@@ -774,12 +768,12 @@
   <!-- Preview config modal -->
   {#if previewData}
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-[#0f172a]/50 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="preview-modal-title"
     >
-      <div class="w-full max-w-2xl rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] shadow-xl overflow-hidden">
+      <div class="w-full max-w-2xl rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-xl overflow-hidden">
         <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
           <div>
             <h2 id="preview-modal-title">Generated {previewData.provider} config</h2>
@@ -809,7 +803,7 @@
           <button
             type="button"
             onclick={() => (previewData = null)}
-            class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] transition-colors duration-150"
+            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] transition-colors duration-150"
           >
             Done
           </button>

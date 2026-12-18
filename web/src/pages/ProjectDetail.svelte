@@ -110,23 +110,20 @@
 {#if loading}
   <div class="p-8 text-[14px] text-[var(--ink-secondary)]">Loading project detail...</div>
 {:else if !project}
-  <div class="rounded-lg border border-[#c62828]/30 bg-[#fdecec] px-4 py-3 text-[14px] text-[#c62828]">
+  <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-[14px] text-[var(--status-err-fg)]">
     {error || 'Project not found'}
   </div>
 {:else}
-  <div class="space-y-8">
-    <!-- Header & action bar -->
+  <div class="space-y-6">
+    <!-- Zone Header & Primary Controls -->
     <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-      <div class="space-y-1.5">
+      <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-3">
           <h1>{project.name}</h1>
           <StatusPill status={project.status} />
         </div>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[13px] text-[var(--ink-secondary)]">
-          <span>{project.slug}</span>
-          <span>{project.deploy_mode}</span>
-          <span>{project.work_dir}</span>
-          <span>{project.compose_file}</span>
+        <div class="font-mono text-[13px] text-[var(--ink-secondary)]">
+          {project.slug} · {project.deploy_mode} · {project.work_dir}
         </div>
       </div>
 
@@ -136,7 +133,7 @@
             type="text"
             bind:value={imageTagInput}
             placeholder="Optional IMAGE_TAG"
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] w-44 focus:border-[var(--accent)] focus:outline-none"
+            class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] w-44 focus:border-[var(--accent)] focus:outline-none"
           />
         {/if}
 
@@ -144,7 +141,7 @@
           type="button"
           disabled={busyAction !== ''}
           onclick={handleDeploy}
-          class="rounded-lg bg-[var(--accent)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+          class="rounded-md bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
         >
           {#if project.deploy_mode === 'upload'}
             Upload image
@@ -155,13 +152,12 @@
           {/if}
         </button>
 
-        <!-- Connected segmented control for stack lifecycle -->
-        <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden divide-x divide-[var(--border)]" role="group" aria-label="Container stack actions">
+        <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden divide-x divide-[var(--border)]" role="group" aria-label="Container stack actions">
           <button
             type="button"
             disabled={busyAction !== ''}
             onclick={() => handleAction('start')}
-            class="px-3 py-2 text-[13px] font-medium text-[#0e7c47] hover:bg-[#e7f6ee] disabled:opacity-45 transition-colors duration-150"
+            class="px-3 py-2 text-[13px] font-medium text-[var(--status-ok-fg)] hover:bg-[var(--status-ok-bg)] disabled:opacity-45 transition-colors duration-150"
           >
             Start
           </button>
@@ -169,7 +165,7 @@
             type="button"
             disabled={busyAction !== ''}
             onclick={() => handleAction('stop')}
-            class="px-3 py-2 text-[13px] font-medium text-[#c62828] hover:bg-[#fdecec] disabled:opacity-45 transition-colors duration-150"
+            class="px-3 py-2 text-[13px] font-medium text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] disabled:opacity-45 transition-colors duration-150"
           >
             Stop
           </button>
@@ -177,7 +173,7 @@
             type="button"
             disabled={busyAction !== ''}
             onclick={() => handleAction('restart')}
-            class="px-3 py-2 text-[13px] font-medium text-[#9a5b00] hover:bg-[#fef4e2] disabled:opacity-45 transition-colors duration-150"
+            class="px-3 py-2 text-[13px] font-medium text-[var(--status-warn-fg)] hover:bg-[var(--status-warn-bg)] disabled:opacity-45 transition-colors duration-150"
           >
             Restart
           </button>
@@ -186,194 +182,249 @@
     </div>
 
     {#if notice}
-      <div class="rounded-lg border border-[#0e7c47]/30 bg-[#e7f6ee] px-4 py-2.5 text-[13px] text-[#0e7c47]">
+      <div class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-4 py-2.5 text-[13px] text-[var(--status-ok-fg)]">
         {notice}
       </div>
     {/if}
     {#if error}
-      <div class="rounded-lg border border-[#c62828]/30 bg-[#fdecec] px-4 py-2.5 text-[13px] text-[#c62828]">
+      <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
         {error}
       </div>
     {/if}
 
-    <!-- Containers table -->
-    <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
-        <h2>Containers</h2>
-        <span class="text-[13px] text-[var(--ink-secondary)] tabular-nums">
-          {project.container_summary?.running ?? 0} running / {project.container_summary?.total ?? 0} total
-        </span>
-      </div>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Primary Column (8 cols) -->
+      <div class="lg:col-span-8 space-y-6">
+        <!-- Containers table -->
+        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+            <h2>Containers</h2>
+            <span class="text-[13px] text-[var(--ink-secondary)] tabular-nums">
+              {project.container_summary?.running ?? 0} running / {project.container_summary?.total ?? 0} total
+            </span>
+          </div>
 
-      {#if !project.containers || project.containers.length === 0}
-        <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">
-          No containers found for Compose project <span class="font-mono">{project.slug}</span>.
-        </div>
-      {:else}
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-[var(--border)] bg-[var(--bg-page)] text-[13px] font-medium text-[var(--ink-secondary)]">
-                <th class="px-5 py-2.5">Name</th>
-                <th class="px-4 py-2.5">Service</th>
-                <th class="px-4 py-2.5">Image</th>
-                <th class="px-4 py-2.5">State</th>
-                <th class="px-4 py-2.5">Ports</th>
-                <th class="px-5 py-2.5 text-right">Logs</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--border)] text-[13px]">
-              {#each project.containers as c (c.id)}
-                <tr class="hover:bg-[var(--bg-page)]/70 transition-colors duration-150">
-                  <td class="px-5 py-3 font-mono font-medium text-[var(--ink-primary)]">
-                    {c.name || c.short_id}
-                  </td>
-                  <td class="px-4 py-3 font-mono text-[var(--ink-secondary)]">{c.service || '-'}</td>
-                  <td class="px-4 py-3 font-mono text-[var(--ink-secondary)] max-w-xs truncate">{c.image}</td>
-                  <td class="px-4 py-3">
-                    <StatusPill status={c.state} />
-                  </td>
-                  <td class="px-4 py-3 font-mono text-[var(--ink-secondary)] tabular-nums">
-                    {c.ports && c.ports.length > 0
-                      ? c.ports
-                          .map((p) =>
-                            p.public_port ? `${p.public_port}->${p.private_port}/${p.type}` : `${p.private_port}/${p.type}`,
-                          )
-                          .join(', ')
-                      : '-'}
-                  </td>
-                  <td class="px-5 py-3 text-right">
-                    <a
-                      href="/projects/{project.id}/logs?tab=container&container={encodeURIComponent(c.short_id)}"
-                      onclick={(e) =>
-                        goLink(e, `/projects/${project!.id}/logs?tab=container&container=${encodeURIComponent(c.short_id)}`)}
-                      class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-tint)] transition-colors duration-150"
-                    >
-                      View logs
-                    </a>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      {/if}
-    </section>
-
-    <!-- Attached domains -->
-    <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
-        <h2>Attached domains</h2>
-        <a
-          href="/domains?project={project.id}"
-          onclick={(e) => goLink(e, `/domains?project=${project!.id}`)}
-          class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-tint)] transition-colors duration-150"
-        >
-          Manage domains
-        </a>
-      </div>
-
-      {#if domains.length === 0}
-        <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">
-          No domains attached to this project yet.
-        </div>
-      {:else}
-        <div class="divide-y divide-[var(--border)]">
-          {#each domains as d (d.id)}
-            <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
-              <div class="space-y-0.5">
-                <a
-                  href="{d.tls_mode === 'off' ? 'http' : 'https'}://{d.hostname}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="font-mono text-[14px] font-semibold text-[var(--accent)] hover:underline"
-                >
-                  {d.hostname}
-                </a>
-                <div class="font-mono text-[var(--ink-secondary)]">
-                  {d.target_url} ({d.provider} / TLS {d.tls_mode})
-                </div>
-              </div>
-              <StatusPill status={d.status} />
+          {#if !project.containers || project.containers.length === 0}
+            <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">
+              No containers found for Compose project <span class="font-mono">{project.slug}</span>.
             </div>
-          {/each}
-        </div>
-      {/if}
-    </section>
+          {:else}
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[13px] font-medium text-[var(--ink-secondary)]">
+                    <th class="px-5 py-2.5">Name</th>
+                    <th class="px-4 py-2.5">Image</th>
+                    <th class="px-4 py-2.5">State</th>
+                    <th class="px-4 py-2.5">Ports</th>
+                    <th class="px-5 py-2.5 text-right">Logs</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)] text-[13px]">
+                  {#each project.containers as c (c.id)}
+                    <tr class="hover:bg-[var(--bg-page)] transition-colors duration-150">
+                      <td class="px-5 py-3">
+                        <div class="font-mono font-medium text-[var(--ink-primary)]">{c.name || c.short_id}</div>
+                        <div class="font-mono text-[var(--ink-muted)]">{c.service || '-'}</div>
+                      </td>
+                      <td class="px-4 py-3 font-mono text-[var(--ink-secondary)] max-w-[200px] truncate">{c.image}</td>
+                      <td class="px-4 py-3">
+                        <StatusPill status={c.state} />
+                      </td>
+                      <td class="px-4 py-3 font-mono text-[var(--ink-secondary)] tabular-nums">
+                        {c.ports && c.ports.length > 0
+                          ? c.ports
+                              .map((p) =>
+                                p.public_port ? `${p.public_port}->${p.private_port}/${p.type}` : `${p.private_port}/${p.type}`,
+                              )
+                              .join(', ')
+                          : '-'}
+                      </td>
+                      <td class="px-5 py-3 text-right">
+                        <a
+                          href="/projects/{project.id}/logs?tab=container&container={encodeURIComponent(c.short_id)}"
+                          onclick={(e) =>
+                            goLink(e, `/projects/${project!.id}/logs?tab=container&container=${encodeURIComponent(c.short_id)}`)}
+                          class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-tint)] transition-colors duration-150"
+                        >
+                          Logs
+                        </a>
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        </section>
 
-    <!-- Deployments history -->
-    <section class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
-        <h2>Deployment history</h2>
-        <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{totalDeps} recorded</span>
+        <!-- Deployments history -->
+        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+            <h2>Deployment history</h2>
+            <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{totalDeps} recorded</span>
+          </div>
+
+          {#if deployments.length === 0}
+            <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">No deployments recorded yet.</div>
+          {:else}
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[13px] font-medium text-[var(--ink-secondary)]">
+                    <th class="px-5 py-2.5">ID</th>
+                    <th class="px-4 py-2.5">Source</th>
+                    <th class="px-4 py-2.5">Status</th>
+                    <th class="px-4 py-2.5">Started</th>
+                    <th class="px-5 py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)] text-[13px]">
+                  {#each deployments as d (d.id)}
+                    <tr class="hover:bg-[var(--bg-page)] transition-colors duration-150">
+                      <td class="px-5 py-3 font-mono font-medium text-[var(--ink-primary)] tabular-nums">
+                        #{d.id}
+                        <div class="text-[var(--ink-muted)]">{d.trigger_type}</div>
+                      </td>
+                      <td class="px-4 py-3 max-w-[220px]">
+                        <div class="font-mono text-[var(--ink-primary)] truncate">
+                          {d.commit_hash ? d.commit_hash.slice(0, 8) : d.image_tag || '-'}
+                        </div>
+                        {#if d.commit_message}
+                          <div class="text-[var(--ink-secondary)] truncate">{d.commit_message}</div>
+                        {/if}
+                      </td>
+                      <td class="px-4 py-3">
+                        <StatusPill status={d.status} />
+                      </td>
+                      <td class="px-4 py-3 text-[var(--ink-secondary)] tabular-nums whitespace-nowrap">
+                        <div>{formatDateTime(d.started_at)}</div>
+                        <div class="font-mono text-[var(--ink-muted)]">{formatDuration(d.started_at, d.finished_at)}</div>
+                      </td>
+                      <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+                        <a
+                          href="/projects/{project.id}/logs?tab=build&deployment={d.id}"
+                          onclick={(e) => goLink(e, `/projects/${project!.id}/logs?tab=build&deployment=${d.id}`)}
+                          class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+                        >
+                          Log
+                        </a>
+                        {#if d.status === 'success'}
+                          <button
+                            type="button"
+                            onclick={() => (rollbackTarget = d)}
+                            class="rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-warn-fg)] hover:opacity-85 transition-colors duration-150"
+                          >
+                            Rollback
+                          </button>
+                        {/if}
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        </section>
       </div>
 
-      {#if deployments.length === 0}
-        <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">No deployments recorded yet.</div>
-      {:else}
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-[var(--border)] bg-[var(--bg-page)] text-[13px] font-medium text-[var(--ink-secondary)]">
-                <th class="px-5 py-2.5">ID</th>
-                <th class="px-4 py-2.5">Trigger</th>
-                <th class="px-4 py-2.5">Commit or image tag</th>
-                <th class="px-4 py-2.5">Status</th>
-                <th class="px-4 py-2.5">Started</th>
-                <th class="px-4 py-2.5">Duration</th>
-                <th class="px-5 py-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--border)] text-[13px]">
-              {#each deployments as d (d.id)}
-                <tr class="hover:bg-[var(--bg-page)]/70 transition-colors duration-150">
-                  <td class="px-5 py-3 font-mono font-medium text-[var(--ink-primary)] tabular-nums">#{d.id}</td>
-                  <td class="px-4 py-3 text-[var(--ink-secondary)]">{d.trigger_type}</td>
-                  <td class="px-4 py-3 max-w-xs">
-                    <div class="font-mono text-[var(--ink-primary)] truncate">
-                      {d.commit_hash ? d.commit_hash.slice(0, 8) : d.image_tag || '-'}
-                    </div>
-                    {#if d.commit_message}
-                      <div class="text-[13px] text-[var(--ink-secondary)] truncate">{d.commit_message}</div>
-                    {/if}
-                    {#if d.commit_hash && d.image_tag}
-                      <div class="font-mono text-[13px] text-[var(--ink-muted)] truncate">{d.image_tag}</div>
-                    {/if}
-                  </td>
-                  <td class="px-4 py-3">
-                    <StatusPill status={d.status} />
-                  </td>
-                  <td class="px-4 py-3 text-[var(--ink-secondary)] tabular-nums whitespace-nowrap">
-                    {formatDateTime(d.started_at)}
-                  </td>
-                  <td class="px-4 py-3 font-mono text-[var(--ink-secondary)] tabular-nums whitespace-nowrap">
-                    {formatDuration(d.started_at, d.finished_at)}
-                  </td>
-                  <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+      <!-- Right Zone Rail (4 cols) -->
+      <aside class="lg:col-span-4 space-y-6">
+        <!-- Quick Links -->
+        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+          <div class="px-5 py-3 border-b border-[var(--border)]">
+            <h2>Quick actions</h2>
+          </div>
+          <div class="divide-y divide-[var(--border)]">
+            {#each [
+              { href: `/projects/${project.id}/logs`, title: 'Live logs', desc: 'Build, container, and file logs via SSE' },
+              { href: `/projects/${project.id}/env`, title: 'Environment vault', desc: 'Edit AES-256-GCM encrypted .env keys' },
+              { href: `/domains?project=${project.id}`, title: 'Attach domain', desc: 'Expose app via Cloudflare, Caddy, or Nginx' },
+              { href: `/projects/${project.id}/settings`, title: 'Project settings', desc: 'Webhooks, git source, and target node' },
+            ] as link (link.href)}
+              <a
+                href={link.href}
+                onclick={(e) => goLink(e, link.href)}
+                class="flex items-center justify-between gap-3 px-5 py-3 hover:bg-[var(--bg-page)] transition-colors duration-150"
+              >
+                <div>
+                  <div class="text-[14px] font-medium text-[var(--accent)]">{link.title}</div>
+                  <div class="text-[13px] text-[var(--ink-secondary)]">{link.desc}</div>
+                </div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--ink-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </a>
+            {/each}
+          </div>
+        </section>
+
+        <!-- Attached Domains -->
+        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+          <div class="px-5 py-3 border-b border-[var(--border)] flex items-center justify-between">
+            <h2>Attached domains</h2>
+            <a
+              href="/domains?project={project.id}"
+              onclick={(e) => goLink(e, `/domains?project=${project!.id}`)}
+              class="text-[13px] font-medium text-[var(--accent)] hover:underline"
+            >
+              Manage
+            </a>
+          </div>
+          {#if domains.length === 0}
+            <div class="p-5 text-[13px] text-[var(--ink-muted)]">No domains attached yet.</div>
+          {:else}
+            <div class="divide-y divide-[var(--border)]">
+              {#each domains as d (d.id)}
+                <div class="px-5 py-3 flex items-center justify-between gap-2 text-[13px]">
+                  <div class="min-w-0">
                     <a
-                      href="/projects/{project.id}/logs?tab=build&deployment={d.id}"
-                      onclick={(e) => goLink(e, `/projects/${project!.id}/logs?tab=build&deployment=${d.id}`)}
-                      class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+                      href="{d.tls_mode === 'off' ? 'http' : 'https'}://{d.hostname}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="font-mono font-semibold text-[var(--accent)] hover:underline block truncate"
                     >
-                      View log
+                      {d.hostname}
                     </a>
-                    {#if d.status === 'success'}
-                      <button
-                        type="button"
-                        onclick={() => (rollbackTarget = d)}
-                        class="rounded-md border border-[#9a5b00]/30 bg-[#fef4e2] px-2.5 py-1 text-[13px] font-medium text-[#9a5b00] hover:bg-[#fde7c0] transition-colors duration-150"
-                      >
-                        Rollback
-                      </button>
-                    {/if}
-                  </td>
-                </tr>
+                    <div class="font-mono text-[var(--ink-secondary)] truncate">{d.target_url}</div>
+                  </div>
+                  <StatusPill status={d.status} />
+                </div>
               {/each}
-            </tbody>
-          </table>
-        </div>
-      {/if}
-    </section>
+            </div>
+          {/if}
+        </section>
+
+        <!-- Stack Configuration -->
+        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+          <div class="px-5 py-3 border-b border-[var(--border)]">
+            <h2>Stack details</h2>
+          </div>
+          <dl class="divide-y divide-[var(--border)] text-[13px]">
+            <div class="px-5 py-2.5 flex items-center justify-between gap-2">
+              <dt class="text-[var(--ink-secondary)]">Slug</dt>
+              <dd class="font-mono text-[var(--ink-primary)]">{project.slug}</dd>
+            </div>
+            <div class="px-5 py-2.5 flex items-center justify-between gap-2">
+              <dt class="text-[var(--ink-secondary)]">Deploy mode</dt>
+              <dd class="font-mono text-[var(--ink-primary)]">{project.deploy_mode}</dd>
+            </div>
+            <div class="px-5 py-2.5 flex items-center justify-between gap-2">
+              <dt class="text-[var(--ink-secondary)]">Node ID</dt>
+              <dd class="font-mono text-[var(--ink-primary)] tabular-nums">#{project.node_id}</dd>
+            </div>
+            <div class="px-5 py-2.5 space-y-0.5">
+              <dt class="text-[var(--ink-secondary)]">Work directory</dt>
+              <dd class="font-mono text-[var(--ink-primary)] break-all">{project.work_dir}</dd>
+            </div>
+            <div class="px-5 py-2.5 flex items-center justify-between gap-2">
+              <dt class="text-[var(--ink-secondary)]">Compose file</dt>
+              <dd class="font-mono text-[var(--ink-primary)]">{project.compose_file}</dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
+    </div>
 
     {#if showUpload}
       <UploadModal
@@ -389,12 +440,12 @@
 
     {#if rollbackTarget}
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-[#0f172a]/50 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="rollback-title"
       >
-        <div class="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 shadow-xl space-y-4">
+        <div class="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-5 shadow-xl space-y-4">
           <h2 id="rollback-title">Confirm rollback</h2>
           <p class="text-[14px] text-[var(--ink-secondary)]">
             Roll back <strong class="text-[var(--ink-primary)]">{project.name}</strong> to deployment
@@ -410,7 +461,7 @@
             <button
               type="button"
               onclick={() => (rollbackTarget = null)}
-              class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+              class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
             >
               Cancel
             </button>
@@ -418,7 +469,7 @@
               type="button"
               disabled={busyAction === 'rollback'}
               onclick={confirmRollback}
-              class="rounded-lg bg-[#b46900] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#965500] disabled:opacity-50 transition-colors duration-150"
+              class="rounded-md bg-[#b46900] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#965500] disabled:opacity-50 transition-colors duration-150"
             >
               {busyAction === 'rollback' ? 'Rolling back...' : 'Confirm rollback'}
             </button>

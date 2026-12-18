@@ -1,0 +1,17 @@
+{
+  "name": "DockPilot",
+  "short_name": "DockPilot",
+  "description": "Self-hosted PaaS and CI/CD control panel",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

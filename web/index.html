@@ -1,9 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b111b" />
     <title>DockPilot Control Panel</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('dockpilot_theme');
+          var theme = saved === 'light' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,7 +25,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#f4f6f8] text-[#0f172a] antialiased selection:bg-[#e8f0fe] selection:text-[#0b57d0]">
+  <body class="bg-[var(--bg-page)] text-[var(--ink-primary)] antialiased selection:bg-[var(--accent-tint)] selection:text-[var(--accent)]">
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

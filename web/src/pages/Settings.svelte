@@ -154,7 +154,7 @@
 {#if loading}
   <div class="p-8 text-[14px] text-[var(--ink-secondary)]">Loading settings...</div>
 {:else if !project}
-  <div class="rounded-lg border border-[#c62828]/30 bg-[#fdecec] px-4 py-3 text-[14px] text-[#c62828]">
+  <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-[14px] text-[var(--status-err-fg)]">
     {error || 'Project not found'}
   </div>
 {:else}
@@ -170,7 +170,7 @@
       </p>
     </div>
 
-    <form onsubmit={handleSubmit} class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] overflow-hidden">
+    <form onsubmit={handleSubmit} class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] overflow-hidden">
       <!-- General -->
       <section class="p-6 space-y-4">
         <h2>General</h2>
@@ -359,16 +359,16 @@
       <div class="px-6 py-4 bg-[var(--bg-page)] flex flex-wrap items-center justify-between gap-3">
         <div>
           {#if message}
-            <span class="text-[13px] font-medium text-[#0e7c47]">{message}</span>
+            <span class="text-[13px] font-medium text-[var(--status-ok-fg)]">{message}</span>
           {/if}
           {#if error}
-            <span class="text-[13px] font-medium text-[#c62828]">{error}</span>
+            <span class="text-[13px] font-medium text-[var(--status-err-fg)]">{error}</span>
           {/if}
         </div>
         <button
           type="submit"
           disabled={saving}
-          class="rounded-lg bg-[var(--accent)] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+          class="rounded-lg bg-[var(--accent-solid)] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
         >
           {saving ? 'Saving...' : 'Save changes'}
         </button>
@@ -376,8 +376,8 @@
     </form>
 
     <!-- Danger zone -->
-    <section class="rounded-xl border border-[#c62828]/35 bg-[#fdecec]/50 p-6 space-y-3">
-      <h2 class="text-[#c62828]">Danger zone</h2>
+    <section class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] p-6 space-y-3">
+      <h2 class="text-[var(--status-err-fg)]">Danger zone</h2>
       <p class="text-[14px] text-[var(--ink-secondary)]">
         Deleting this project removes its database record, encrypted environment variables, and deployment history. Files on disk are preserved.
       </p>
@@ -385,18 +385,18 @@
         <button
           type="button"
           onclick={() => (confirmDelete = true)}
-          class="rounded-lg border border-[#c62828]/40 bg-[var(--bg-surface)] px-4 py-2 text-[14px] font-medium text-[#c62828] hover:bg-[#fdecec] transition-colors duration-150"
+          class="rounded-lg border border-[var(--status-err-border)] bg-[var(--bg-surface)] px-4 py-2 text-[14px] font-medium text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] transition-colors duration-150"
         >
           Delete project
         </button>
       {:else}
         <div class="flex flex-wrap items-center gap-3">
-          <span class="text-[14px] font-medium text-[#c62828]">Delete {project.name}?</span>
+          <span class="text-[14px] font-medium text-[var(--status-err-fg)]">Delete {project.name}?</span>
           <button
             type="button"
             disabled={deleting}
             onclick={handleDelete}
-            class="rounded-lg bg-[#c62828] px-4 py-1.5 text-[14px] font-semibold text-white hover:bg-[#a61b1b] disabled:opacity-50 transition-colors duration-150"
+            class="rounded-lg bg-[var(--status-err-solid)] px-4 py-1.5 text-[14px] font-semibold text-white hover:bg-[var(--status-err-solid-hover)] disabled:opacity-50 transition-colors duration-150"
           >
             {deleting ? 'Deleting...' : 'Yes, delete'}
           </button>

@@ -109,7 +109,7 @@
   });
 </script>
 
-<div class="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+<div class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
   <!-- Toolbar -->
   <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--bg-surface)]">
     <div class="flex flex-wrap items-center gap-3">
