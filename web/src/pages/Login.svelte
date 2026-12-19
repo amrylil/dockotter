@@ -36,7 +36,7 @@
   <header class="h-14 border-b border-[var(--border)] bg-[var(--bg-surface)] px-6 flex items-center justify-between">
     <div class="flex items-center gap-2.5">
       <BrandMark variant={theme.isDark ? 'dark' : 'light'} size={24} />
-      <span class="text-[18px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">DockPilot</span>
+      <span class="text-[18px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">Dockotter</span>
     </div>
     <div class="flex items-center gap-3">
       <span class="hidden sm:inline text-[13px] text-[var(--ink-secondary)]">Self-hosted PaaS Control Panel</span>
@@ -64,7 +64,7 @@
   <main class="flex-1 flex items-center justify-center px-4 py-10">
     <div class="w-full max-w-sm rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-7 space-y-6">
       <div class="space-y-1">
-        <h1>Sign in to DockPilot</h1>
+        <h1>Sign in to Dockotter</h1>
         <p class="text-[14px] text-[var(--ink-secondary)]">
           Access your projects, nodes, domains, and logs.
         </p>

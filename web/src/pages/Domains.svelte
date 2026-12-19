@@ -24,7 +24,7 @@
   let notice = $state('');
 
   // Attach domain form state
-  let targetProjectId = $state<string>(''); // "" = DockPilot Panel, otherwise project id
+  let targetProjectId = $state<string>(''); // "" = Dockotter Panel, otherwise project id
   let hostname = $state('');
   let targetUrl = $state('http://127.0.0.1:8080');
   let targetUrlTouched = $state(false);
@@ -300,7 +300,7 @@
   <div class="space-y-1">
     <h1>Domains and SSL</h1>
     <p class="text-[14px] text-[var(--ink-secondary)]">
-      Attach custom domains to DockPilot Panel or deployed apps using Cloudflare Tunnel, Caddy, or Nginx.
+      Attach custom domains to Dockotter Panel or deployed apps using Cloudflare Tunnel, Caddy, or Nginx.
     </p>
   </div>
 
@@ -378,7 +378,7 @@
             onchange={(e) => handleTargetChange(e.currentTarget.value)}
             class={inputCls}
           >
-            <option value="">DockPilot Panel (control plane)</option>
+            <option value="">Dockotter Panel (control plane)</option>
             {#each projects as proj (proj.id)}
               <option value={String(proj.id)}>{proj.name} ({proj.slug})</option>
             {/each}

@@ -231,3 +231,19 @@ export interface LogEvent {
   stacktrace?: string;
   is_error: boolean;
 }
+
+export interface DirEntry {
+  name: string;
+  path: string;
+  has_compose: boolean;
+  compose_file?: string;
+}
+
+export interface DirListResponse {
+  base_dir: string;
+  current_path: string;
+  parent_path?: string;
+  exists: boolean;
+  compose_file?: string;
+  entries: DirEntry[];
+}

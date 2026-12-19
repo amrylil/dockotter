@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { router } from '../lib/router.svelte';
+  import DirectoryPickerModal from '../components/DirectoryPickerModal.svelte';
   import type { DeployMode, LogParserType, NodeInfo, Project } from '../lib/types';
 
   interface Props {
@@ -17,6 +18,7 @@
   let deployMode = $state<DeployMode>('build');
   let nodeId = $state(1);
   let workDir = $state('');
+  let showDirPicker = $state(false);
   let composeFile = $state('docker-compose.yml');
 
   let gitRepoUrl = $state('');
@@ -206,10 +208,30 @@
               {/if}
             </select>
           </label>
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Work directory *</span>
-            <input type="text" required bind:value={workDir} class="{inputCls} font-mono" />
-          </label>
+          <div class="space-y-1.5">
+            <label for="settings-work-dir" class="block text-[13px] font-medium text-[var(--ink-primary)]">Work directory *</label>
+            <div class="flex items-center gap-2">
+              <input
+                id="settings-work-dir"
+                type="text"
+                required
+                bind:value={workDir}
+                class="{inputCls} min-w-0 flex-1 font-mono"
+              />
+              <button
+                type="button"
+                disabled={nodeId > 1}
+                onclick={() => (showDirPicker = true)}
+                title={nodeId > 1 ? 'Directory browser is only available for the local controller node' : 'Browse server folders'}
+                class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors duration-150"
+              >
+                Browse
+              </button>
+            </div>
+            {#if nodeId > 1}
+              <p class="text-[13px] text-[var(--ink-secondary)]">Remote node selected: enter path manually.</p>
+            {/if}
+          </div>
           <label class="block space-y-1.5">
             <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Compose file</span>
             <input type="text" bind:value={composeFile} class="{inputCls} font-mono" />
@@ -411,4 +433,18 @@
       {/if}
     </section>
   </div>
+
+  {#if showDirPicker}
+    <DirectoryPickerModal
+      initialPath={workDir}
+      onClose={() => (showDirPicker = false)}
+      onSelect={(selectedPath, detectedCompose) => {
+        workDir = selectedPath;
+        if (detectedCompose) {
+          composeFile = detectedCompose;
+        }
+        showDirPicker = false;
+      }}
+    />
+  {/if}
 {/if}

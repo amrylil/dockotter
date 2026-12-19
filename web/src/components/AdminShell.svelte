@@ -294,7 +294,7 @@
     <div class="border-t border-[var(--border)] p-2.5 space-y-2">
       {#if !isCollapsed}
         <div class="px-2 py-1 text-[13px] text-[var(--ink-muted)] tabular-nums flex items-center justify-between">
-          <span>DockPilot</span>
+          <span>Dockotter</span>
           <span class="font-mono">{health?.version ?? 'dev'}</span>
         </div>
       {/if}
@@ -336,7 +336,7 @@
 
       <a href="/" onclick={(e) => go(e, '/')} class="flex items-center gap-2 shrink-0">
         <BrandMark variant={theme.isDark ? 'dark' : 'light'} size={24} />
-        <span class="text-[18px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">DockPilot</span>
+        <span class="text-[18px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">Dockotter</span>
       </a>
 
       <span class="hidden sm:inline-block h-4 w-px bg-[var(--border)]" aria-hidden="true"></span>

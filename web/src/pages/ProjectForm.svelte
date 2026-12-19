@@ -2,6 +2,7 @@
   import { api } from '../lib/api';
   import { slugify } from '../lib/format';
   import { router } from '../lib/router.svelte';
+  import DirectoryPickerModal from '../components/DirectoryPickerModal.svelte';
   import type { DeployMode, LogParserType, NodeInfo, ProjectPayload } from '../lib/types';
 
   let name = $state('');
@@ -11,6 +12,8 @@
   let nodeId = $state(1);
   let nodes = $state<NodeInfo[]>([]);
   let workDir = $state('/var/www/');
+  let workDirTouched = $state(false);
+  let showDirPicker = $state(false);
   let composeFile = $state('docker-compose.yml');
 
   let gitRepoUrl = $state('');
@@ -42,7 +45,9 @@
     if (!slugTouched) {
       const nextSlug = slugify(val);
       slug = nextSlug;
-      workDir = nextSlug ? `/var/www/${nextSlug}` : '/var/www/';
+      if (!workDirTouched) {
+        workDir = nextSlug ? `/var/www/${nextSlug}` : '/var/www/';
+      }
     }
   }
 
@@ -154,7 +159,7 @@
         </div>
       </fieldset>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-[1fr_1.6fr_1fr] gap-4">
         <label class="block space-y-1.5">
           <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Target node</span>
           <select bind:value={nodeId} class={inputCls}>
@@ -168,16 +173,32 @@
           </select>
         </label>
 
-        <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Work directory *</span>
-          <input
-            type="text"
-            required
-            bind:value={workDir}
-            placeholder="/var/www/my-app"
-            class="{inputCls} font-mono"
-          />
-        </label>
+        <div class="space-y-1.5">
+          <label for="project-work-dir" class="block text-[13px] font-medium text-[var(--ink-primary)]">Work directory *</label>
+          <div class="flex items-center gap-2">
+            <input
+              id="project-work-dir"
+              type="text"
+              required
+              bind:value={workDir}
+              oninput={() => (workDirTouched = true)}
+              placeholder="/var/www/my-app"
+              class="{inputCls} min-w-0 flex-1 font-mono"
+            />
+            <button
+              type="button"
+              disabled={nodeId > 1}
+              onclick={() => (showDirPicker = true)}
+              title={nodeId > 1 ? 'Directory browser is only available for the local controller node' : 'Browse server folders'}
+              class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors duration-150"
+            >
+              Browse
+            </button>
+          </div>
+          {#if nodeId > 1}
+            <p class="text-[13px] text-[var(--ink-secondary)]">Remote node selected: enter path manually.</p>
+          {/if}
+        </div>
 
         <label class="block space-y-1.5">
           <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Compose file</span>
@@ -311,3 +332,18 @@
     </div>
   </form>
 </div>
+
+{#if showDirPicker}
+  <DirectoryPickerModal
+    initialPath={workDir}
+    onClose={() => (showDirPicker = false)}
+    onSelect={(selectedPath, detectedCompose) => {
+      workDir = selectedPath;
+      workDirTouched = true;
+      if (detectedCompose) {
+        composeFile = detectedCompose;
+      }
+      showDirPicker = false;
+    }}
+  />
+{/if}

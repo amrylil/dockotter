@@ -2,6 +2,7 @@ import type {
   ContainerInfo,
   ContainerSummary,
   Deployment,
+  DirListResponse,
   DomainItem,
   DomainPayload,
   DomainPreview,
@@ -90,6 +91,20 @@ export const api = {
 
   getHostMetrics: (nodeId?: number) =>
     apiFetch<HostMetrics>(nodeId && nodeId > 1 ? `/api/host/metrics?node_id=${nodeId}` : '/api/host/metrics'),
+
+  listDirs: (path?: string, showHidden = false) => {
+    const params = new URLSearchParams();
+    if (path) params.set('path', path);
+    if (showHidden) params.set('show_hidden', 'true');
+    const qs = params.toString();
+    return apiFetch<DirListResponse>(qs ? `/api/fs/dirs?${qs}` : '/api/fs/dirs');
+  },
+
+  createDir: (parentPath: string, name: string) =>
+    apiFetch<{ name: string; path: string }>('/api/fs/dirs', {
+      method: 'POST',
+      body: JSON.stringify({ parent_path: parentPath, name }),
+    }),
 
   listNodes: () => apiFetch<{ nodes: NodeInfo[] }>('/api/nodes'),
 

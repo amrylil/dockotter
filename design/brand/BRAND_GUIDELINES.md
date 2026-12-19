@@ -1,29 +1,48 @@
-# DockPilot Brand Guidelines — Compass Helm
+# Dockotter Brand Guidelines
 
-## 1. Brand Concept
-**Compass Helm** pairs a bold 270-degree harbour ring and central helm hub (`#0F172A`) with an independent northeast pilot beacon (`#0B57D0` on light surfaces, `#3B82F6` on dark surfaces). It conveys orchestrated container berthing, directional CI/CD control, and outbound multi-node routing without relying on generic container boxes or cloud clichés.
+**Concept:** Porthole Otter (Concept A)
+**Meaning:** A calm, agile river/sea otter peering straight through a ship's porthole ring — pairing approachable warmth with harbor-grade container reliability.
 
-## 2. Official Colour Palette
-| Role | Hex | Usage |
-| --- | --- | --- |
-| **Harbour Ink** | `#0F172A` | Primary mark body (light surfaces), admin sidebar, app-icon tile |
-| **Pilot Cobalt** | `#0B57D0` | Beacon accent on light backgrounds, primary interactive CTAs |
-| **Signal Blue** | `#3B82F6` | Beacon accent on `#0F172A` dark surfaces and sidebar active indicators |
-| **Stone Canvas** | `#F4F6F8` | Primary dashboard workspace background |
-| **Pure White** | `#FFFFFF` | Reversed mark body (`dockpilot-symbol-dark.svg`) |
+## 1. Logo Variants
 
-## 3. Master Files & Variants
-- Light colour master: `design/brand/dockpilot-symbol-color.svg`
-- Dark / reversed master (thinned by 2 units for optical balance): `design/brand/dockpilot-symbol-dark.svg`
-- Small-size optical cut (`16–32 px`): `design/brand/dockpilot-symbol-small.svg`
-- Exported variants (`design/brand/variants/`): `dockpilot-black.svg`, `dockpilot-white.svg`, `dockpilot-mono-0b57d0.svg`, `dockpilot-square.svg`, `dockpilot-favicon.svg`, `dockpilot-app-icon.svg`
-- Interactive test sheet: `design/brand/brand-preview.html`
+| File | Usage |
+| --- | --- |
+| `dockotter-symbol-color.svg` | Primary mark on light backgrounds (`#FFFFFF`, `#F8FAFC`) |
+| `dockotter-symbol-dark.svg` | Primary mark on dark backgrounds (`#0B111B`, `#0E1522`) |
+| `dockotter-symbol-mono.svg` | Single-color master (`evenodd` negative space) |
+| `dockotter-symbol-small.svg` | Simplified small-size cut (`16–24 px`, bold ring, larger eyes, no smile stem) |
+| `variants/dockotter-symbol-mono-black.svg` | Print / monochrome dark |
+| `variants/dockotter-symbol-mono-white.svg` | Monochrome reversed on dark or photo |
+| `variants/dockotter-symbol-mono-mono-0b57d0.svg` | Brand cobalt single-color mark |
+| `variants/dockotter-symbol-mono-square.svg` | Centered square badge |
+| `variants/dockotter-symbol-mono-favicon.svg` | Single-color small-size favicon source |
+| `variants/dockotter-symbol-mono-app-icon.svg` | Rounded-square app icon on `#0E1522` |
 
-## 4. Clear Space, Scale & Misuse Rules
-- **Clear space:** Maintain at least `0.25×` of the mark width on all four sides (minimum `24` units on a `256×256` canvas).
-- **Minimum size:** `16 × 16 px` for digital favicons (use `dockpilot-symbol-small.svg` or `web/public/favicon.svg`); `20 × 20 px` for standard UI lockups.
-- **Typography pairing:** `Plus Jakarta Sans` Bold (`-0.03em` tracking) for the `DockPilot` wordmark; `JetBrains Mono` for CLI, logs, and telemetry values.
-- **Do not:** Rotate the mark (the northeast beacon must stay in the upper-right quadrant), add drop shadows/gradients, stretch aspect ratio, or place the light `#0F172A` master directly onto `#0F172A` backgrounds.
+## 2. Colour Palette
 
-## 5. Raster Export Note
-Vector masters and delivery SVGs were audited (`100/100`) via `svg_audit.py`. Raster PNG/`favicon.ico` exports require installing a local renderer (`cairosvg`, `rsvg-convert`, or Chromium) and running `export_variants.py ... --web-icons --png 512 1024`.
+| Role | Light Mode | Dark Mode | Usage |
+| --- | --- | --- | --- |
+| **Harbour Cobalt** | `#0B57D0` | `#3B82F6` | Outer porthole ring, primary CTA accents |
+| **Harbour Slate** | `#0F1F33` | `#0F172A` | Otter head (light mode), eyes/nose/smile (dark mode) |
+| **Mist Silver** | — | `#CBD5E1` | Otter head on dark surfaces |
+| **Muzzle White** | transparent (`evenodd`) | `#FFFFFF` | Bright otter muzzle contrast on dark surfaces |
+| **Carbon Surface** | `#FFFFFF` | `#0E1522` | Default panel & app-icon backdrop |
+
+## 3. Clear Space & Minimum Size
+
+- **Clear space:** Leave at least `0.25 × symbol height` (equal to the porthole ring width + margin) on all sides.
+- **Minimum size:**
+  - Standard symbol (`dockotter-symbol-color.svg` / `dark.svg`): `24 px` digital.
+  - Small-size cut (`dockotter-symbol-small.svg` / `web/public/favicon.svg`): `16 px` digital.
+
+## 4. Typography
+
+- **Primary UI & Wordmark:** `Plus Jakarta Sans` (Bold `700`, tracking `-0.03em`).
+- **Technical / Monospace:** `JetBrains Mono`.
+- Note: For external print/trademark masters, convert the `Dockotter` wordmark to outlined paths.
+
+## 5. Misuse
+
+- Do not invert the dark-mode mark with transparent holes against dark backgrounds (use `dockotter-symbol-dark.svg` so the muzzle stays bright and the eyes/nose stay dark).
+- Do not stretch, rotate, add drop shadows, or place whiskers/gradients on the otter face.
+- Do not place the light-mode cobalt ring over low-contrast saturated blue backgrounds.

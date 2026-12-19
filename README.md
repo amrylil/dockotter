@@ -1,14 +1,35 @@
-# DockPilot
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./design/brand/dockotter-symbol-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./design/brand/dockotter-symbol-color.svg" />
+    <img alt="Dockotter logo" src="./design/brand/dockotter-symbol-color.svg" width="112" height="112" />
+  </picture>
+</p>
 
-**DockPilot** adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–50 MB, serta siap berevolusi ke arsitektur Multi-Server Agent.
+<h1 align="center">Dockotter</h1>
 
-> **Status Saat Ini:** `v2.1.0` (Svelte 5 Admin Dashboard + Multi-Server Agent Mode + Automatic Domain & SSL Management untuk Cloudflare Tunnel, Caddy, dan Nginx).
+<p align="center">
+  <strong>Self-Hosted PaaS &amp; CI/CD Control Panel</strong> ringan berbasis <strong>Go</strong> + <strong>Svelte 5</strong> untuk Docker &amp; Docker Compose.
+</p>
+
+<p align="center">
+  <a href="./design/brand/BRAND_GUIDELINES.md">Brand Guidelines</a> ·
+  <a href="./CHANGELOG.md">Changelog</a> ·
+  <a href="./PLAN.md">Roadmap</a>
+</p>
+
+---
+
+**Dockotter** *(sebelumnya DockPilot)* adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–45 MB, serta siap berkembang ke arsitektur Multi-Server Agent.
+
+> **Status Saat Ini:** `v2.2.0` (Rebrand Dockotter + Porthole Otter Logo + Directory Picker Modal + Svelte 5 Dark-Default Dashboard + Multi-Server Agent Mode + Automatic Domain & SSL Management).
 
 ---
 
 ## Fitur Utama
 
-* **Ringan & Single-Binary:** Dibangun dengan Go (`CGO_ENABLED=0`), SQLite (WAL mode), dan frontend React yang di-embed via `//go:embed` (pada rilis `v1.0.0`).
+* **Ringan & Single-Binary:** Dibangun dengan Go (`CGO_ENABLED=0`), SQLite (WAL mode), dan frontend Svelte 5 + Tailwind CSS v4 yang di-embed via `//go:embed`.
+* **Directory Picker Modal:** File manager langsung di form project & settings untuk memilih `work_dir` di bawah `PANEL_ALLOWED_BASE_DIR`, lengkap dengan deteksi otomatis file Compose (`docker-compose.yml` / `compose.yaml`) dan buat folder baru.
 * **3 Mode Deployment (Per Project):**
   * **`build`** — `git pull` + inject `.env` + `docker compose build` + `up -d` (untuk server dengan CPU/RAM lega).
   * **`pull`** — `docker compose pull` dari GHCR / Docker Hub / Private Registry + `up -d` (untuk VM hemat RAM & rollback cepat).
@@ -16,7 +37,7 @@
 * **Encrypted Secrets Vault:** Enkripsi **AES-256-GCM** dengan nonce acak per record untuk `.env`, token Git, dan password registry.
 * **Unified Observability (SSE):** Pantau live build logs, container logs (`stdout`/`stderr`), dan file-based application logs seperti `storage/logs/laravel.log` (lengkap dengan pengelompokan stack trace multi-baris).
 * **Single-Server First, Multi-Server Agent (`v2.0.0`):** Control Plane terhubung ke satu atau lebih worker VM di belakang NAT melalui outbound WebSocket (`panel server` + `panel agent`) dengan validasi SemVer `MAJOR`, RPC multiplexing, streaming log, dan chunked image upload.
-* **Automatic Domain & SSL (`v2.1.0`):** Pasang domain langsung dari Admin Panel untuk DockPilot Panel maupun project aplikasi melalui **Cloudflare Tunnel + DNS API**, **Caddy**, atau **Nginx** (lengkap dengan pratinjau config, WebSocket/SSE headers, enkripsi token, dan rollback otomatis saat reload gagal).
+* **Automatic Domain & SSL (`v2.1.0`):** Pasang domain langsung dari Admin Panel untuk Dockotter Panel maupun project aplikasi melalui **Cloudflare Tunnel + DNS API**, **Caddy**, atau **Nginx** (lengkap dengan pratinjau config, WebSocket/SSE headers, enkripsi token, dan rollback otomatis saat reload gagal).
 
 ---
 
@@ -61,8 +82,8 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 
 1. Clone repository dan salin konfigurasi environment:
    ```bash
-   git clone https://github.com/amrylil/dockpilot.git
-   cd dockpilot
+   git clone https://github.com/amrylil/dockotter.git
+   cd dockotter
    cp .env.example .env
    ```
 
@@ -140,7 +161,7 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API (`v2.1.0`)
+## Endpoint API (`v2.2.0`)
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
@@ -180,7 +201,9 @@ Cek metadata build pada binary hasil compile:
 * `GET /api/domains/providers` — Ringkasan status & konfigurasi provider domain (`cloudflare`, `caddy`, `nginx`; `api_token` tidak pernah dikirim ke client).
 * `PUT /api/domains/providers/{provider}` — Simpan konfigurasi provider domain terenkripsi AES-256-GCM.
 * `POST /api/domains/providers/{provider}/test` — Tes koneksi Cloudflare Tunnel API atau izin tulis direktori Caddy/Nginx.
-* `GET /api/domains` & `POST /api/domains` — Daftar & pasang domain ke DockPilot Panel atau Project dengan sinkronisasi otomatis.
+* `GET /api/fs/dirs?path=...&show_hidden=...` — Daftar subfolder di dalam `PANEL_ALLOWED_BASE_DIR` dengan deteksi otomatis file Compose (untuk Directory Picker Modal).
+* `POST /api/fs/dirs` — Buat folder baru secara aman di dalam `PANEL_ALLOWED_BASE_DIR`.
+* `GET /api/domains` & `POST /api/domains` — Daftar & pasang domain ke Dockotter Panel atau Project dengan sinkronisasi otomatis.
 * `PUT /api/domains/{id}`, `POST /api/domains/{id}/sync`, `GET /api/domains/{id}/preview`, `DELETE /api/domains/{id}` — Update, re-sync, pratinjau config, dan hapus aturan domain.
 
 ---

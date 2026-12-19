@@ -1,15 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
-  <title id="title">DockPilot</title>
-  <rect width="256" height="256" rx="56" fill="#0F172A" />
-  <g transform="translate(128 128) scale(0.76) translate(-128 -128)">
-    <path
-      fill="#FFFFFF"
-      d="M 128 24 A 104 104 0 1 0 232 128 H 184 A 56 56 0 1 1 128 72 Z"
-    />
-    <circle cx="128" cy="128" r="26" fill="#FFFFFF" />
-    <path
-      fill="#3B82F6"
-      d="M 156 24 H 232 V 100 H 184 V 72 H 156 Z"
-    />
+  <title id="title">Dockotter</title>
+  <rect width="256" height="256" rx="56" fill="#0E1522" />
+  <g transform="translate(128 128) scale(0.78) translate(-128 -128)">
+    <path fill="#3B82F6" fill-rule="evenodd" d="M 128 16 A 112 112 0 1 1 127.99 16 Z M 128 40 A 88 88 0 1 0 128.01 40 Z" />
+    <path fill="#CBD5E1" d="M 54.2 176 A 88 88 0 0 0 201.8 176 C 202 148 199 124 196 108 A 17 17 0 0 0 175.5 81.3 C 158 70 98 70 80.5 81.3 A 17 17 0 0 0 60 108 C 57 124 54 148 54.2 176 Z" />
+    <path fill="#FFFFFF" d="M 128 136 C 158 136 182 148 182 167 C 182 187 158 199 128 199 C 98 199 74 187 74 167 C 74 148 98 136 128 136 Z" />
+    <g fill="#0F172A">
+      <circle cx="95" cy="118" r="11.5" />
+      <circle cx="161" cy="118" r="11.5" />
+      <path d="M 128 148 C 142 148 152 154 152 163 C 152 173 137 183 128 183 C 119 183 104 173 104 163 C 104 154 114 148 128 148 Z" />
+    </g>
   </g>
 </svg>
