@@ -1,12 +1,12 @@
 services:
   panel:
-    # Tag images with SemVer on release: dockpilot:v1.0.0 and dockpilot:latest
-    image: dockpilot:${PANEL_VERSION:-v1.0.0}
+    # Tag images with SemVer on release: dockpilot:v2.2.0 and dockpilot:latest
+    image: dockpilot:${PANEL_VERSION:-v2.2.0}
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        VERSION: ${PANEL_VERSION:-v1.0.0}
+        VERSION: ${PANEL_VERSION:-v2.2.0}
         COMMIT: ${PANEL_COMMIT:-none}
         BUILD_DATE: ${PANEL_BUILD_DATE:-unknown}
     container_name: dockpilot-panel
@@ -26,3 +26,15 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/www:/var/www
       - ./data:/data
+
+  # Optional Cloudflare Tunnel sidecar (run with: docker compose --profile tunnel up -d)
+  # In Cloudflare Zero Trust -> Public Hostname, set Service Type: HTTP, URL: panel:8080
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: dockotter-cloudflared
+    profiles:
+      - tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - panel

@@ -126,6 +126,13 @@ Cek metadata build pada binary hasil compile:
    ```bash
    docker compose up -d --build
    ```
+   Untuk menjalankan **Cloudflare Tunnel (`cloudflared`)** sekaligus di background dalam satu stack Compose:
+   - Isi `CLOUDFLARE_TUNNEL_TOKEN` di `.env` (dan set `PANEL_COOKIE_SECURE=true`).
+   - Di **Cloudflare Zero Trust → Public Hostname**, arahkan Service Type **`HTTP`** ke URL **`panel:8080`** (jangan pakai `localhost:8080`).
+   - Jalankan:
+     ```bash
+     docker compose --profile tunnel up -d --build
+     ```
 3. Panel listen di `127.0.0.1:8080` (siap di-expose lewat Cloudflare Tunnel atau reverse proxy HTTPS dengan `PANEL_COOKIE_SECURE=true`).
 
 ### Multi-Server Agent Mode (`v2.0.0`)
