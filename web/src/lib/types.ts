@@ -208,6 +208,16 @@ export interface EnvVarItem {
   updated_at?: string;
 }
 
+export type DeploymentStepStatus = 'pending' | 'running' | 'success' | 'warning' | 'failed' | 'skipped';
+
+export interface DeploymentStep {
+  name: string;
+  status: DeploymentStepStatus;
+  error?: string;
+  started_at?: string;
+  finished_at?: string;
+}
+
 export interface Deployment {
   id: number;
   project_id: number;
@@ -220,6 +230,8 @@ export interface Deployment {
   log_file_path?: string;
   started_at: string;
   finished_at?: string;
+  /** Absent on deployments recorded before steps existed, and while queued. */
+  steps?: DeploymentStep[];
 }
 
 export interface LogEvent {

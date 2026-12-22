@@ -9,6 +9,7 @@ users 1──n sessions            (CASCADE)
 nodes 1──n projects            (tanpa cascade; node terpakai tidak bisa dihapus)
 projects 1──n env_vars         (CASCADE)
 projects 1──n deployments      (CASCADE)
+deployments 1──n deployment_steps (CASCADE)
 projects 1──n domains          (CASCADE; project_id NULL = domain panel)
 domain_providers               (berdiri sendiri, key: nama provider)
 schema_migrations              (dibuat otomatis oleh migration runner)
@@ -24,6 +25,7 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `projects` | `name` dan `slug` unik, `deploy_mode`, `work_dir`, `node_id`, `status` | Lihat kolom sensitif di bawah |
 | `env_vars` | unik (`project_id`, `key`), `value_enc`, `is_secret` | Selalu terenkripsi |
 | `deployments` | `project_id`, `trigger_type`, `status`, `commit_hash`, `image_tag`, `log_file_path` | Isi log ada di disk |
+| `deployment_steps` | PK (`deployment_id`, `position`), `name`, `status`, `error`, `started_at`, `finished_at` | Waktu dalam milidetik; deployment lama tidak punya baris |
 | `domain_providers` | `provider` (PK), `enabled`, `config_json_enc` | Seluruh JSON terenkripsi |
 | `domains` | `hostname` unik, `provider`, `target_url`, `tls_mode`, `status`, `provider_record_id` | `provider_record_id`: ID DNS Cloudflare atau path file |
 
@@ -36,6 +38,7 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `projects.status` | `idle`, `deploying`, `running`, `error` | Kode |
 | `deployments.trigger_type` | `manual`, `webhook`, `upload`, `rollback` | Kode |
 | `deployments.status` | `pending`, `running`, `success`, `failed` | Kode |
+| `deployment_steps.status` | `pending`, `running`, `success`, `warning`, `failed`, `skipped` | Kode |
 | `domains.provider` | `cloudflare`, `caddy`, `nginx` | CHECK |
 | `domains.tls_mode` | `auto`, `off`, `custom` | CHECK |
 | `domains.status` | `pending`, `active`, `error` | CHECK |
@@ -62,7 +65,7 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 
 ## Aturan migrasi
 
-1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `003`).
+1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `004`).
 2. Jangan mengubah file yang sudah dirilis. Nama file tercatat di `schema_migrations`, jadi perubahan tidak akan dijalankan ulang di instalasi lama.
 3. Migrasi berjalan otomatis saat startup, satu transaksi per file, urut nama file. Tidak ada migrasi turun.
 4. Kolom baru harus punya default atau boleh NULL, supaya data lama tetap valid.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DeploymentPipeline from '../components/DeploymentPipeline.svelte';
   import TerminalLogViewer from '../components/TerminalLogViewer.svelte';
   import { api } from '../lib/api';
   import { router } from '../lib/router.svelte';
@@ -17,6 +18,7 @@
   let deployments = $state<Deployment[]>([]);
   let tab = $state<LogTab>('build');
   let selectedDepId = $state('');
+  let activeDeployment = $state<Deployment | null>(null);
   let selectedContainerId = $state('');
 
   let filter = $state<'all' | 'error'>('all');
@@ -71,6 +73,37 @@
       .catch((err) => {
         loadError = err instanceof Error ? err.message : 'Failed to load log targets';
       });
+  });
+
+  // Poll the selected deployment while it is active. The log stream may drop lines, so it cannot carry step status.
+  $effect(() => {
+    const id = selectedDepId;
+    if (tab !== 'build' || !id) {
+      activeDeployment = null;
+      return;
+    }
+    let cancelled = false;
+    let timer: number | undefined;
+
+    async function poll() {
+      let active = true;
+      try {
+        const { deployment } = await api.getDeployment(id);
+        if (cancelled) return;
+        activeDeployment = deployment;
+        deployments = deployments.map((d) => (d.id === deployment.id ? deployment : d));
+        active = deployment.status === 'pending' || deployment.status === 'running';
+      } catch {
+        // Transient failure: keep the last known state and retry.
+      }
+      if (active && !cancelled) timer = window.setTimeout(poll, 1500);
+    }
+
+    void poll();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   });
 
   let sseUrl = $derived.by(() => {
@@ -238,6 +271,10 @@
       </div>
     {/if}
   </div>
+
+  {#if tab === 'build' && activeDeployment && String(activeDeployment.id) === selectedDepId}
+    <DeploymentPipeline deployment={activeDeployment} />
+  {/if}
 
   <TerminalLogViewer
     {events}

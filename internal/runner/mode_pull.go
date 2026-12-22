@@ -11,11 +11,13 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 )
 
-func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Deployment, imageTag string, log *DeploymentLogger) error {
+func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Deployment, imageTag string, steps *stepTracker, log *DeploymentLogger) error {
 	exec := m.execForNode(project.NodeID)
 	var extraEnv []string
+	steps.plan(stepRegistryLogin, stepEnv, stepPull, stepUp)
 
 	if project.NodeID <= 1 && project.RegistryURL != "" && project.RegistryUser != "" && project.RegistryPassEnc != "" {
+		steps.begin(stepRegistryLogin)
 		regPass, err := crypto.Decrypt(project.RegistryPassEnc, m.cfg.MasterKey)
 		if err != nil {
 			return fmt.Errorf("decrypt registry password: %w", err)
@@ -31,6 +33,8 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 			return err
 		}
 		extraEnv = append(extraEnv, "DOCKER_CONFIG="+tmpDockerCfg)
+	} else {
+		steps.skip(stepRegistryLogin)
 	}
 
 	overrides := make(map[string]string)
@@ -42,15 +46,18 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 		resolvedTag = strings.TrimSpace(project.ImageRef)
 	}
 
+	steps.begin(stepEnv)
 	if err := m.prepareEnvFile(ctx, project, overrides, log); err != nil {
 		return err
 	}
 
+	steps.begin(stepPull)
 	log.Log("Running docker compose pull")
 	if err := exec.ComposePull(ctx, project, extraEnv, log.Log); err != nil {
 		return fmt.Errorf("docker compose pull: %w", err)
 	}
 
+	steps.begin(stepUp)
 	log.Log("Running docker compose up -d")
 	if err := exec.ComposeUp(ctx, project, true, extraEnv, log.Log); err != nil {
 		return fmt.Errorf("docker compose up: %w", err)

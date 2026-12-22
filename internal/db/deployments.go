@@ -21,6 +21,8 @@ type Deployment struct {
 	LogFilePath   string     `json:"log_file_path,omitempty"`
 	StartedAt     time.Time  `json:"started_at"`
 	FinishedAt    *time.Time `json:"finished_at,omitempty"`
+	// Steps is filled only by callers that load it with ListDeploymentSteps.
+	Steps []DeploymentStep `json:"steps,omitempty"`
 }
 
 const deploymentSelectColumns = `
@@ -261,6 +263,22 @@ func RecoverInterruptedDeployments(ctx context.Context, database *sql.DB) ([]Dep
 	`); err != nil {
 		_ = tx.Rollback()
 		return nil, fmt.Errorf("reset deploying projects: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE deployment_steps
+		SET status = ?, error = 'interrupted by server restart', finished_at = ?
+		WHERE status = ?
+	`, StepFailed, stepTimestamp(time.Now()), StepRunning); err != nil {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("mark interrupted steps failed: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE deployment_steps SET status = ? WHERE status = ?
+	`, StepSkipped, StepPending); err != nil {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("skip interrupted pending steps: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {

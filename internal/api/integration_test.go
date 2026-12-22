@@ -760,10 +760,18 @@ func TestWebhooksDeployHistoryAndRollbackAPI(t *testing.T) {
 	if listResp.Total != 4 || len(listResp.Deployments) != 2 {
 		t.Fatalf("expected total=4 len=2, got total=%d len=%d", listResp.Total, len(listResp.Deployments))
 	}
+	for _, d := range listResp.Deployments {
+		if len(d.Steps) != 4 || d.Steps[3].Name != "up" || d.Steps[3].Status != db.StepSuccess {
+			t.Fatalf("deployment #%d listed without its steps: %+v", d.ID, d.Steps)
+		}
+	}
 
 	detailRec := env.doRequest(t, http.MethodGet, fmt.Sprintf("/api/deployments/%d", gotRB.ID), nil, cookie)
 	if detailRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on deployment detail, got %d %s", detailRec.Code, detailRec.Body.String())
+	}
+	if !strings.Contains(detailRec.Body.String(), `"steps":[{"name":"registry_login","status":"skipped"}`) {
+		t.Fatalf("deployment detail misses steps: %s", detailRec.Body.String())
 	}
 }
 

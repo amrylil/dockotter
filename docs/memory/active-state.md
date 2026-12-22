@@ -18,6 +18,10 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 Tidak ada.
 
+## Direncanakan
+
+- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1 (pencatatan langkah) dan 2 (pipeline live) selesai, belum dirilis. Berikutnya Tahap 3.
+
 ## Bug dan celah terbuka
 
 Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada panel yang berjalan (2026-12-22); sisanya belum direproduksi.

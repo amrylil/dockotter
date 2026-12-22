@@ -30,6 +30,7 @@ Data dibungkus dengan nama resource:
 ```
 
 - List kosong dikirim sebagai `[]`, bukan `null`.
+- Pengecualian: `steps` pada detail dan riwayat deployment tidak dikirim jika kosong (masih antre, atau deployment lama). Isinya `name`, `status`, `error`, `started_at`, `finished_at`.
 - Waktu memakai format RFC 3339 dalam UTC.
 - Pengecualian yang tidak dibungkus: `/api/health`, metrik host dan node, `/api/fs/dirs`, serta preview domain.
 

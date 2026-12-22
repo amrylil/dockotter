@@ -27,6 +27,7 @@ pending → running → success | failed
 - Satu project menjalankan satu deployment pada satu waktu. Project berbeda berjalan paralel, maksimal 4.
 - Konfigurasi project dibaca ulang saat job mulai, jadi perubahan selama antre ikut terpakai.
 - Saat panel restart, deployment `pending` atau `running` ditandai `failed`, dan project yang `deploying` menjadi `error`.
+- Setiap langkah dicatat dan tampil sebagai pipeline di halaman log. Lihat [deployment-pipeline.md](deployment-pipeline.md).
 - Log disimpan di `<PANEL_DATA_DIR>/logs/deployment-<id>.log`.
 
 ## Langkah per mode

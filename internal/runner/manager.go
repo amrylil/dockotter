@@ -239,7 +239,10 @@ func (m *Manager) runJob(project *db.Project, dep *db.Deployment, req DeployRequ
 
 	depLogger.Logf("Starting %s deployment #%d for %s (mode=%s)", req.TriggerType, dep.ID, project.Slug, project.DeployMode)
 
-	execErr := m.executeDeployment(m.baseCtx, project, dep, req, depLogger)
+	steps := m.newStepTracker(dep.ID)
+	execErr := m.executeDeployment(m.baseCtx, project, dep, req, steps, depLogger)
+	// Close steps before the deployment status, so a client that sees it finished sees final steps.
+	steps.finish(execErr)
 
 	finishCtx, finishCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer finishCancel()
@@ -269,18 +272,18 @@ func (m *Manager) markAborted(projectID int64, dep *db.Deployment) {
 	m.broker.Close(dep.ID)
 }
 
-func (m *Manager) executeDeployment(ctx context.Context, project *db.Project, dep *db.Deployment, req DeployRequest, log *DeploymentLogger) error {
+func (m *Manager) executeDeployment(ctx context.Context, project *db.Project, dep *db.Deployment, req DeployRequest, steps *stepTracker, log *DeploymentLogger) error {
 	if req.TriggerType == "rollback" {
-		return m.runRollback(ctx, project, dep, req, log)
+		return m.runRollback(ctx, project, dep, req, steps, log)
 	}
 
 	switch project.DeployMode {
 	case "build":
-		return m.runBuild(ctx, project, dep, log)
+		return m.runBuild(ctx, project, dep, steps, log)
 	case "pull":
-		return m.runPull(ctx, project, dep, req.ImageTag, log)
+		return m.runPull(ctx, project, dep, req.ImageTag, steps, log)
 	case "upload":
-		return m.runUpload(ctx, project, dep, req.TarPath, log)
+		return m.runUpload(ctx, project, dep, req.TarPath, steps, log)
 	default:
 		return fmt.Errorf("unsupported deploy_mode %q", project.DeployMode)
 	}

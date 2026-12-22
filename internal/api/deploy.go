@@ -68,6 +68,22 @@ func (s *Server) handleListDeployments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ids := make([]int64, len(items))
+	for i := range items {
+		ids[i] = items[i].ID
+	}
+	steps, err := db.ListDeploymentSteps(r.Context(), s.db, ids...)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Error("list deployment steps failed", "project_id", projectID, "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to list deployments")
+		return
+	}
+	for i := range items {
+		items[i].Steps = steps[items[i].ID]
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"deployments": items,
 		"total":       total,
@@ -95,6 +111,17 @@ func (s *Server) handleGetDeployment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to fetch deployment")
 		return
 	}
+
+	// Read after the deployment row: a finished deployment then always comes with its final steps.
+	steps, err := db.ListDeploymentSteps(r.Context(), s.db, id)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Error("get deployment steps failed", "deployment_id", id, "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "failed to fetch deployment")
+		return
+	}
+	dep.Steps = steps[id]
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"deployment": dep,

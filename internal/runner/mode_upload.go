@@ -10,14 +10,16 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 )
 
-func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.Deployment, tarPath string, log *DeploymentLogger) error {
+func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.Deployment, tarPath string, steps *stepTracker, log *DeploymentLogger) error {
 	if strings.TrimSpace(tarPath) == "" {
 		return errors.New("tarball path is required")
 	}
 	defer func() { _ = os.Remove(tarPath) }()
 
 	exec := m.execForNode(project.NodeID)
+	steps.plan(stepLoad, stepSnapshot, stepEnv, stepUp)
 
+	steps.begin(stepLoad)
 	isGzip, err := isGzipFile(tarPath)
 	if err != nil {
 		return fmt.Errorf("inspect uploaded tarball: %w", err)
@@ -36,6 +38,7 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 		return errors.New("docker load completed but no 'Loaded image:' reference was reported")
 	}
 
+	steps.begin(stepSnapshot)
 	primaryLoaded := loadedImages[0]
 	snapshotTag := snapshotImageTag(project.Slug, dep.ID)
 	if err := exec.TagImage(ctx, primaryLoaded, snapshotTag); err != nil {
@@ -55,10 +58,12 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 		return fmt.Errorf("record upload image tag: %w", err)
 	}
 
+	steps.begin(stepEnv)
 	if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 		return err
 	}
 
+	steps.begin(stepUp)
 	log.Log("Running docker compose up -d --no-build")
 	if err := exec.ComposeUp(ctx, project, true, nil, log.Log); err != nil {
 		return fmt.Errorf("docker compose up: %w", err)

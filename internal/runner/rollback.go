@@ -10,7 +10,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/executor"
 )
 
-func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.Deployment, req DeployRequest, log *DeploymentLogger) error {
+func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.Deployment, req DeployRequest, steps *stepTracker, log *DeploymentLogger) error {
 	targetTag := strings.TrimSpace(req.ImageTag)
 	targetCommit := ""
 	commitMsg := "Rollback"
@@ -45,9 +45,11 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		if targetTag == "" {
 			return errors.New("rollback in pull mode requires target image_tag")
 		}
-		return m.runPull(ctx, project, dep, targetTag, log)
+		return m.runPull(ctx, project, dep, targetTag, steps, log)
 
 	case "upload":
+		steps.plan(stepRestoreImage, stepEnv, stepUp)
+		steps.begin(stepRestoreImage)
 		if targetTag == "" {
 			return errors.New("rollback in upload mode requires target snapshot image_tag")
 		}
@@ -71,12 +73,16 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		if err := restoreImage(ctx, exec, targetTag, activeRef, log); err != nil {
 			return err
 		}
+		steps.begin(stepEnv)
 		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 			return err
 		}
+		steps.begin(stepUp)
 		return exec.ComposeUp(ctx, project, true, nil, log.Log)
 
 	case "build":
+		steps.plan(stepRestoreImage, stepEnv, stepUp)
+		steps.begin(stepRestoreImage)
 		if targetTag != "" {
 			exists, err := exec.ImageExists(ctx, targetTag)
 			if err != nil {
@@ -93,9 +99,11 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 				if err := restoreImage(ctx, exec, targetTag, activeRef, log); err != nil {
 					return err
 				}
+				steps.begin(stepEnv)
 				if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 					return err
 				}
+				steps.begin(stepUp)
 				return exec.ComposeUp(ctx, project, true, nil, log.Log)
 			}
 		}
@@ -104,15 +112,20 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 			return errors.New("no snapshot image or commit_hash available for build rollback")
 		}
 		log.Logf("No usable snapshot; checking out commit %s and rebuilding", shortHash(targetCommit))
+		steps.plan(stepGitCheckout, stepEnv, stepBuild, stepUp)
+		steps.begin(stepGitCheckout)
 		if err := exec.GitCheckout(ctx, project.WorkDir, targetCommit, log.Log); err != nil {
 			return err
 		}
+		steps.begin(stepEnv)
 		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 			return err
 		}
+		steps.begin(stepBuild)
 		if err := exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
 			return fmt.Errorf("docker compose build: %w", err)
 		}
+		steps.begin(stepUp)
 		return exec.ComposeUp(ctx, project, false, nil, log.Log)
 
 	default:
