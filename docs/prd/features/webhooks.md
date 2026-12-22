@@ -33,7 +33,6 @@ Keduanya publik tanpa session. Perbandingan secret memakai waktu konstan. Batas 
 
 - Tidak ada pengecekan pengiriman ganda. Payload yang dikirim ulang memicu deploy lagi.
 - Handler GitLab tidak memeriksa jenis event; ia hanya mencocokkan `ref`.
-- Mode `build` di node remote tidak menarik kode baru, jadi webhook di sana membangun ulang kode lama.
 
 ## Kriteria penerimaan
 

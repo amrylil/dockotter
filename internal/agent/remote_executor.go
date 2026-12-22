@@ -3,16 +3,22 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
 )
+
+// ErrAgentOutdated indicates the connected agent does not implement an RPC this panel needs.
+var ErrAgentOutdated = errors.New("agent version is too old for this operation; update the agent on this node to the panel version")
 
 // RemoteExecutor implements executor.Executor by dispatching RPCs over Hub to a connected node agent.
 type RemoteExecutor struct {
@@ -123,6 +129,76 @@ func (e *RemoteExecutor) LoadImage(ctx context.Context, tarPath string, onLine f
 		return nil, err
 	}
 	return loaded, nil
+}
+
+// explainUnsupported turns the "unknown rpc method" reply of an older agent into ErrAgentOutdated.
+func explainUnsupported(err error) error {
+	if err != nil && strings.HasPrefix(err.Error(), unknownMethodPrefix) {
+		return fmt.Errorf("%w (%v)", ErrAgentOutdated, err)
+	}
+	return err
+}
+
+// GitSync clones or fast-forwards the project workspace on the remote node and streams git output.
+func (e *RemoteExecutor) GitSync(ctx context.Context, spec gitrepo.SyncSpec, onLine func(line string)) (*gitrepo.SyncResult, error) {
+	if err := e.ensureHub(); err != nil {
+		return nil, err
+	}
+	var res gitrepo.SyncResult
+	if err := e.hub.CallStream(ctx, e.nodeID, MethodGitSync, spec, dispatchLine(onLine), &res); err != nil {
+		return nil, explainUnsupported(err)
+	}
+	return &res, nil
+}
+
+// GitCheckout switches the workspace clone on the remote node to commit and streams git output.
+func (e *RemoteExecutor) GitCheckout(ctx context.Context, workDir, commit string, onLine func(line string)) error {
+	if err := e.ensureHub(); err != nil {
+		return err
+	}
+	return explainUnsupported(e.hub.CallStream(ctx, e.nodeID, MethodGitCheckout, GitCheckoutParams{
+		WorkDir: workDir,
+		Commit:  commit,
+	}, dispatchLine(onLine), nil))
+}
+
+// ListComposeImages resolves the image references of the project's Compose file on the remote node.
+func (e *RemoteExecutor) ListComposeImages(ctx context.Context, project *db.Project) ([]string, error) {
+	if err := e.ensureHub(); err != nil {
+		return nil, err
+	}
+	var images []string
+	if err := e.hub.Call(ctx, e.nodeID, MethodListComposeImages, ListComposeImagesParams{
+		ProjectSlug: project.Slug,
+		WorkDir:     project.WorkDir,
+		ComposeFile: project.ComposeFile,
+	}, &images); err != nil {
+		return nil, explainUnsupported(err)
+	}
+	return images, nil
+}
+
+// ImageExists reports whether the remote node's Docker daemon has image ref.
+func (e *RemoteExecutor) ImageExists(ctx context.Context, ref string) (bool, error) {
+	if err := e.ensureHub(); err != nil {
+		return false, err
+	}
+	var res ImageExistsResult
+	if err := e.hub.Call(ctx, e.nodeID, MethodImageExists, ImageExistsParams{Ref: ref}, &res); err != nil {
+		return false, explainUnsupported(err)
+	}
+	return res.Exists, nil
+}
+
+// TagImage creates targetRef pointing to sourceRef on the remote node.
+func (e *RemoteExecutor) TagImage(ctx context.Context, sourceRef, targetRef string) error {
+	if err := e.ensureHub(); err != nil {
+		return err
+	}
+	return explainUnsupported(e.hub.Call(ctx, e.nodeID, MethodTagImage, TagImageParams{
+		SourceRef: sourceRef,
+		TargetRef: targetRef,
+	}, nil))
 }
 
 // StreamContainerLogs tails container logs on the remote node and emits parsed log events.

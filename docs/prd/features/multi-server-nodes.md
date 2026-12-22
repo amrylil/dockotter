@@ -28,6 +28,8 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 
 ## Perilaku
 
+- Mode `build` membutuhkan `git` di mesin agent dan akses dari mesin itu ke repository. Image Docker panel sudah memuat `git`.
+- Agent lama yang belum mengenal suatu RPC menghasilkan `ErrAgentOutdated`, bukan sukses palsu.
 - Versi `MAJOR` agent dan panel harus sama; jika beda, koneksi ditolak dengan 426. Build tanpa SemVer (`dev`) selalu diterima.
 - Panel mengirim ping tiap 25 detik. Koneksi dianggap mati setelah 75 detik tanpa balasan.
 - Agent menyambung ulang dengan jeda 1 detik, naik dua kali lipat sampai 30 detik.
@@ -38,12 +40,12 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 
 ## Keamanan
 
-- Pakai `https://` untuk `--server`. Nilai env var dikirim ke agent dalam plaintext di dalam koneksi, dan struct project yang ikut terkirim memuat `webhook_secret`.
+- Pakai `https://` untuk `--server`. Nilai env var dan token Git dikirim ke agent dalam plaintext di dalam koneksi, dan struct project yang ikut terkirim memuat `webhook_secret`.
 - Agent menjalankan perintah Docker dari panel tanpa allowlist path sendiri. Panel yang diretas berarti seluruh worker ikut terdampak.
 
 ## Batasan
 
-- Deploy di node remote belum setara dengan node lokal. Lihat tabel di [deployment.md](deployment.md#batasan-di-node-remote).
+- Deploy di node remote masih punya beberapa perbedaan dengan node lokal. Lihat tabel di [deployment.md](deployment.md#batasan-di-node-remote).
 - Domain Caddy dan Nginx hanya ditulis di mesin panel.
 
 ## Kriteria penerimaan
@@ -52,4 +54,4 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 - Metrik node yang offline mengembalikan 503.
 - Setelah koneksi putus, agent tersambung kembali tanpa campur tangan.
 
-**Test:** `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`
+**Test:** `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`

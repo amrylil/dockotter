@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/amrylil/dockpilot/internal/db"
-	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/executor"
 )
 
 func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.Deployment, req DeployRequest, log *DeploymentLogger) error {
@@ -53,17 +51,25 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		if targetTag == "" {
 			return errors.New("rollback in upload mode requires target snapshot image_tag")
 		}
-		if project.NodeID <= 1 {
-			if !docker.ImageExists(ctx, targetTag) {
-				return fmt.Errorf("local rollback image %q no longer exists", targetTag)
-			}
-			activeRef := resolvePrimaryComposeImage(ctx, project)
-			if activeRef != "" && activeRef != targetTag {
-				if err := docker.TagImage(ctx, targetTag, activeRef); err != nil {
-					return fmt.Errorf("re-tag rollback image %s -> %s: %w", targetTag, activeRef, err)
-				}
-				log.Logf("Re-tagged %s -> %s", targetTag, activeRef)
-			}
+		// Remote deployments made before snapshots existed recorded a mutable tag that a later
+		// upload may have overwritten, so restoring it could silently keep the current version.
+		if project.NodeID > 1 && strings.TrimSpace(req.ImageTag) == "" && !isSnapshotImageTag(targetTag) {
+			return fmt.Errorf("deployment #%d has no snapshot on node #%d (recorded image %q); upload that version again, or roll back with an explicit image_tag",
+				req.RollbackTargetDeploymentID, project.NodeID, targetTag)
+		}
+		exists, err := exec.ImageExists(ctx, targetTag)
+		if err != nil {
+			return fmt.Errorf("inspect rollback image %q: %w", targetTag, err)
+		}
+		if !exists {
+			return fmt.Errorf("rollback image %q no longer exists on the project's node", targetTag)
+		}
+		activeRef, err := resolvePrimaryComposeImage(ctx, exec, project)
+		if err != nil {
+			return err
+		}
+		if err := restoreImage(ctx, exec, targetTag, activeRef, log); err != nil {
+			return err
 		}
 		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 			return err
@@ -71,39 +77,35 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		return exec.ComposeUp(ctx, project, true, nil, log.Log)
 
 	case "build":
-		if project.NodeID > 1 {
-			if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
-				return err
+		if targetTag != "" {
+			exists, err := exec.ImageExists(ctx, targetTag)
+			if err != nil {
+				return fmt.Errorf("inspect rollback image %q: %w", targetTag, err)
 			}
-			if err := exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
-				return fmt.Errorf("docker compose build: %w", err)
-			}
-			return exec.ComposeUp(ctx, project, false, nil, log.Log)
-		}
-
-		activeRef := resolvePrimaryComposeImage(ctx, project)
-		if targetTag != "" && docker.ImageExists(ctx, targetTag) && activeRef != "" {
-			if activeRef != targetTag {
-				if err := docker.TagImage(ctx, targetTag, activeRef); err != nil {
-					return fmt.Errorf("re-tag rollback snapshot %s -> %s: %w", targetTag, activeRef, err)
+			activeRef := ""
+			if exists {
+				// The current Compose file may be the broken part, so fall back to the commit.
+				if activeRef, err = resolvePrimaryComposeImage(ctx, exec, project); err != nil {
+					log.Logf("Warning: cannot use snapshot %s: %v", targetTag, err)
 				}
-				log.Logf("Re-tagged local snapshot %s -> %s", targetTag, activeRef)
 			}
-			if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
-				return err
+			if activeRef != "" {
+				if err := restoreImage(ctx, exec, targetTag, activeRef, log); err != nil {
+					return err
+				}
+				if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+					return err
+				}
+				return exec.ComposeUp(ctx, project, true, nil, log.Log)
 			}
-			return exec.ComposeUp(ctx, project, true, nil, log.Log)
 		}
 
 		if targetCommit == "" {
-			return errors.New("no local snapshot image or commit_hash available for build rollback")
+			return errors.New("no snapshot image or commit_hash available for build rollback")
 		}
-		if _, err := os.Stat(filepath.Join(project.WorkDir, ".git")); err != nil {
-			return fmt.Errorf("git repository missing at %s for commit rollback", project.WorkDir)
-		}
-		log.Logf("Local snapshot missing; checking out commit %s and rebuilding", shortHash(targetCommit))
-		if _, err := runGit(ctx, project.WorkDir, "", log.Log, "checkout", targetCommit); err != nil {
-			return fmt.Errorf("git checkout %s: %w", targetCommit, err)
+		log.Logf("No usable snapshot; checking out commit %s and rebuilding", shortHash(targetCommit))
+		if err := exec.GitCheckout(ctx, project.WorkDir, targetCommit, log.Log); err != nil {
+			return err
 		}
 		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 			return err
@@ -116,4 +118,16 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 	default:
 		return fmt.Errorf("unsupported deploy_mode %q", project.DeployMode)
 	}
+}
+
+// restoreImage points activeRef, the image the Compose file runs, back at targetTag.
+func restoreImage(ctx context.Context, exec executor.Executor, targetTag, activeRef string, log *DeploymentLogger) error {
+	if activeRef == targetTag {
+		return nil
+	}
+	if err := exec.TagImage(ctx, targetTag, activeRef); err != nil {
+		return fmt.Errorf("re-tag rollback image %s -> %s: %w", targetTag, activeRef, err)
+	}
+	log.Logf("Re-tagged %s -> %s", targetTag, activeRef)
+	return nil
 }

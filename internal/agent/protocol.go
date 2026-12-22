@@ -35,10 +35,19 @@ const (
 	MethodComposePull         = "ComposePull"
 	MethodComposeUp           = "ComposeUp"
 	MethodLoadImage           = "LoadImage"
+	MethodGitSync             = "GitSync"
+	MethodGitCheckout         = "GitCheckout"
+	MethodListComposeImages   = "ListComposeImages"
+	MethodImageExists         = "ImageExists"
+	MethodTagImage            = "TagImage"
 	MethodStreamContainerLogs = "StreamContainerLogs"
 	MethodStreamFileLogs      = "StreamFileLogs"
 	MethodHostMetrics         = "HostMetrics"
 )
+
+// unknownMethodPrefix starts the error an agent returns for an RPC its version does not implement.
+// Released agents already send this text, so it must not change.
+const unknownMethodPrefix = "unknown rpc method"
 
 // Frame is the multiplexed JSON envelope transported over a single server<->agent WebSocket connection.
 type Frame struct {
@@ -104,6 +113,35 @@ type LoadImageParams struct {
 type UploadChunkPayload struct {
 	Data string `json:"data,omitempty"`
 	EOF  bool   `json:"eof,omitempty"`
+}
+
+// GitCheckoutParams carries arguments for MethodGitCheckout.
+type GitCheckoutParams struct {
+	WorkDir string `json:"work_dir"`
+	Commit  string `json:"commit"`
+}
+
+// ListComposeImagesParams carries arguments for MethodListComposeImages.
+type ListComposeImagesParams struct {
+	ProjectSlug string `json:"project_slug"`
+	WorkDir     string `json:"work_dir"`
+	ComposeFile string `json:"compose_file"`
+}
+
+// ImageExistsParams carries arguments for MethodImageExists.
+type ImageExistsParams struct {
+	Ref string `json:"ref"`
+}
+
+// ImageExistsResult carries the answer from MethodImageExists.
+type ImageExistsResult struct {
+	Exists bool `json:"exists"`
+}
+
+// TagImageParams carries arguments for MethodTagImage.
+type TagImageParams struct {
+	SourceRef string `json:"source_ref"`
+	TargetRef string `json:"target_ref"`
 }
 
 // StreamContainerLogsParams carries arguments for MethodStreamContainerLogs.

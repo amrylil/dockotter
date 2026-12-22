@@ -21,6 +21,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
 	"github.com/amrylil/dockpilot/internal/runner"
@@ -51,6 +52,21 @@ func (s *stubRemoteHostExec) ComposeUp(context.Context, *db.Project, bool, []str
 }
 func (s *stubRemoteHostExec) LoadImage(context.Context, string, func(string)) ([]string, error) {
 	return nil, nil
+}
+func (s *stubRemoteHostExec) GitSync(context.Context, gitrepo.SyncSpec, func(string)) (*gitrepo.SyncResult, error) {
+	return &gitrepo.SyncResult{}, nil
+}
+func (s *stubRemoteHostExec) GitCheckout(context.Context, string, string, func(string)) error {
+	return nil
+}
+func (s *stubRemoteHostExec) ListComposeImages(context.Context, *db.Project) ([]string, error) {
+	return nil, nil
+}
+func (s *stubRemoteHostExec) ImageExists(context.Context, string) (bool, error) {
+	return false, nil
+}
+func (s *stubRemoteHostExec) TagImage(context.Context, string, string) error {
+	return nil
 }
 func (s *stubRemoteHostExec) StreamContainerLogs(context.Context, string, string, logtail.Options, func(logtail.LogEvent)) error {
 	return nil

@@ -31,6 +31,7 @@ internal/
   docker/             Docker SDK, compose CLI, penulis .env
   domains/            Cloudflare, Caddy, Nginx
   executor/           Interface Executor, LocalExecutor, Resolver
+  gitrepo/            Clone, update, dan checkout repo project lewat CLI git
   logtail/            Streaming dan parser log
   metrics/            Metrik host
   runner/             Antrean deploy, mode deploy, rollback

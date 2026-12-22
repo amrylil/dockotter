@@ -6,6 +6,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
 )
@@ -66,6 +67,26 @@ func (l *LocalExecutor) ComposeUp(ctx context.Context, project *db.Project, noBu
 
 func (l *LocalExecutor) LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error) {
 	return docker.LoadImage(ctx, tarPath, onLine)
+}
+
+func (l *LocalExecutor) GitSync(ctx context.Context, spec gitrepo.SyncSpec, onLine func(line string)) (*gitrepo.SyncResult, error) {
+	return gitrepo.Sync(ctx, spec, onLine)
+}
+
+func (l *LocalExecutor) GitCheckout(ctx context.Context, workDir, commit string, onLine func(line string)) error {
+	return gitrepo.Checkout(ctx, workDir, commit, onLine)
+}
+
+func (l *LocalExecutor) ListComposeImages(ctx context.Context, project *db.Project) ([]string, error) {
+	return docker.ListComposeImages(ctx, composeSpecFromProject(project, nil))
+}
+
+func (l *LocalExecutor) ImageExists(ctx context.Context, ref string) (bool, error) {
+	return docker.ImageExists(ctx, ref), nil
+}
+
+func (l *LocalExecutor) TagImage(ctx context.Context, sourceRef, targetRef string) error {
+	return docker.TagImage(ctx, sourceRef, targetRef)
 }
 
 func (l *LocalExecutor) StreamContainerLogs(ctx context.Context, projectSlug, containerID string, opts logtail.Options, onEvent func(logtail.LogEvent)) error {

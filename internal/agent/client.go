@@ -17,8 +17,10 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/version"
 )
@@ -399,6 +401,53 @@ func (c *Client) handleRPC(
 		loaded, err := c.handleLoadImage(ctx, p, uploadCh, sendLine)
 		replyStreamEnd(loaded, err)
 
+	case MethodGitSync:
+		var p gitrepo.SyncSpec
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyStreamEnd(nil, err)
+			return
+		}
+		res, err := c.cfg.Exec.GitSync(ctx, p, sendLine)
+		replyStreamEnd(res, err)
+
+	case MethodGitCheckout:
+		var p GitCheckoutParams
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyStreamEnd(nil, err)
+			return
+		}
+		replyStreamEnd(nil, c.cfg.Exec.GitCheckout(ctx, p.WorkDir, p.Commit, sendLine))
+
+	case MethodListComposeImages:
+		var p ListComposeImagesParams
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyUnary(nil, err)
+			return
+		}
+		images, err := c.cfg.Exec.ListComposeImages(ctx, &db.Project{
+			Slug:        p.ProjectSlug,
+			WorkDir:     p.WorkDir,
+			ComposeFile: p.ComposeFile,
+		})
+		replyUnary(images, err)
+
+	case MethodImageExists:
+		var p ImageExistsParams
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyUnary(nil, err)
+			return
+		}
+		exists, err := c.cfg.Exec.ImageExists(ctx, p.Ref)
+		replyUnary(ImageExistsResult{Exists: exists}, err)
+
+	case MethodTagImage:
+		var p TagImageParams
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyUnary(nil, err)
+			return
+		}
+		replyUnary(nil, c.cfg.Exec.TagImage(ctx, p.SourceRef, p.TargetRef))
+
 	case MethodStreamContainerLogs:
 		var p StreamContainerLogsParams
 		if err := unmarshalParams(req.Params, &p); err != nil {
@@ -418,7 +467,7 @@ func (c *Client) handleRPC(
 		replyStreamEnd(nil, err)
 
 	default:
-		replyUnary(nil, fmt.Errorf("unknown rpc method %q", req.Method))
+		replyUnary(nil, fmt.Errorf(unknownMethodPrefix+" %q", req.Method))
 	}
 }
 

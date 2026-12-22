@@ -4,6 +4,12 @@ Catatan supaya kesalahan yang sama tidak terulang. Bug yang **belum** diperbaiki
 
 ## Bug yang pernah terjadi
 
+### 2026-12-22 — Deploy dan rollback di node remote sukses palsu
+- **Gejala:** deploy `build` di node remote membangun kode lama, dan rollback `build`/`upload` berstatus `success` tanpa mengembalikan versi lama.
+- **Penyebab:** runner menjalankan git dan tag image langsung di mesin panel, sehingga langkah itu dilewati dengan `if NodeID <= 1` untuk node remote.
+- **Perbaikan:** langkah itu menjadi method `Executor` (`GitSync`, `GitCheckout`, `ListComposeImages`, `ImageExists`, `TagImage`) dengan RPC ke agent.
+- **Pencegahan:** `internal/runner/remote_test.go` memakai worker dengan folder dan image terpisah dari panel. Langkah yang tidak bisa dijalankan di suatu node harus gagal, bukan dilewati diam-diam.
+
 ### 2026-12-22 — Batas percobaan login bisa dilewati
 - **Gejala:** login gagal berulang tidak pernah mendapat 429 jika `X-Real-IP` diganti di setiap request.
 - **Penyebab:** `middleware.RealIP` dari chi memakai header IP dari siapa pun, termasuk penyerang.

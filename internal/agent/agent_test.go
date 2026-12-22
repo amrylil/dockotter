@@ -19,6 +19,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
 )
@@ -79,6 +80,28 @@ func (m *mockAgentExec) LoadImage(_ context.Context, tarPath string, onLine func
 	m.mu.Unlock()
 	onLine("Loaded image: app:test-remote")
 	return []string{"app:test-remote"}, nil
+}
+
+func (m *mockAgentExec) GitSync(_ context.Context, spec gitrepo.SyncSpec, onLine func(string)) (*gitrepo.SyncResult, error) {
+	onLine("syncing " + spec.WorkDir)
+	return &gitrepo.SyncResult{CommitHash: spec.RepoURL + "@" + spec.Branch, CommitMessage: spec.Token}, nil
+}
+
+func (m *mockAgentExec) GitCheckout(_ context.Context, workDir, commit string, onLine func(string)) error {
+	onLine(workDir + "@" + commit)
+	return nil
+}
+
+func (m *mockAgentExec) ListComposeImages(_ context.Context, p *db.Project) ([]string, error) {
+	return []string{p.Slug, p.WorkDir, p.ComposeFile}, nil
+}
+
+func (m *mockAgentExec) ImageExists(_ context.Context, ref string) (bool, error) {
+	return ref == "app:present", nil
+}
+
+func (m *mockAgentExec) TagImage(_ context.Context, src, dst string) error {
+	return fmt.Errorf("tag %s -> %s", src, dst)
 }
 
 func (m *mockAgentExec) StreamContainerLogs(ctx context.Context, _ string, containerID string, opts logtail.Options, onEvent func(logtail.LogEvent)) error {
@@ -218,6 +241,32 @@ func TestHubAndClientRPCStreamingAndReconnect(t *testing.T) {
 	mockExec.mu.Unlock()
 	if gotSum != wantSum {
 		t.Fatalf("uploaded tarball checksum mismatch")
+	}
+
+	// Git and image RPCs used by build deploys and rollbacks
+	var gitLines []string
+	onGitLine := func(line string) { gitLines = append(gitLines, line) }
+	synced, err := remote.GitSync(ctx, gitrepo.SyncSpec{WorkDir: "/stacks/demo", RepoURL: "repo", Branch: "main", Token: "tok"}, onGitLine)
+	if err != nil || synced.CommitHash != "repo@main" || synced.CommitMessage != "tok" {
+		t.Fatalf("GitSync failed: res=%+v err=%v", synced, err)
+	}
+	if err := remote.GitCheckout(ctx, "/stacks/demo", "abc", onGitLine); err != nil {
+		t.Fatalf("GitCheckout failed: %v", err)
+	}
+	if len(gitLines) != 2 || gitLines[0] != "syncing /stacks/demo" || gitLines[1] != "/stacks/demo@abc" {
+		t.Fatalf("unexpected git output: %v", gitLines)
+	}
+	images, err := remote.ListComposeImages(ctx, &db.Project{Slug: "demo", WorkDir: "/stacks/demo", ComposeFile: "c.yml"})
+	if err != nil || fmt.Sprint(images) != "[demo /stacks/demo c.yml]" {
+		t.Fatalf("ListComposeImages failed: images=%v err=%v", images, err)
+	}
+	for ref, want := range map[string]bool{"app:present": true, "app:missing": false} {
+		if got, err := remote.ImageExists(ctx, ref); err != nil || got != want {
+			t.Fatalf("ImageExists(%s) = %v, %v; want %v", ref, got, err, want)
+		}
+	}
+	if err := remote.TagImage(ctx, "a:1", "b:2"); err == nil || err.Error() != "tag a:1 -> b:2" {
+		t.Fatalf("TagImage error not propagated: %v", err)
 	}
 
 	// 4. Context cancel propagation over WebSocket

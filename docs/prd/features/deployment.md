@@ -1,7 +1,7 @@
 # Deployment & Rollback
 
 **Tujuan:** menjalankan versi baru project secara berurutan, tercatat, dan bisa dikembalikan.
-**Kode:** `internal/runner/`, `internal/api/deploy.go`, `upload.go`, `internal/db/deployments.go`, `web/src/components/UploadModal.svelte`
+**Kode:** `internal/runner/`, `internal/gitrepo/`, `internal/api/deploy.go`, `upload.go`, `internal/db/deployments.go`, `web/src/components/UploadModal.svelte`
 
 ## Endpoint
 
@@ -29,7 +29,7 @@ pending → running → success | failed
 - Saat panel restart, deployment `pending` atau `running` ditandai `failed`, dan project yang `deploying` menjadi `error`.
 - Log disimpan di `<PANEL_DATA_DIR>/logs/deployment-<id>.log`.
 
-## Langkah per mode (node lokal)
+## Langkah per mode
 
 | Mode | Langkah |
 | --- | --- |
@@ -37,6 +37,7 @@ pending → running → success | failed
 | `pull` | login registry dengan `DOCKER_CONFIG` sementara → tulis `.env` → `compose pull` → `compose up -d --no-build` |
 | `upload` | `docker load` → buat tag snapshot → tag ulang ke `image_ref` → tulis `.env` → `compose up -d --no-build` → hapus tarball |
 
+- Langkah git, tag image, dan Compose berjalan di node milik project, baik lokal maupun remote.
 - Semua `up` memakai `--remove-orphans`.
 - Tag snapshot: `dockpilot-<slug>:dep-<id>`. Pada mode `build`, yang di-snapshot **hanya image pertama** atau `image_ref`, jadi rollback stack dengan beberapa image hasil build tidak lengkap.
 - Token Git diberikan lewat script `GIT_ASKPASS` sementara, tidak pernah lewat URL.
@@ -48,22 +49,22 @@ pending → running → success | failed
 - `complete` menolak jika ada chunk yang kurang atau ukuran total tidak cocok.
 - Sesi upload ada di memori, jadi hilang jika panel restart.
 
-## Rollback (node lokal)
+## Rollback
 
 - Target harus deployment `success` milik project yang sama.
 - `pull`: deploy ulang dengan `IMAGE_TAG` target.
-- `upload`: tag ulang snapshot; gagal jika image sudah dihapus.
+- `upload`: tag ulang snapshot; gagal jika image sudah dihapus atau image yang dipakai file Compose tidak bisa ditentukan.
 - `build`: pakai snapshot jika ada; jika tidak, checkout commit target dan build ulang.
 - Rollback dicatat sebagai deployment baru dengan `trigger_type = rollback`. Env var yang dipakai adalah **yang sekarang**, bukan yang berlaku saat deployment target.
 
 ## Batasan di node remote
 
-| Langkah | Kondisi di node remote |
+| Kondisi | Perilaku |
 | --- | --- |
-| `git clone`/`pull` pada mode `build` | Tidak dijalankan; folder yang sudah ada langsung di-build |
 | Login registry pada mode `pull` | Tidak dijalankan; login manual di mesin agent |
-| Tag snapshot dan `image_ref` | Tidak dibuat |
-| Rollback `upload` dan `build` | Tidak mengembalikan image lama (lihat [active-state.md](../../memory/active-state.md)) |
+| Mode `build`, folder bukan repo git dan `git_repo_url` kosong | File yang ada di-build apa adanya, dengan peringatan di log. Di node lokal, kondisi ini gagal |
+| Rollback `upload` ke deployment lama yang belum punya snapshot | Ditolak, karena tag yang tercatat bisa sudah menunjuk ke versi lain. Upload ulang versi itu |
+| Agent versi lama yang belum mengenal RPC git dan image | Deploy `build`/`upload` dan rollback-nya gagal dengan pesan untuk memperbarui agent; aplikasi yang berjalan tidak disentuh |
 
 ## Kriteria penerimaan
 
@@ -71,4 +72,4 @@ pending → running → success | failed
 - Kegagalan langkah mana pun menghasilkan status `failed`, dengan penyebabnya di log.
 - Tarball sementara selalu terhapus setelah job selesai atau dibatalkan.
 
-**Test:** `TestStartupRecovery`, `TestPerProjectLockingParallelismAndPullRollback`, `TestBuildModeAndRollbackIntegration`, `TestUploadModeAndRollbackIntegration`, `TestUploadSingleAndChunkedAPI`
+**Test:** `TestStartupRecovery`, `TestPerProjectLockingParallelismAndPullRollback`, `TestBuildModeAndRollbackIntegration`, `TestUploadModeAndRollbackIntegration`, `TestRemote*` (`internal/runner/remote_test.go`), `TestUploadSingleAndChunkedAPI`

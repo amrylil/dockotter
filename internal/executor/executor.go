@@ -6,6 +6,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
 )
@@ -26,6 +27,14 @@ type Executor interface {
 	ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error
 	ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error
 	LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error)
+	// GitSync clones or fast-forwards the project workspace on the node.
+	GitSync(ctx context.Context, spec gitrepo.SyncSpec, onLine func(line string)) (*gitrepo.SyncResult, error)
+	// GitCheckout switches the existing workspace clone on the node to commit.
+	GitCheckout(ctx context.Context, workDir, commit string, onLine func(line string)) error
+	ListComposeImages(ctx context.Context, project *db.Project) ([]string, error)
+	// ImageExists returns an error, not false, when the node cannot be asked.
+	ImageExists(ctx context.Context, ref string) (bool, error)
+	TagImage(ctx context.Context, sourceRef, targetRef string) error
 	StreamContainerLogs(ctx context.Context, projectSlug, containerID string, opts logtail.Options, onEvent func(logtail.LogEvent)) error
 	StreamFileLogs(ctx context.Context, filePath, parserType string, opts logtail.Options, onEvent func(logtail.LogEvent)) error
 	HostMetrics(ctx context.Context) (*metrics.Snapshot, error)

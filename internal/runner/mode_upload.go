@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/amrylil/dockpilot/internal/db"
-	"github.com/amrylil/dockpilot/internal/docker"
 )
 
 func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.Deployment, tarPath string, log *DeploymentLogger) error {
@@ -38,26 +37,21 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 	}
 
 	primaryLoaded := loadedImages[0]
-	recordedTag := primaryLoaded
+	snapshotTag := snapshotImageTag(project.Slug, dep.ID)
+	if err := exec.TagImage(ctx, primaryLoaded, snapshotTag); err != nil {
+		return fmt.Errorf("tag snapshot image %s -> %s: %w", primaryLoaded, snapshotTag, err)
+	}
+	log.Logf("Tagged loaded image %s -> %s", primaryLoaded, snapshotTag)
 
-	if project.NodeID <= 1 {
-		snapshotTag := snapshotImageTag(project.Slug, dep.ID)
-		if err := docker.TagImage(ctx, primaryLoaded, snapshotTag); err != nil {
-			return fmt.Errorf("tag snapshot image %s -> %s: %w", primaryLoaded, snapshotTag, err)
+	targetRef := strings.TrimSpace(project.ImageRef)
+	if targetRef != "" && targetRef != primaryLoaded {
+		if err := exec.TagImage(ctx, primaryLoaded, targetRef); err != nil {
+			return fmt.Errorf("re-tag loaded image %s -> %s: %w", primaryLoaded, targetRef, err)
 		}
-		log.Logf("Tagged loaded image %s -> %s", primaryLoaded, snapshotTag)
-		recordedTag = snapshotTag
-
-		targetRef := strings.TrimSpace(project.ImageRef)
-		if targetRef != "" && targetRef != primaryLoaded {
-			if err := docker.TagImage(ctx, primaryLoaded, targetRef); err != nil {
-				return fmt.Errorf("re-tag loaded image %s -> %s: %w", primaryLoaded, targetRef, err)
-			}
-			log.Logf("Re-tagged loaded image %s -> %s", primaryLoaded, targetRef)
-		}
+		log.Logf("Re-tagged loaded image %s -> %s", primaryLoaded, targetRef)
 	}
 
-	if err := db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", recordedTag); err != nil {
+	if err := db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", snapshotTag); err != nil {
 		return fmt.Errorf("record upload image tag: %w", err)
 	}
 

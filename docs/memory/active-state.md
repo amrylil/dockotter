@@ -11,6 +11,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - Pemeriksaan 2026-12-22: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Batas percobaan login sudah diperbaiki; belum dirilis (lihat `[Unreleased]` di CHANGELOG).
+- Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki; belum dirilis. Setelah rilis, **agent di semua worker harus ikut diperbarui**.
 
 ## Sedang dikerjakan
 
@@ -19,11 +20,6 @@ Tidak ada.
 ## Bug dan celah terbuka
 
 Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada panel yang berjalan (2026-12-22); sisanya belum direproduksi.
-
-### Prioritas tinggi
-
-- [ ] **Rollback di node remote tidak mengembalikan versi lama.** Mode `upload` hanya menjalankan `compose up` tanpa tag ulang, dan mode `build` membangun ulang kode yang ada sekarang. Statusnya tetap `success`. (`internal/runner/rollback.go`)
-- [ ] **Mode `build` di node remote tidak mengambil kode terbaru.** Langkah git dilewati, jadi webhook membangun ulang kode lama. (`internal/runner/mode_build.go`)
 
 ### Prioritas sedang
 
@@ -42,7 +38,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 - [ ] `CHANGELOG.md` belum punya entri v2.2.0 dan profil `cloudflared`.
 - [ ] README dan komentar `Dockerfile` masih menyebut React; README juga masih menyebut DockPilot di bagian roadmap.
-- [ ] README belum menyebut batasan node remote.
+- [ ] README belum menyebut batasan node remote (lihat tabel di PRD deployment).
 - [ ] Nama lama masih tampil ke pengguna: label "DockPilot Panel" di API domain, serta header file `.env` dan config proxy.
 - [ ] Versi di `web/package.json` masih `2.0.0`.
 
@@ -53,4 +49,3 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 ## Keputusan yang masih menunggu
 
 - Apakah identifier teknis `dockpilot` akan diganti menjadi `dockotter`? Sampai diputuskan, jangan diubah.
-- Apakah deploy di node remote akan dibuat setara dengan node lokal, atau dibatasi secara eksplisit di UI?

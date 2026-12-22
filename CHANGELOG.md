@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `PANEL_TRUSTED_PROXIES` to declare which reverse proxies (IPs or CIDRs) may set `X-Forwarded-For`. Defaults to loopback; `docker-compose.yml` also trusts `172.16.0.0/12`.
 
+### Changed
+- **Update the agent on every worker together with the panel.** `build` and `upload` deployments on a remote node, and their rollbacks, need agent support added in this release. With an older agent they fail with a message asking to update it, before the running app is touched.
+- `build` deployments on a remote node now need `git` and repository access on the worker, and fail if the workspace cannot be fast-forwarded. A workspace without a git repository is still built as is when `git_repo_url` is empty.
+
+### Fixed
+- `build` deployments on a remote node now fetch the latest code and record the commit. Previously they, and webhooks, rebuilt whatever was already on the worker.
+- Rollback on a remote node now restores the selected version in `build` and `upload` mode. Previously it reported success without restoring anything. Remote `upload` deployments made before this release have no snapshot and are refused as rollback targets.
+- `upload` deployments on a remote node now re-tag the loaded image to `image_ref`.
+- `upload` rollback now fails, instead of reporting success, when the image used by the Compose file cannot be determined.
+
 ### Security
 - Login rate limiting can no longer be bypassed by spoofing `X-Forwarded-For`, `X-Real-IP`, or `True-Client-IP`, or by rotating addresses within one IPv6 `/64`. If your reverse proxy runs on another machine, set `PANEL_TRUSTED_PROXIES`; otherwise all of its users share one login limit.
 

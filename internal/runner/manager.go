@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -322,4 +323,8 @@ func (m *Manager) prepareEnvFile(ctx context.Context, project *db.Project, overr
 
 func snapshotImageTag(slug string, deploymentID int64) string {
 	return fmt.Sprintf("dockpilot-%s:dep-%d", slug, deploymentID)
+}
+
+func isSnapshotImageTag(ref string) bool {
+	return strings.HasPrefix(ref, "dockpilot-") && strings.Contains(ref, ":dep-")
 }
