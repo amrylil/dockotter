@@ -51,7 +51,7 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 	}
 
 	s.router.Use(middleware.RequestID)
-	s.router.Use(middleware.RealIP)
+	s.router.Use(clientIPMiddleware(cfg.TrustedProxies))
 	s.router.Use(middleware.Logger)
 	s.router.Use(middleware.Recoverer)
 	s.router.Use(securityHeaders)
@@ -135,6 +135,15 @@ func (s *Server) execForNode(nodeID int64) executor.Executor {
 // Router returns the underlying http.Handler.
 func (s *Server) Router() http.Handler {
 	return s.router
+}
+
+// clientIPMiddleware resolves the client IP from X-Forwarded-For only when the TCP peer is a trusted proxy.
+// Any other peer is identified by its own address, so forwarding headers it sends are ignored.
+func clientIPMiddleware(trustedProxies []string) func(http.Handler) http.Handler {
+	if len(trustedProxies) == 0 {
+		return middleware.ClientIPFromRemoteAddr
+	}
+	return middleware.ClientIPFromXFF(trustedProxies...)
 }
 
 func securityHeaders(next http.Handler) http.Handler {

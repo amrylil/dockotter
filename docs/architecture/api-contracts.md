@@ -1,0 +1,105 @@
+# Kontrak API
+
+Semua rute didaftarkan di `internal/api/server.go`. Daftar endpoint per fitur ada di [docs/prd/features/](../prd/features/).
+
+## Autentikasi
+
+| Jenis | Mekanisme | Dipakai oleh |
+| --- | --- | --- |
+| Session | Cookie `dockpilot_session` (HttpOnly) | Semua `/api/*` kecuali yang publik |
+| Agent | `Authorization: Bearer <agent_token>` + `X-Dockpilot-Version` | `GET /ws/agent` |
+| Webhook | `X-Hub-Signature-256` atau `X-Gitlab-Token` | `/api/webhooks/*` |
+| Publik | — | `GET /api/health`, `POST /api/auth/login`, `POST /api/auth/logout` |
+
+## Request
+
+- Body JSON maksimal 1 MiB (webhook 5 MiB, chunk upload 95 MiB).
+- Nama field memakai `snake_case`.
+- Field yang tidak dikenal diabaikan, tetapi data tambahan setelah objek JSON ditolak.
+- ID di path harus bilangan bulat positif.
+
+## Response sukses
+
+Data dibungkus dengan nama resource:
+
+```json
+{ "project": { "id": 1, "name": "app" } }
+{ "projects": [] }
+{ "deployments": [], "total": 0, "limit": 20, "offset": 0 }
+{ "status": "deleted" }
+```
+
+- List kosong dikirim sebagai `[]`, bukan `null`.
+- Waktu memakai format RFC 3339 dalam UTC.
+- Pengecualian yang tidak dibungkus: `/api/health`, metrik host dan node, `/api/fs/dirs`, serta preview domain.
+
+## Response error
+
+```json
+{ "error": "project not found" }
+```
+
+Pesan ditulis dalam bahasa Inggris dan huruf kecil. Tidak ada kode error khusus; client membedakannya dari status HTTP. Field tambahan yang ada saat ini:
+
+| Endpoint | Field |
+| --- | --- |
+| Aksi project gagal | `output`: baris output Compose |
+| `upload-image/.../complete` | `missing_chunks` |
+
+Dua kasus menyimpang dari pola umum:
+
+- `POST /api/domains/providers/{provider}/test` yang gagal mengembalikan 502 dengan `{"ok": false, "message": "..."}`, tanpa field `error`.
+- Membuat, mengubah, atau menyinkronkan domain bisa mengembalikan 2xx dengan `sync_error`.
+
+## Status code
+
+| Kode | Arti |
+| --- | --- |
+| 200 | Berhasil |
+| 201 | Dibuat (project, node, domain, folder, sesi upload) |
+| 202 | Deployment masuk antrean |
+| 400 | Input tidak valid |
+| 401 | Belum login, session habis, atau signature/token salah |
+| 403 | Folder tidak bisa dibaca |
+| 404 | Tidak ditemukan |
+| 409 | Konflik: nama ganda atau node masih dipakai |
+| 426 | Versi MAJOR agent tidak cocok |
+| 429 | Terlalu banyak percobaan login; lihat `Retry-After` |
+| 500 | Kesalahan internal |
+| 502 | Provider domain gagal |
+| 503 | Docker, runner, atau agent tidak tersedia |
+
+## SSE
+
+Header: `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. Heartbeat `: ping` tiap 15 detik.
+
+| Event | Data |
+| --- | --- |
+| `log` | `{"timestamp","stream","env","level","message","stacktrace","is_error"}`; field kosong dihilangkan kecuali `message` dan `is_error` |
+| `done` | `{"deployment_id","status"}` untuk deployment, `{"status":"eof"}` untuk lainnya |
+| `error` | `{"error":"..."}` |
+
+- Validasi dilakukan sebelum stream dibuka, jadi kesalahan input tetap berupa JSON dengan status HTTP biasa.
+- Setelah `done`, client harus menutup `EventSource`. Jika tidak, browser menyambung ulang.
+- Jangan memasang `WriteTimeout` di `http.Server`, karena akan memutus stream.
+
+## WebSocket agent
+
+Frame JSON (`internal/agent/protocol.go`): `type`, `id`, `method`, `params`, `result`, `error`, `channel`, `data`, `ts`.
+
+| `type` | Fungsi |
+| --- | --- |
+| `rpc_req`, `rpc_resp` | Panggilan dan jawaban |
+| `stream_chunk`, `stream_end` | Data bertahap (`line`, `log_event`, `upload_chunk`) dan penutupnya |
+| `cancel` | Membatalkan panggilan |
+| `ping`, `pong` | Heartbeat |
+
+Panel dan agent bisa berbeda versi MINOR. Method atau field baru harus tetap aman bagi agent lama, yang membalas method tak dikenal dengan `unknown rpc method`. Perubahan yang tidak kompatibel berarti versi MAJOR baru.
+
+## Rute lain
+
+`/api/*` yang tidak dikenal mengembalikan 404 JSON. Path lain menyajikan file statis atau `index.html` (SPA).
+
+## Kompatibilitas
+
+Menambah field response itu aman. Menghapus, mengganti nama, atau mengubah arti field adalah breaking change. Setiap perubahan kontrak harus ikut memperbarui `web/src/lib/types.ts`, `web/src/lib/api.ts`, dan dokumen ini.

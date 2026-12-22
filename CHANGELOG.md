@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `PANEL_TRUSTED_PROXIES` to declare which reverse proxies (IPs or CIDRs) may set `X-Forwarded-For`. Defaults to loopback; `docker-compose.yml` also trusts `172.16.0.0/12`.
+
+### Security
+- Login rate limiting can no longer be bypassed by spoofing `X-Forwarded-For`, `X-Real-IP`, or `True-Client-IP`, or by rotating addresses within one IPv6 `/64`. If your reverse proxy runs on another machine, set `PANEL_TRUSTED_PROXIES`; otherwise all of its users share one login limit.
+
 ## [2.1.0] - 2026-12-19
 
 ### Added

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5/middleware"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/amrylil/dockpilot/internal/db"
@@ -35,8 +36,7 @@ func toUserResponse(u *db.User) userResponse {
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	ip := extractClientIP(r)
-	if allowed, retryAfter := s.loginLimiter.Allow(ip); !allowed {
+	if allowed, retryAfter := s.loginLimiter.Allow(loginRateLimitKey(r)); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
 		writeError(w, http.StatusTooManyRequests, "too many login attempts, please try again later")
 		return
@@ -136,7 +136,23 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func extractClientIP(r *http.Request) string {
+// loginRateLimitKey identifies the client for login throttling. IPv6 clients are grouped by /64
+// because a single host can usually pick any address inside its own /64.
+func loginRateLimitKey(r *http.Request) string {
+	ip := middleware.GetClientIPAddr(r.Context())
+	if !ip.IsValid() {
+		// No usable client IP (e.g. a trusted proxy without X-Forwarded-For): throttle by TCP peer.
+		return remoteHost(r)
+	}
+	if ip.Is6() {
+		if prefix, err := ip.WithZone("").Prefix(64); err == nil {
+			return prefix.String()
+		}
+	}
+	return ip.String()
+}
+
+func remoteHost(r *http.Request) string {
 	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
 	if err == nil && host != "" {
 		return host

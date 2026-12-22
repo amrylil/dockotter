@@ -1,0 +1,70 @@
+# AGENTS.md — Dockotter
+
+Entry point untuk AI agent dan kontributor. Baca file ini di setiap sesi, lalu buka dokumen lain sesuai kebutuhan tugas.
+
+**Dockotter** (dulu DockPilot) adalah PaaS & CI/CD control panel self-hosted: satu binary Go dengan UI Svelte 5 yang di-embed, SQLite, dan kontrol langsung ke Docker lewat socket dan `docker compose`. Binary yang sama bisa berjalan sebagai `server` (panel) atau `agent` (worker remote).
+
+## Peta dokumen
+
+| Kebutuhan | Baca |
+| --- | --- |
+| Status terkini, bug terbuka, todo | [docs/memory/active-state.md](docs/memory/active-state.md) |
+| Jebakan yang sudah diketahui | [docs/memory/lessons-learned.md](docs/memory/lessons-learned.md) |
+| Gambaran produk dan alur bisnis | [docs/prd/00-overview.md](docs/prd/00-overview.md) |
+| Perilaku satu fitur | [docs/prd/features/](docs/prd/features/) |
+| Stack, struktur folder, konvensi kode | [docs/architecture/tech-stack.md](docs/architecture/tech-stack.md) |
+| Tabel, relasi, migrasi | [docs/architecture/database-schema.md](docs/architecture/database-schema.md) |
+| Format response, status code, auth, SSE | [docs/architecture/api-contracts.md](docs/architecture/api-contracts.md) |
+| Menambah modul atau fitur | [docs/skills/create-module.md](docs/skills/create-module.md) |
+| Menulis test integrasi / E2E | [docs/skills/write-e2e-test.md](docs/skills/write-e2e-test.md) |
+| Rilis dan deploy | [docs/skills/deploy-check.md](docs/skills/deploy-check.md) |
+
+`PLAN.md` dan `blueprint-*.md` adalah dokumen perencanaan awal. Sebagian isinya sudah usang (misalnya masih menyebut React). Jika dokumen dan kode berbeda, **kode yang benar**; perbaiki dokumennya.
+
+## Perintah
+
+```bash
+set -a && source .env && set +a   # config dibaca dari environment, .env tidak dimuat otomatis
+make dev                          # server di :8080
+make lint                         # go vet ./...
+make test                         # go test -v -race ./...
+make build                        # build UI lalu binary statis bin/panel
+cd web && npm run dev             # Vite di :5173, proxy /api ke :8080
+cd web && npm run check           # svelte-check
+```
+
+Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon atau image ringan tidak tersedia.
+
+## Aturan wajib
+
+**Keamanan**
+- Secret (token Git, password registry, env var, config provider domain) harus lewat `crypto.Encrypt` sebelum masuk DB. Token session dan agent hanya disimpan sebagai hash SHA-256.
+- Jangan kirim secret tersimpan di response API. Pakai flag `has_*`. Pengecualian yang disengaja: `webhook_secret` pada project, dan env var dengan `?reveal=true`.
+- Jangan tulis secret ke log, argumen command, atau `.git/config`.
+- Setiap path dari user harus lewat `validateAllowedPath`; `compose_file` lewat `validateComposeFile`.
+- Hostname dan target URL domain harus lewat validator di `internal/domains/types.go`, karena nilainya masuk ke file config proxy.
+- Endpoint baru masuk grup `requireAuth` di `internal/api/server.go`, kecuali punya verifikasi sendiri seperti webhook.
+
+**Arsitektur**
+- Operasi host atau Docker untuk sebuah project dipanggil lewat `execForNode(project.NodeID)`, bukan langsung ke `internal/docker`. Jika terpaksa langsung, batasi dengan `NodeID <= 1`.
+- Method baru di interface `Executor` harus diimplementasikan di `LocalExecutor`, `Resolver`, dan `RemoteExecutor`, ditambah RPC di `protocol.go` dan `client.go`.
+- SQL hanya di `internal/db`, selalu pakai placeholder `?`.
+- Jangan ubah file migrasi yang sudah dirilis. Buat file bernomor berikutnya.
+- Build harus tetap `CGO_ENABLED=0`.
+
+**Penamaan**
+- Nama untuk pengguna: **Dockotter**.
+- Identifier teknis tetap `dockpilot`: module Go, cookie `dockpilot_session`, header `X-Dockpilot-Version`, env `DOCKPILOT_*`, tag image `dockpilot-<slug>:dep-<id>`, key `dockpilot_theme`. Menggantinya memutus instalasi yang sudah berjalan, jadi jangan diubah tanpa keputusan eksplisit.
+
+**Bahasa**
+- Dokumentasi: Bahasa Indonesia. Kode, komentar, pesan error, teks UI, commit, dan CHANGELOG: Inggris.
+
+## Alur kerja
+
+1. Baca `active-state.md` dan PRD fitur terkait.
+2. Kerjakan perubahan sekecil mungkin yang menyelesaikan tugas, beserta test-nya.
+3. Jalankan `make lint` dan `make test`. Jika menyentuh `web/`, jalankan juga `npm run check`.
+4. Perbarui dokumen yang terdampak: PRD fitur, `api-contracts.md`, atau `database-schema.md`.
+5. Perbarui `active-state.md`. Tambahkan ke `lessons-learned.md` hanya jika ada bug nyata dengan penyebab yang sudah dipastikan.
+
+Commit memakai Conventional Commits (`feat:`, `fix(web):`, `docs:`). Jangan commit, push, atau membuat tag kecuali diminta. Jangan pernah commit `.env` atau isi `data/`.

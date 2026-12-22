@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -12,7 +13,11 @@ import (
 	"time"
 )
 
-const masterKeyLen = 32
+const (
+	masterKeyLen = 32
+	// Only a reverse proxy on the same host is trusted unless configured otherwise.
+	defaultTrustedProxies = "127.0.0.0/8,::1/128"
+)
 
 // Config holds all runtime configuration loaded from environment variables.
 type Config struct {
@@ -25,6 +30,8 @@ type Config struct {
 	AdminPass      string
 	CookieSecure   bool
 	SessionTTL     time.Duration
+	// TrustedProxies lists CIDR prefixes of reverse proxies whose X-Forwarded-For header is honored.
+	TrustedProxies []string
 }
 
 // Load reads and validates configuration from environment variables.
@@ -56,6 +63,11 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("invalid PANEL_SESSION_TTL %q: must be a positive duration", sessionTTLRaw)
 	}
 
+	trustedProxies, err := parseTrustedProxies(getEnvDefault("PANEL_TRUSTED_PROXIES", defaultTrustedProxies))
+	if err != nil {
+		return nil, err
+	}
+
 	adminUser := strings.TrimSpace(os.Getenv("PANEL_ADMIN_USER"))
 	adminPass := os.Getenv("PANEL_ADMIN_PASS")
 	if (adminUser == "") != (adminPass == "") {
@@ -72,6 +84,7 @@ func Load() (*Config, error) {
 		AdminPass:      adminPass,
 		CookieSecure:   cookieSecure,
 		SessionTTL:     sessionTTL,
+		TrustedProxies: trustedProxies,
 	}, nil
 }
 
@@ -103,6 +116,26 @@ func ParseMasterKey(raw string) ([]byte, error) {
 	}
 
 	return nil, errors.New("invalid PANEL_MASTER_KEY: expected 32-byte key as 64-char hex, base64, or raw 32-byte string")
+}
+
+// parseTrustedProxies parses a comma-separated list of CIDR prefixes or single IP addresses.
+func parseTrustedProxies(raw string) ([]string, error) {
+	var prefixes []string
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if addr, err := netip.ParseAddr(item); err == nil {
+			item = netip.PrefixFrom(addr, addr.BitLen()).String()
+		}
+		prefix, err := netip.ParsePrefix(item)
+		if err != nil {
+			return nil, fmt.Errorf("invalid PANEL_TRUSTED_PROXIES entry %q: must be an IP address or CIDR prefix", item)
+		}
+		prefixes = append(prefixes, prefix.Masked().String())
+	}
+	return prefixes, nil
 }
 
 // EnsureDirs creates required runtime directories for database, logs, and uploads.

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -55,6 +56,7 @@ func TestLoadDefaultsAndValidation(t *testing.T) {
 	t.Setenv("PANEL_ADMIN_PASS", "")
 	t.Setenv("PANEL_COOKIE_SECURE", "")
 	t.Setenv("PANEL_SESSION_TTL", "")
+	t.Setenv("PANEL_TRUSTED_PROXIES", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -75,6 +77,27 @@ func TestLoadDefaultsAndValidation(t *testing.T) {
 	if cfg.SessionTTL != 168*time.Hour {
 		t.Fatalf("expected 168h, got %s", cfg.SessionTTL)
 	}
+	if want := []string{"127.0.0.0/8", "::1/128"}; !slices.Equal(cfg.TrustedProxies, want) {
+		t.Fatalf("expected loopback-only trusted proxies %v, got %v", want, cfg.TrustedProxies)
+	}
+
+	t.Run("trusted proxies accept CIDR and single IP", func(t *testing.T) {
+		t.Setenv("PANEL_TRUSTED_PROXIES", " 172.18.0.5/16, 10.0.0.7 ,")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load() failed: %v", err)
+		}
+		if want := []string{"172.18.0.0/16", "10.0.0.7/32"}; !slices.Equal(cfg.TrustedProxies, want) {
+			t.Fatalf("expected %v, got %v", want, cfg.TrustedProxies)
+		}
+	})
+
+	t.Run("invalid trusted proxies", func(t *testing.T) {
+		t.Setenv("PANEL_TRUSTED_PROXIES", "127.0.0.1,not-an-ip")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected error for invalid trusted proxy entry")
+		}
+	})
 
 	t.Run("invalid port", func(t *testing.T) {
 		t.Setenv("PANEL_PORT", "99999")
