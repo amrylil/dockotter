@@ -1,8 +1,8 @@
 <script lang="ts">
+  import DeploymentMatrix from '../components/DeploymentMatrix.svelte';
   import StatusPill from '../components/StatusPill.svelte';
   import UploadModal from '../components/UploadModal.svelte';
   import { api } from '../lib/api';
-  import { formatDateTime, formatDuration } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import type { Deployment, DomainItem, Project } from '../lib/types';
 
@@ -257,75 +257,6 @@
             </div>
           {/if}
         </section>
-
-        <!-- Deployments history -->
-        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
-          <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
-            <h2>Deployment history</h2>
-            <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{totalDeps} recorded</span>
-          </div>
-
-          {#if deployments.length === 0}
-            <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">No deployments recorded yet.</div>
-          {:else}
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="border-b border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[13px] font-medium text-[var(--ink-secondary)]">
-                    <th class="px-5 py-2.5">ID</th>
-                    <th class="px-4 py-2.5">Source</th>
-                    <th class="px-4 py-2.5">Status</th>
-                    <th class="px-4 py-2.5">Started</th>
-                    <th class="px-5 py-2.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[var(--border)] text-[13px]">
-                  {#each deployments as d (d.id)}
-                    <tr class="hover:bg-[var(--bg-page)] transition-colors duration-150">
-                      <td class="px-5 py-3 font-mono font-medium text-[var(--ink-primary)] tabular-nums">
-                        #{d.id}
-                        <div class="text-[var(--ink-muted)]">{d.trigger_type}</div>
-                      </td>
-                      <td class="px-4 py-3 max-w-[220px]">
-                        <div class="font-mono text-[var(--ink-primary)] truncate">
-                          {d.commit_hash ? d.commit_hash.slice(0, 8) : d.image_tag || '-'}
-                        </div>
-                        {#if d.commit_message}
-                          <div class="text-[var(--ink-secondary)] truncate">{d.commit_message}</div>
-                        {/if}
-                      </td>
-                      <td class="px-4 py-3">
-                        <StatusPill status={d.status} />
-                      </td>
-                      <td class="px-4 py-3 text-[var(--ink-secondary)] tabular-nums whitespace-nowrap">
-                        <div>{formatDateTime(d.started_at)}</div>
-                        <div class="font-mono text-[var(--ink-muted)]">{formatDuration(d.started_at, d.finished_at)}</div>
-                      </td>
-                      <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
-                        <a
-                          href="/projects/{project.id}/logs?tab=build&deployment={d.id}"
-                          onclick={(e) => goLink(e, `/projects/${project!.id}/logs?tab=build&deployment=${d.id}`)}
-                          class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
-                        >
-                          Log
-                        </a>
-                        {#if d.status === 'success'}
-                          <button
-                            type="button"
-                            onclick={() => (rollbackTarget = d)}
-                            class="rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-warn-fg)] hover:opacity-85 transition-colors duration-150"
-                          >
-                            Rollback
-                          </button>
-                        {/if}
-                      </td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
-          {/if}
-        </section>
       </div>
 
       <!-- Right Zone Rail (4 cols) -->
@@ -425,6 +356,24 @@
         </section>
       </aside>
     </div>
+
+    <!-- Deployments history -->
+    <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+        <h2>Deployment history</h2>
+        <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{totalDeps} recorded</span>
+      </div>
+
+      {#if deployments.length === 0}
+        <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">No deployments recorded yet.</div>
+      {:else}
+        <DeploymentMatrix
+          projectId={project.id}
+          {deployments}
+          onRollback={(d) => (rollbackTarget = d)}
+        />
+      {/if}
+    </section>
 
     {#if showUpload}
       <UploadModal

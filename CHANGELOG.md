@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Deployment pipeline: each deployment records its steps with status, duration, and error, shown live above the build log and returned as `steps` by the deployment API. Adds the `deployment_steps` table; earlier deployments have no steps.
+- Deployment matrix on the project page: the deployment history shows the result and duration of every step per deployment.
 - Prebuilt `ulilamry/dockotter` images on Docker Hub for `amd64` and `arm64`, published by GitHub Actions on every version tag.
 - `install.sh` to install the panel without cloning the repository, with a random master key and admin password.
 - `PANEL_TRUSTED_PROXIES` to declare which reverse proxies (IPs or CIDRs) may set `X-Forwarded-For`. Defaults to loopback; `docker-compose.yml` also trusts `172.16.0.0/12`.

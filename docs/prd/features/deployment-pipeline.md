@@ -1,8 +1,8 @@
 # Pipeline & Matrix Deployment
 
-> **Status:** Tahap 1 dan 2 selesai (belum dirilis). Tahap 3 dan 4 belum dikerjakan. Tahap 5 belum diputuskan.
+> **Status:** Tahap 1–3 selesai (belum dirilis). Tahap 4 belum dikerjakan. Tahap 5 belum diputuskan.
 
-**Kode:** `internal/runner/steps.go`, `internal/db/deployment_steps.go`, `web/src/components/DeploymentPipeline.svelte`
+**Kode:** `internal/runner/steps.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
 
 **Tujuan:** memperlihatkan langkah mana yang sedang berjalan, gagal, atau melambat tanpa membaca log.
 
@@ -69,9 +69,9 @@ Setiap tahap bisa di-commit dan dirilis sendiri. Tahap 2–4 bergantung pada Tah
 
 ### Tahap 3 — Matrix riwayat (UI)
 
-- [ ] Komponen `DeploymentMatrix.svelte` di halaman project: baris berisi deployment, kolom berisi langkah, sel berisi status dan durasi.
-- [ ] Kolom adalah gabungan langkah dari deployment yang tampil. Langkah yang tidak berlaku ditampilkan sebagai `–`.
-- [ ] Klik baris membuka log deployment. Tombol Log dan Rollback tetap ada.
+- [x] Komponen `DeploymentMatrix.svelte` di halaman project: baris berisi deployment, kolom berisi langkah, sel berisi status dan durasi.
+- [x] Kolom adalah gabungan langkah dari deployment yang tampil. Langkah yang tidak berlaku ditampilkan sebagai `–`. `git_sync`, `git_checkout`, `restore_image`, dan `load` berbagi kolom **Source**, karena satu deployment hanya memakai salah satunya.
+- [x] Klik nomor deployment membuka log. Tombol Log dan Rollback tetap ada.
 
 **Selesai jika:** riwayat yang mencampur deploy, rollback, dan deployment lama tetap terbaca, dan satu permintaan API cukup untuk memuatnya.
 
