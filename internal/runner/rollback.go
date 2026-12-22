@@ -48,7 +48,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		return m.runPull(ctx, project, dep, targetTag, steps, log)
 
 	case "upload":
-		steps.plan(stepRestoreImage, stepEnv, stepUp)
+		steps.plan(stepRestoreImage, stepEnv, stepUp, stepVerify)
 		steps.begin(stepRestoreImage)
 		if targetTag == "" {
 			return errors.New("rollback in upload mode requires target snapshot image_tag")
@@ -77,11 +77,10 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 			return err
 		}
-		steps.begin(stepUp)
-		return exec.ComposeUp(ctx, project, true, nil, log.Log)
+		return m.upAndVerify(ctx, exec, project, true, nil, steps, log)
 
 	case "build":
-		steps.plan(stepRestoreImage, stepEnv, stepUp)
+		steps.plan(stepRestoreImage, stepEnv, stepUp, stepVerify)
 		steps.begin(stepRestoreImage)
 		if targetTag != "" {
 			exists, err := exec.ImageExists(ctx, targetTag)
@@ -103,8 +102,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 				if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
 					return err
 				}
-				steps.begin(stepUp)
-				return exec.ComposeUp(ctx, project, true, nil, log.Log)
+				return m.upAndVerify(ctx, exec, project, true, nil, steps, log)
 			}
 		}
 
@@ -112,7 +110,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 			return errors.New("no snapshot image or commit_hash available for build rollback")
 		}
 		log.Logf("No usable snapshot; checking out commit %s and rebuilding", shortHash(targetCommit))
-		steps.plan(stepGitCheckout, stepEnv, stepBuild, stepUp)
+		steps.plan(stepGitCheckout, stepEnv, stepBuild, stepUp, stepVerify)
 		steps.begin(stepGitCheckout)
 		if err := exec.GitCheckout(ctx, project.WorkDir, targetCommit, log.Log); err != nil {
 			return err
@@ -125,8 +123,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 		if err := exec.ComposeBuild(ctx, project, nil, log.Log); err != nil {
 			return fmt.Errorf("docker compose build: %w", err)
 		}
-		steps.begin(stepUp)
-		return exec.ComposeUp(ctx, project, false, nil, log.Log)
+		return m.upAndVerify(ctx, exec, project, false, nil, steps, log)
 
 	default:
 		return fmt.Errorf("unsupported deploy_mode %q", project.DeployMode)

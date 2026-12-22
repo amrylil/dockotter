@@ -14,7 +14,7 @@ import (
 func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Deployment, imageTag string, steps *stepTracker, log *DeploymentLogger) error {
 	exec := m.execForNode(project.NodeID)
 	var extraEnv []string
-	steps.plan(stepRegistryLogin, stepEnv, stepPull, stepUp)
+	steps.plan(stepRegistryLogin, stepEnv, stepPull, stepUp, stepVerify)
 
 	if project.NodeID <= 1 && project.RegistryURL != "" && project.RegistryUser != "" && project.RegistryPassEnc != "" {
 		steps.begin(stepRegistryLogin)
@@ -57,14 +57,8 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 		return fmt.Errorf("docker compose pull: %w", err)
 	}
 
-	steps.begin(stepUp)
-	log.Log("Running docker compose up -d")
-	if err := exec.ComposeUp(ctx, project, true, extraEnv, log.Log); err != nil {
-		return fmt.Errorf("docker compose up: %w", err)
-	}
-
 	if resolvedTag != "" {
 		_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", resolvedTag)
 	}
-	return nil
+	return m.upAndVerify(ctx, exec, project, true, extraEnv, steps, log)
 }

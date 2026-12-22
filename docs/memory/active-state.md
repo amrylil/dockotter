@@ -20,7 +20,7 @@ Tidak ada.
 
 ## Direncanakan
 
-- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1 (pencatatan langkah), 2 (pipeline live), dan 3 (matrix riwayat) selesai, belum dirilis. Berikutnya Tahap 4 (`verify`).
+- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4 selesai, belum dirilis. Tahap 5 (matrix multi-target) menunggu keputusan.
 
 ## Bug dan celah terbuka
 

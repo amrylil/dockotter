@@ -124,6 +124,7 @@ func TestStartupRecovery(t *testing.T) {
 	}
 
 	mgr := NewManager(database, cfg, executor.NewLocalExecutor(nil, metrics.NewCollector(cfg.DataDir, time.Second)), logger)
+	mgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = mgr.Shutdown(context.Background()) })
 
 	if err := mgr.Recover(ctx); err != nil {
@@ -239,6 +240,7 @@ func TestPerProjectLockingParallelismAndPullRollback(t *testing.T) {
 		activeBySlug: make(map[string]int),
 	}
 	mgr := NewManager(database, cfg, fake, logger)
+	mgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = mgr.Shutdown(context.Background()) })
 
 	// Enqueue 2 deployments for projA and 1 for projB simultaneously.
@@ -382,6 +384,7 @@ func TestBuildModeAndRollbackIntegration(t *testing.T) {
 
 	execImpl := executor.NewLocalExecutor(cli, metrics.NewCollector(cfg.DataDir, time.Second))
 	mgr := NewManager(database, cfg, execImpl, logger)
+	mgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = mgr.Shutdown(context.Background()) })
 
 	// Deploy v1 (clones originRepo).
@@ -517,6 +520,7 @@ func TestUploadModeAndRollbackIntegration(t *testing.T) {
 
 	execImpl := executor.NewLocalExecutor(cli, metrics.NewCollector(cfg.DataDir, time.Second))
 	mgr := NewManager(database, cfg, execImpl, logger)
+	mgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = mgr.Shutdown(context.Background()) })
 
 	d1, err := mgr.Enqueue(ctx, DeployRequest{

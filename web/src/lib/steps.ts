@@ -11,6 +11,7 @@ const stepLabels: Record<string, string> = {
   pull: 'Pull',
   snapshot: 'Snapshot',
   up: 'Start',
+  verify: 'Verify',
 };
 
 export const stepStatusLabels: Record<DeploymentStepStatus, string> = {

@@ -41,7 +41,8 @@ type Manager struct {
 	logger *slog.Logger
 	broker *LogBroker
 
-	sem chan struct{}
+	sem          chan struct{}
+	verifyWindow time.Duration
 
 	projectLocksMu sync.Mutex
 	projectLocks   map[int64]*sync.Mutex
@@ -61,6 +62,7 @@ func NewManager(database *sql.DB, cfg *config.Config, exec executor.Executor, lo
 		logger:       logger,
 		broker:       NewLogBroker(),
 		sem:          make(chan struct{}, 4),
+		verifyWindow: defaultVerifyWindow,
 		projectLocks: make(map[int64]*sync.Mutex),
 		baseCtx:      baseCtx,
 		cancel:       cancel,

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/executor"
@@ -45,19 +46,19 @@ func TestBuildSteps(t *testing.T) {
 	commit("v1")
 
 	d1 := env.mustRun(t, DeployRequest{ProjectID: proj.ID, TriggerType: "manual"})
-	env.expectSteps(t, d1, "git_sync=success env=success build=success snapshot=success up=success")
+	env.expectSteps(t, d1, "git_sync=success env=success build=success snapshot=success up=success verify=success")
 
 	rb := DeployRequest{ProjectID: proj.ID, TriggerType: "rollback", RollbackTargetDeploymentID: d1.ID}
-	env.expectSteps(t, env.mustRun(t, rb), "restore_image=success env=success up=success")
+	env.expectSteps(t, env.mustRun(t, rb), "restore_image=success env=success up=success verify=success")
 
 	worker.removeImage(d1.ImageTag)
-	env.expectSteps(t, env.mustRun(t, rb), "git_checkout=success env=success build=success up=success")
+	env.expectSteps(t, env.mustRun(t, rb), "git_checkout=success env=success build=success up=success verify=success")
 
 	// The build step fails: earlier steps keep their result and later ones are skipped.
 	runTestGit(t, origin, "rm", "VERSION")
 	runTestGit(t, origin, "commit", "-m", "break build")
 	failed, _ := env.run(t, DeployRequest{ProjectID: proj.ID, TriggerType: "manual"})
-	steps := env.expectSteps(t, failed, "git_sync=success env=success build=failed snapshot=skipped up=skipped")
+	steps := env.expectSteps(t, failed, "git_sync=success env=success build=failed snapshot=skipped up=skipped verify=skipped")
 	if failed.Status != "failed" || !strings.Contains(steps[2].Error, "docker compose build") {
 		t.Fatalf("status=%s build error=%q", failed.Status, steps[2].Error)
 	}
@@ -74,7 +75,7 @@ func TestBuildStepWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	dep := env.mustRun(t, DeployRequest{ProjectID: proj.ID, TriggerType: "manual"})
-	steps := env.expectSteps(t, dep, "git_sync=warning env=success build=success snapshot=warning up=success")
+	steps := env.expectSteps(t, dep, "git_sync=warning env=success build=success snapshot=warning up=success verify=success")
 	if !strings.Contains(steps[3].Error, "other:latest") {
 		t.Fatalf("snapshot warning = %q", steps[3].Error)
 	}
@@ -89,14 +90,14 @@ func TestUploadSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	d1 := env.mustRun(t, DeployRequest{ProjectID: proj.ID, TriggerType: "upload", TarPath: tar})
-	env.expectSteps(t, d1, "load=success snapshot=success env=success up=success")
+	env.expectSteps(t, d1, "load=success snapshot=success env=success up=success verify=success")
 
 	rb := DeployRequest{ProjectID: proj.ID, TriggerType: "rollback", RollbackTargetDeploymentID: d1.ID}
-	env.expectSteps(t, env.mustRun(t, rb), "restore_image=success env=success up=success")
+	env.expectSteps(t, env.mustRun(t, rb), "restore_image=success env=success up=success verify=success")
 
 	worker.removeImage(d1.ImageTag)
 	failed, _ := env.run(t, rb)
-	env.expectSteps(t, failed, "restore_image=failed env=skipped up=skipped")
+	env.expectSteps(t, failed, "restore_image=failed env=skipped up=skipped verify=skipped")
 }
 
 type pullExec struct {
@@ -112,6 +113,7 @@ func TestPullSteps(t *testing.T) {
 	database, cfg, logger := setupRunnerTestDB(t)
 	exec := &pullExec{}
 	mgr := NewManager(database, cfg, executor.NewResolver(exec, nil), logger)
+	mgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = mgr.Shutdown(context.Background()) })
 	env := &remoteEnv{db: database, cfg: cfg, mgr: mgr, nodeID: 1}
 	proj := env.createProject(t, db.Project{DeployMode: "pull"})
@@ -120,11 +122,11 @@ func TestPullSteps(t *testing.T) {
 	}
 
 	ok := env.mustRun(t, DeployRequest{ProjectID: proj.ID, TriggerType: "manual", ImageTag: "v1"})
-	env.expectSteps(t, ok, "registry_login=skipped env=success pull=success up=success")
+	env.expectSteps(t, ok, "registry_login=skipped env=success pull=success up=success verify=success")
 
 	exec.pullErr = errors.New(strings.Repeat("é", maxStepErrorLen+1))
 	failed, _ := env.run(t, DeployRequest{ProjectID: proj.ID, TriggerType: "manual", ImageTag: "v2"})
-	steps := env.expectSteps(t, failed, "registry_login=skipped env=success pull=failed up=skipped")
+	steps := env.expectSteps(t, failed, "registry_login=skipped env=success pull=failed up=skipped verify=skipped")
 	if n := len([]rune(steps[2].Error)); n != maxStepErrorLen+1 {
 		t.Fatalf("step error length = %d, want it truncated", n)
 	}

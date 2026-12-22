@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PANEL_TRUSTED_PROXIES` to declare which reverse proxies (IPs or CIDRs) may set `X-Forwarded-For`. Defaults to loopback; `docker-compose.yml` also trusts `172.16.0.0/12`.
 
 ### Changed
+- Deployments and rollbacks now watch the containers for about 10 seconds after `docker compose up` (20 at most) and are marked `failed` if a container crashes, keeps restarting, or is unhealthy. Previously they succeeded as soon as `up` returned. The new version stays in place; nothing is rolled back automatically.
 - `docker-compose.yml` now pulls `ulilamry/dockotter:v2` instead of building. To build from source, add `-f docker-compose.build.yml`. Existing installs must remove `PANEL_VERSION=v2.2.0` from `.env`, because that version is not on Docker Hub.
 - The worker command shown on the Nodes page is now a `docker run` command using the published image.
 - **Update the agent on every worker together with the panel.** `build` and `upload` deployments on a remote node, and their rollbacks, need agent support added in this release. With an older agent they fail with a message asking to update it, before the running app is touched.

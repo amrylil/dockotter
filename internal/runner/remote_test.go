@@ -40,6 +40,7 @@ type workerExec struct {
 	running   string            // content of the running container
 	upCalls   int
 	lastToken string
+	crashed   bool // containers exit with an error after compose up
 }
 
 func (w *workerExec) path(workDir string) string { return filepath.Join(w.root, workDir) }
@@ -57,7 +58,12 @@ func (w *workerExec) removeImage(ref string) {
 }
 
 func (w *workerExec) ListContainers(context.Context, string) ([]docker.ContainerInfo, error) {
-	return []docker.ContainerInfo{{ID: "c1", State: "running"}}, nil
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.crashed {
+		return []docker.ContainerInfo{{ID: "c1", Name: "app-web-1", State: "exited", Status: "Exited (3) 1 second ago"}}, nil
+	}
+	return []docker.ContainerInfo{{ID: "c1", Name: "app-web-1", State: "running"}}, nil
 }
 
 func (w *workerExec) WriteEnvFile(_ context.Context, workDir string, _ []docker.EnvPair) (string, error) {
@@ -166,6 +172,7 @@ func setupRemoteEnv(t *testing.T, connect func(ctx context.Context, serverURL st
 	mgr := NewManager(database, cfg, executor.NewResolver(local, func(id int64) executor.Executor {
 		return agent.NewRemoteExecutor(hub, id)
 	}), logger)
+	mgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = mgr.Shutdown(context.Background()) })
 	return &remoteEnv{db: database, cfg: cfg, mgr: mgr, nodeID: node.ID}
 }

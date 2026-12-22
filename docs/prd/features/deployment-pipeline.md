@@ -1,8 +1,8 @@
 # Pipeline & Matrix Deployment
 
-> **Status:** Tahap 1–3 selesai (belum dirilis). Tahap 4 belum dikerjakan. Tahap 5 belum diputuskan.
+> **Status:** Tahap 1–4 selesai (belum dirilis). Tahap 5 belum diputuskan.
 
-**Kode:** `internal/runner/steps.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
+**Kode:** `internal/runner/steps.go`, `verify.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
 
 **Tujuan:** memperlihatkan langkah mana yang sedang berjalan, gagal, atau melambat tanpa membaca log.
 
@@ -28,7 +28,6 @@ Deploy ke beberapa target ada di [Tahap 5](#tahap-5--matrix-multi-target-belum-d
 | Rollback `build` dari commit | `git_checkout` → `env` → `build` → `up` → `verify` |
 
 - Daftar langkah dicatat sebagai `pending` saat job mulai, supaya pipeline langsung tampil utuh. Rollback `build` mulai dengan daftar snapshot, lalu daftarnya diganti dengan jalur commit jika snapshot tidak bisa dipakai.
-- `verify` baru ada setelah Tahap 4.
 - Status langkah: `pending`, `running`, `success`, `warning`, `failed`, `skipped`.
 - Setelah satu langkah gagal, sisanya menjadi `skipped`.
 - `snapshot` pada mode `build` menghasilkan `warning` jika gagal, karena rollback masih bisa lewat commit. `git_sync` menghasilkan `warning` jika worker membangun folder tanpa repo git.
@@ -41,7 +40,7 @@ Deploy ke beberapa target ada di [Tahap 5](#tahap-5--matrix-multi-target-belum-d
 | --- | --- | --- |
 | Tempat pencatatan | Di runner pada panel | Runner sudah mengatur urutan untuk node lokal dan remote, jadi tidak perlu RPC baru atau pembaruan agent |
 | Update live | UI mengambil detail deployment tiap 1,5 detik selama masih berjalan | Broker log membuang baris saat browser lambat; status langkah tidak boleh hilang |
-| Hasil `verify` | Gagal berarti deployment `failed` | Sekarang deployment `success` walaupun container langsung crash |
+| Hasil `verify` | Gagal berarti deployment `failed` | Sebelumnya deployment `success` walaupun container langsung crash |
 | Rollback otomatis | Tidak ada | Versi baru tetap berjalan apa adanya; pengguna yang memutuskan |
 | Deployment lama | Tidak diisi mundur | Datanya tidak ada; UI menampilkan status total saja |
 
@@ -77,16 +76,20 @@ Setiap tahap bisa di-commit dan dirilis sendiri. Tahap 2–4 bergantung pada Tah
 
 ### Tahap 4 — Langkah `verify`
 
-- [ ] Pantau container project selama 10 detik setelah `up`, lewat `ListContainers` yang sudah ada.
-- [ ] Gagal jika container `restarting`, `dead`, `unhealthy`, keluar dengan kode selain 0, atau tidak ada container sama sekali.
-- [ ] Container yang keluar dengan kode 0 dianggap selesai normal, misalnya job migrasi.
-- [ ] Healthcheck yang masih `starting` setelah 10 detik menghasilkan `warning`.
-- [ ] Jika daftar container tidak bisa dibaca, hasilnya `warning`, bukan `failed`.
-- [ ] Catat perubahan perilaku ini di CHANGELOG.
+- [x] Pantau container project selama 10 detik setelah `up`, lewat `ListContainers` yang sudah ada.
+- [x] Langsung gagal jika container keluar dengan kode selain 0 dan tidak akan dijalankan ulang oleh Docker.
+- [x] Container yang bermasalah tetapi masih bisa pulih (`restarting`, `unhealthy`, `created`, uptime mundur, atau belum ada container) dipantau sampai paling lama 20 detik. Lolos jika 5 detik terakhir tanpa masalah; jika tidak, gagal.
+- [x] Container yang keluar dengan kode 0 dianggap selesai normal, misalnya job migrasi.
+- [x] Healthcheck yang masih `starting` setelah 10 detik menghasilkan `warning`.
+- [x] Jika daftar container tiga kali berturut-turut tidak bisa dibaca, hasilnya `warning`, bukan `failed`.
+- [x] Container yang sudah mati sebelum deployment, misalnya sisa `docker compose run`, diabaikan kecuali baru saja mati lagi.
+- [x] Catat perubahan perilaku ini di CHANGELOG.
 
 **Selesai jika:** image yang langsung crash menghasilkan deployment `failed` dengan nama container-nya di log, di node lokal maupun remote.
 
-Konsekuensi: setiap deployment bertambah sekitar 10 detik, dan deployment yang gagal di `verify` tidak bisa dipilih sebagai target rollback.
+Konsekuensi: setiap deployment bertambah sekitar 10 detik (paling lama 20), dan deployment yang gagal di `verify` tidak bisa dipilih sebagai target rollback. Versi yang gagal tetap terpasang.
+
+Batasan: crash setelah masa pantau tidak terdeteksi, dan server web yang keluar dengan kode 0 dianggap job yang selesai.
 
 ### Tahap 5 — Matrix multi-target (belum diputuskan)
 
@@ -112,4 +115,4 @@ Dampaknya besar: `node_id`, branch, dan env pindah dari project ke target, dan d
 
 - **Tahap 1:** `TestBuildSteps`, `TestBuildStepWarnings`, `TestUploadSteps`, `TestPullSteps`, `TestDeploymentSucceedsWhenStepsCannotBeRecorded`, `TestDeploymentStepsRecoverAndCascade`.
 - **Tahap 2–3:** `npm run check`, lalu dicoba di browser. Proyek ini belum punya test komponen UI.
-- **Tahap 4:** daftar container tiruan untuk tiap kondisi, ditambah satu test Docker dengan container yang langsung crash.
+- **Tahap 4:** `TestWatchContainers`, `TestDeploymentFailsWhenContainerCrashes` (remote), `TestVerifyWithDocker`. Test lain memperpendek masa pantau dengan `SetVerifyWindow`.

@@ -80,6 +80,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 	collector := metrics.NewCollector(cfg.DataDir, time.Second)
 	exec := executor.NewLocalExecutor(nil, collector)
 	runnerMgr := runner.NewManager(database, cfg, exec, logger)
+	runnerMgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
 
 	srv := NewServer(database, cfg, exec, runnerMgr, logger)
@@ -609,6 +610,7 @@ func TestWebhooksDeployHistoryAndRollbackAPI(t *testing.T) {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	runnerMgr := runner.NewManager(env.db, env.cfg, mockExec, logger)
+	runnerMgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
 	env.srv = NewServer(env.db, env.cfg, mockExec, runnerMgr, logger)
 
@@ -761,7 +763,7 @@ func TestWebhooksDeployHistoryAndRollbackAPI(t *testing.T) {
 		t.Fatalf("expected total=4 len=2, got total=%d len=%d", listResp.Total, len(listResp.Deployments))
 	}
 	for _, d := range listResp.Deployments {
-		if len(d.Steps) != 4 || d.Steps[3].Name != "up" || d.Steps[3].Status != db.StepSuccess {
+		if len(d.Steps) != 5 || d.Steps[4].Name != "verify" || d.Steps[4].Status != db.StepSuccess {
 			t.Fatalf("deployment #%d listed without its steps: %+v", d.ID, d.Steps)
 		}
 	}
@@ -783,6 +785,7 @@ func TestUploadSingleAndChunkedAPI(t *testing.T) {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	runnerMgr := runner.NewManager(env.db, env.cfg, mockExec, logger)
+	runnerMgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
 	env.srv = NewServer(env.db, env.cfg, mockExec, runnerMgr, logger)
 

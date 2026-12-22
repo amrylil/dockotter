@@ -17,7 +17,7 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 	defer func() { _ = os.Remove(tarPath) }()
 
 	exec := m.execForNode(project.NodeID)
-	steps.plan(stepLoad, stepSnapshot, stepEnv, stepUp)
+	steps.plan(stepLoad, stepSnapshot, stepEnv, stepUp, stepVerify)
 
 	steps.begin(stepLoad)
 	isGzip, err := isGzipFile(tarPath)
@@ -63,12 +63,7 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 		return err
 	}
 
-	steps.begin(stepUp)
-	log.Log("Running docker compose up -d --no-build")
-	if err := exec.ComposeUp(ctx, project, true, nil, log.Log); err != nil {
-		return fmt.Errorf("docker compose up: %w", err)
-	}
-	return nil
+	return m.upAndVerify(ctx, exec, project, true, nil, steps, log)
 }
 
 func isGzipFile(path string) (bool, error) {

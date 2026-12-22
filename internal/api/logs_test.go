@@ -86,6 +86,7 @@ func TestDeploymentLogStreamReplayAndLive(t *testing.T) {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	runnerMgr := runner.NewManager(env.db, env.cfg, mockExec, logger)
+	runnerMgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
 	env.srv = NewServer(env.db, env.cfg, mockExec, runnerMgr, logger)
 
@@ -277,6 +278,7 @@ func TestContainerLogStreamWithDockerSSE(t *testing.T) {
 	localExec := executor.NewLocalExecutor(cli, collector)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	runnerMgr := runner.NewManager(env.db, env.cfg, localExec, logger)
+	runnerMgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
 	env.srv = NewServer(env.db, env.cfg, localExec, runnerMgr, logger)
 

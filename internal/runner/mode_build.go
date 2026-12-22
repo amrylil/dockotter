@@ -14,7 +14,7 @@ import (
 
 func (m *Manager) runBuild(ctx context.Context, project *db.Project, dep *db.Deployment, steps *stepTracker, log *DeploymentLogger) error {
 	exec := m.execForNode(project.NodeID)
-	steps.plan(stepGitSync, stepEnv, stepBuild, stepSnapshot, stepUp)
+	steps.plan(stepGitSync, stepEnv, stepBuild, stepSnapshot, stepUp, stepVerify)
 
 	steps.begin(stepGitSync)
 	if err := m.syncWorkspace(ctx, exec, project, dep, steps, log); err != nil {
@@ -39,12 +39,7 @@ func (m *Manager) runBuild(ctx context.Context, project *db.Project, dep *db.Dep
 		steps.warn(err.Error())
 	}
 
-	steps.begin(stepUp)
-	log.Log("Running docker compose up -d")
-	if err := exec.ComposeUp(ctx, project, false, nil, log.Log); err != nil {
-		return fmt.Errorf("docker compose up: %w", err)
-	}
-	return nil
+	return m.upAndVerify(ctx, exec, project, false, nil, steps, log)
 }
 
 // syncWorkspace brings the project's git workspace on its node to the branch tip and records the commit.

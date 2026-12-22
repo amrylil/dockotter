@@ -39,6 +39,7 @@ pending → running → success | failed
 | `upload` | `docker load` → buat tag snapshot → tag ulang ke `image_ref` → tulis `.env` → `compose up -d --no-build` → hapus tarball |
 
 - Langkah git, tag image, dan Compose berjalan di node milik project, baik lokal maupun remote.
+- Setelah `up`, container dipantau sekitar 10 detik. Deployment gagal jika container crash; versi baru tetap terpasang dan tidak di-rollback otomatis.
 - Semua `up` memakai `--remove-orphans`.
 - Tag snapshot: `dockpilot-<slug>:dep-<id>`. Pada mode `build`, yang di-snapshot **hanya image pertama** atau `image_ref`, jadi rollback stack dengan beberapa image hasil build tidak lengkap.
 - Token Git diberikan lewat script `GIT_ASKPASS` sementara, tidak pernah lewat URL.

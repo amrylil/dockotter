@@ -155,6 +155,7 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 		return agent.NewRemoteExecutor(hub, nodeID)
 	})
 	runnerMgr := runner.NewManager(database, cfg, resolver, logger)
+	runnerMgr.SetVerifyWindow(200 * time.Millisecond)
 	t.Cleanup(func() { _ = runnerMgr.Shutdown(context.Background()) })
 
 	srv := NewServer(database, cfg, resolver, runnerMgr, logger)

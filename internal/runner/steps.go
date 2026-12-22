@@ -20,6 +20,7 @@ const (
 	stepPull          = "pull"
 	stepSnapshot      = "snapshot"
 	stepUp            = "up"
+	stepVerify        = "verify"
 )
 
 const maxStepErrorLen = 2000
