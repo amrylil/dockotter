@@ -12,6 +12,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Batas percobaan login sudah diperbaiki; belum dirilis (lihat `[Unreleased]` di CHANGELOG).
 - Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki; belum dirilis. Setelah rilis, **agent di semua worker harus ikut diperbarui**.
+- Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh` sudah disiapkan. Image baru ada setelah rilis pertama sesudah v2.2.0; sampai saat itu, instalasi harus build dari source.
 
 ## Sedang dikerjakan
 
@@ -45,6 +46,10 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 ## Perlu disiapkan di mesin developer
 
 - [ ] Chromium untuk Playwright MCP belum terpasang: `npx -y @playwright/mcp@0.0.88 install-browser chrome-for-testing`. Tanpa itu, server MCP menyala tetapi tidak bisa membuka halaman.
+
+## Perlu disiapkan di GitHub
+
+- [ ] Secret `DOCKERHUB_USERNAME` dan `DOCKERHUB_TOKEN`, sebelum tag rilis berikutnya di-push.
 
 ## Keputusan yang masih menunggu
 

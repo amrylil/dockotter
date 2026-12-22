@@ -8,9 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Prebuilt `ulilamry/dockotter` images on Docker Hub for `amd64` and `arm64`, published by GitHub Actions on every version tag.
+- `install.sh` to install the panel without cloning the repository, with a random master key and admin password.
 - `PANEL_TRUSTED_PROXIES` to declare which reverse proxies (IPs or CIDRs) may set `X-Forwarded-For`. Defaults to loopback; `docker-compose.yml` also trusts `172.16.0.0/12`.
 
 ### Changed
+- `docker-compose.yml` now pulls `ulilamry/dockotter:v2` instead of building. To build from source, add `-f docker-compose.build.yml`. Existing installs must remove `PANEL_VERSION=v2.2.0` from `.env`, because that version is not on Docker Hub.
+- The worker command shown on the Nodes page is now a `docker run` command using the published image.
 - **Update the agent on every worker together with the panel.** `build` and `upload` deployments on a remote node, and their rollbacks, need agent support added in this release. With an older agent they fail with a message asking to update it, before the running app is touched.
 - `build` deployments on a remote node now need `git` and repository access on the worker, and fail if the workspace cannot be fast-forwarded. A workspace without a git repository is still built as is when `git_repo_url` is empty.
 

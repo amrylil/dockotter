@@ -1,0 +1,12 @@
+# Build the panel from source instead of pulling it from Docker Hub:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  panel:
+    image: dockpilot:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${PANEL_BUILD_VERSION:-dev}
+        COMMIT: ${PANEL_COMMIT:-none}
+        BUILD_DATE: ${PANEL_BUILD_DATE:-unknown}

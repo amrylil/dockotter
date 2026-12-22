@@ -84,6 +84,28 @@ func (s *stubRemoteHostExec) HostMetrics(context.Context) (*metrics.Snapshot, er
 	}, nil
 }
 
+func TestAgentInstallHint(t *testing.T) {
+	origVersion := version.Version
+	defer func() { version.Version = origVersion }()
+
+	r := httptest.NewRequest(http.MethodPost, "http://panel.test/api/nodes", nil)
+	r.Header.Set("X-Forwarded-Proto", "https")
+
+	version.Version = "v2.3.0"
+	got := buildAgentInstallHint(r, "/srv/apps", "it's $(id)", "tok")
+	want := `docker run -d --name dockpilot-agent --restart unless-stopped -v /var/run/docker.sock:/var/run/docker.sock ` +
+		`-v '/srv/apps:/srv/apps' ulilamry/dockotter:v2.3.0 agent --server='https://panel.test' --token=tok --name='it'\''s $(id)'`
+	if got != want {
+		t.Fatalf("install hint:\n got %s\nwant %s", got, want)
+	}
+
+	for _, v := range []string{"dev", "v2.3.0-4-gabc123-dirty"} {
+		if ref := agentImageRef(v); ref != "ulilamry/dockotter:latest" {
+			t.Fatalf("agentImageRef(%q) = %q", v, ref)
+		}
+	}
+}
+
 func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 	origVersion := version.Version
 	version.Version = "v2.0.0"

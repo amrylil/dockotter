@@ -22,7 +22,7 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 ```
 
 1. Admin mendaftarkan node. `agent_token` tampil **sekali**; database hanya menyimpan hash-nya.
-2. Worker menjalankan `panel agent --server=<url> --token=<token> --name=<nama>`. Nilainya juga bisa lewat `DOCKPILOT_SERVER_URL`, `DOCKPILOT_AGENT_TOKEN`, `DOCKPILOT_AGENT_NAME`, dan `DOCKPILOT_AGENT_DATA_DIR`.
+2. `install_command` berisi perintah `docker run` dengan image Docker Hub yang versinya sama dengan panel (`latest` untuk build non-rilis). Di dalamnya, worker menjalankan `panel agent --server=<url> --token=<token> --name=<nama>`. Nilainya juga bisa lewat `DOCKPILOT_SERVER_URL`, `DOCKPILOT_AGENT_TOKEN`, `DOCKPILOT_AGENT_NAME`, dan `DOCKPILOT_AGENT_DATA_DIR`.
 3. Agent yang membuka koneksi, jadi worker tidak butuh port masuk maupun SSH.
 4. Panel memilih executor berdasarkan `project.node_id`.
 
@@ -54,4 +54,4 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 - Metrik node yang offline mengembalikan 503.
 - Setelah koneksi putus, agent tersambung kembali tanpa campur tangan.
 
-**Test:** `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`
+**Test:** `TestAgentInstallHint`, `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`

@@ -71,6 +71,61 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 
 ---
 
+## Instalasi
+
+Image resmi ada di Docker Hub: [`ulilamry/dockotter`](https://hub.docker.com/r/ulilamry/dockotter) (`amd64` dan `arm64`). Tidak perlu clone repository. Yang dibutuhkan hanya Linux dengan **Docker Engine** dan **plugin Docker Compose**.
+
+### Cara cepat
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | bash
+```
+
+Skrip ini membuat folder `~/dockotter` (ubah dengan `DOCKOTTER_DIR`), mengisi `.env` dengan master key dan password admin acak, lalu menjalankan panel. Password tampil sekali di terminal dan tersimpan di `.env`. File yang sudah ada tidak ditimpa.
+
+### Manual dengan Docker Compose
+
+```bash
+mkdir dockotter && cd dockotter
+curl -fsSLO https://raw.githubusercontent.com/amrylil/dockotter/main/docker-compose.yml
+(umask 077; printf 'PANEL_MASTER_KEY=%s\nPANEL_ADMIN_USER=admin\nPANEL_ADMIN_PASS=%s\n' \
+  "$(openssl rand -hex 32)" "$(openssl rand -hex 12)" > .env)
+docker compose up -d
+```
+
+> **Backup `.env`.** Tanpa `PANEL_MASTER_KEY`, secret yang tersimpan di database tidak bisa dibuka lagi.
+
+Panel listen di `127.0.0.1:8080`. Untuk akses dari luar, pakai reverse proxy HTTPS atau Cloudflare Tunnel, dan set `PANEL_COOKIE_SECURE=true` di `.env`.
+
+Untuk menjalankan **Cloudflare Tunnel (`cloudflared`)** dalam stack yang sama:
+1. Isi `CLOUDFLARE_TUNNEL_TOKEN` di `.env`.
+2. Di **Cloudflare Zero Trust → Public Hostname**, arahkan Service Type **`HTTP`** ke **`panel:8080`** (jangan pakai `localhost:8080`).
+3. Jalankan `docker compose --profile tunnel up -d`.
+
+### Update
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+| Tag | Isi |
+| --- | --- |
+| `v2` (default) | Rilis stabil terbaru di seri 2.x |
+| `vX.Y.Z` | Satu versi tetap; set `PANEL_VERSION` di `.env` |
+| `latest` | Rilis stabil terbaru, termasuk pergantian `MAJOR` |
+
+Perbarui agent di semua worker setelah memperbarui panel.
+
+### Build dari source
+
+```bash
+git clone https://github.com/amrylil/dockotter.git && cd dockotter
+cp .env.example .env   # ganti PANEL_MASTER_KEY dan PANEL_ADMIN_PASS
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+---
+
 ## Quick Start (Local Development)
 
 ### Prasyarat
@@ -119,36 +174,17 @@ Cek metadata build pada binary hasil compile:
 ./bin/panel version
 ```
 
-### Production Deployment (Docker Compose)
-
-1. Siapkan `.env` di server dengan `PANEL_MASTER_KEY` (32-byte hex dari `openssl rand -hex 32`) serta `PANEL_ADMIN_USER` dan `PANEL_ADMIN_PASS`.
-2. Jalankan panel via Docker Compose:
-   ```bash
-   docker compose up -d --build
-   ```
-   Untuk menjalankan **Cloudflare Tunnel (`cloudflared`)** sekaligus di background dalam satu stack Compose:
-   - Isi `CLOUDFLARE_TUNNEL_TOKEN` di `.env` (dan set `PANEL_COOKIE_SECURE=true`).
-   - Di **Cloudflare Zero Trust → Public Hostname**, arahkan Service Type **`HTTP`** ke URL **`panel:8080`** (jangan pakai `localhost:8080`).
-   - Jalankan:
-     ```bash
-     docker compose --profile tunnel up -d --build
-     ```
-3. Panel listen di `127.0.0.1:8080` (siap di-expose lewat Cloudflare Tunnel atau reverse proxy HTTPS dengan `PANEL_COOKIE_SECURE=true`).
-
 ### Multi-Server Agent Mode (`v2.0.0`)
 
 1. Buka halaman **Nodes** di Web UI (`POST /api/nodes`) untuk mendaftarkan worker baru dan salin `agent_token` serta perintah jalannya.
-2. Di server worker (meski di belakang NAT tanpa inbound port), jalankan binary yang sama dalam mode `agent` dengan Docker socket terpasang:
-   ```bash
-   dockpilot agent --server=https://panel.domain.com --token=AGENT_TOKEN --name=worker-1
-   ```
-   atau via container:
+2. Di server worker (meski di belakang NAT tanpa inbound port), jalankan perintah yang tampil di halaman itu. Bentuknya:
    ```bash
    docker run -d --name dockpilot-agent --restart unless-stopped \
      -v /var/run/docker.sock:/var/run/docker.sock \
      -v /var/www:/var/www \
-     dockpilot:v2.0.0 agent --server=http://panel-host:8080 --token=AGENT_TOKEN --name=worker-1
+     ulilamry/dockotter:v2 agent --server=https://panel.domain.com --token=AGENT_TOKEN --name=worker-1
    ```
+3. Untuk memperbarui agent atau mengganti token, hapus container lama dengan `docker rm -f dockpilot-agent`, `docker pull` image-nya, lalu jalankan lagi perintah di atas. Aplikasi yang berjalan tidak ikut berhenti.
 
 ---
 

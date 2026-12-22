@@ -1,14 +1,8 @@
 services:
   panel:
-    # Tag images with SemVer on release: dockpilot:v2.2.0 and dockpilot:latest
-    image: dockpilot:${PANEL_VERSION:-v2.2.0}
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        VERSION: ${PANEL_VERSION:-v2.2.0}
-        COMMIT: ${PANEL_COMMIT:-none}
-        BUILD_DATE: ${PANEL_BUILD_DATE:-unknown}
+    # v2 follows every stable 2.x release. Pin PANEL_VERSION=vX.Y.Z in .env to stay on one version.
+    # To build from source instead, see docker-compose.build.yml.
+    image: ulilamry/dockotter:${PANEL_VERSION:-v2}
     container_name: dockpilot-panel
     restart: unless-stopped
     ports:

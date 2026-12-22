@@ -13,12 +13,11 @@ Commit, tag, push, dan deploy hanya dilakukan jika diminta.
 ## 2. Perbarui nomor versi
 
 - [ ] `CHANGELOG.md`: entri baru dengan tanggal
-- [ ] `docker-compose.yml`: tiga tempat (`image`, `VERSION`, komentar)
-- [ ] `.env.example`: `PANEL_VERSION`
+- [ ] Hanya jika MAJOR naik: tag default `v2` di `docker-compose.yml`, `.env.example`, dan README
 - [ ] `README.md`: status saat ini, judul bagian endpoint, contoh image agent
 - [ ] `docs/prd/00-overview.md`: riwayat versi
 
-Versi di dalam binary berasal dari `-ldflags`: `git describe` untuk `make build`, dan `PANEL_VERSION` untuk Docker. `PANEL_VERSION` di `.env` server mengalahkan default Compose, jadi nilai lama di sana membuat versi yang tampil salah.
+Versi di dalam binary berasal dari `-ldflags`: `git describe` untuk `make build`, dan nama tag git untuk image Docker Hub. `PANEL_VERSION` di `.env` server memilih tag image yang ditarik; nilai lama di sana menahan panel di versi itu.
 
 ## 3. Verifikasi
 
@@ -28,7 +27,7 @@ make test
 make build               # termasuk svelte-check
 ./bin/panel version
 docker compose config -q
-docker compose build
+docker compose -f docker-compose.yml -f docker-compose.build.yml build
 git status --short       # tidak ada .env, data/, atau file asing
 ```
 
@@ -39,7 +38,13 @@ git status --short       # tidak ada .env, data/, atau file asing
 ```bash
 git commit -m "feat: <ringkasan> (vX.Y.Z)"
 git tag vX.Y.Z
+git push origin main vX.Y.Z
 ```
+
+Push tag menjalankan `.github/workflows/release.yml`: test, lalu build dan push `ulilamry/dockotter` untuk `amd64` dan `arm64`. Tag `vX.Y`, `vX`, dan `latest` hanya diperbarui untuk rilis stabil, bukan pra-rilis seperti `v2.3.0-rc1`.
+
+- [ ] Secret repo `DOCKERHUB_USERNAME` dan `DOCKERHUB_TOKEN` (Read & Write) sudah ada.
+- [ ] Workflow selesai, dan `docker manifest inspect ulilamry/dockotter:vX.Y.Z` memuat kedua arsitektur.
 
 ## 5. Sebelum deploy ke server
 
@@ -58,8 +63,9 @@ Khusus instalasi baru:
 ## 6. Deploy
 
 ```bash
-docker compose up -d --build                    # panel saja
-docker compose --profile tunnel up -d --build   # dengan cloudflared
+docker compose pull
+docker compose up -d                    # panel saja
+docker compose --profile tunnel up -d   # dengan cloudflared
 ```
 
 ## 7. Setelah deploy
@@ -77,6 +83,6 @@ docker compose logs --tail=100 panel
 ## Jika gagal
 
 1. Simpan log: `docker compose logs panel > panel-gagal.log`.
-2. Set `PANEL_VERSION` ke versi sebelumnya, lalu jalankan `docker compose up -d --no-build` selama image lamanya masih ada.
+2. Set `PANEL_VERSION` ke versi sebelumnya, lalu jalankan `docker compose up -d`. Image di Docker Hub baru tersedia mulai rilis setelah v2.2.0.
 3. Jika versi baru sempat menjalankan migrasi, hentikan panel dan pulihkan database dari backup.
 4. Catat penyebabnya di [lessons-learned.md](../memory/lessons-learned.md).

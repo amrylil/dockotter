@@ -1,5 +1,5 @@
 # Stage 1: Build React/Vite/Tailwind Web UI
-FROM node:22-alpine AS ui
+FROM --platform=$BUILDPLATFORM node:22-alpine AS ui
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: Build static Go binary with embedded UI
-FROM golang:1.27-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
 WORKDIR /src
 ENV GOTOOLCHAIN=auto
 COPY go.mod go.sum ./
@@ -20,8 +20,10 @@ COPY --from=ui /src/web/dist ./web/dist
 ARG VERSION=dev
 ARG COMMIT=none
 ARG BUILD_DATE=unknown
+ARG TARGETOS
+ARG TARGETARCH
 
-RUN CGO_ENABLED=0 go build \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
     -ldflags="-s -w -X github.com/amrylil/dockpilot/internal/version.Version=${VERSION} -X github.com/amrylil/dockpilot/internal/version.Commit=${COMMIT} -X github.com/amrylil/dockpilot/internal/version.BuildDate=${BUILD_DATE}" \
     -o /out/panel ./cmd/panel
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -72,7 +73,25 @@ func (s *Server) toNodeResponse(n *db.Node) nodeResponse {
 	return resp
 }
 
-func buildAgentInstallHint(r *http.Request, name, token string) string {
+const agentImage = "ulilamry/dockotter"
+
+var releaseVersionPattern = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+
+// agentImageRef returns the published image matching this panel; unreleased builds use latest.
+func agentImageRef(panelVersion string) string {
+	if releaseVersionPattern.MatchString(panelVersion) {
+		return agentImage + ":" + panelVersion
+	}
+	return agentImage + ":latest"
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// buildAgentInstallHint returns the docker run command that starts an agent on a worker.
+// baseDir is mounted at the same path because Compose bind mounts resolve on the worker host.
+func buildAgentInstallHint(r *http.Request, baseDir, name, token string) string {
 	scheme := "http"
 	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
 		scheme = "https"
@@ -81,7 +100,10 @@ func buildAgentInstallHint(r *http.Request, name, token string) string {
 	if host == "" {
 		host = "YOUR_PANEL_HOST:8080"
 	}
-	return fmt.Sprintf("dockpilot agent --server=%s://%s --token=%s --name=%s", scheme, host, token, name)
+	return fmt.Sprintf(
+		"docker run -d --name dockpilot-agent --restart unless-stopped -v /var/run/docker.sock:/var/run/docker.sock -v %s %s agent --server=%s --token=%s --name=%s",
+		shellQuote(baseDir+":"+baseDir), agentImageRef(version.Version), shellQuote(scheme+"://"+host), token, shellQuote(name),
+	)
 }
 
 func (s *Server) handleListNodes(w http.ResponseWriter, r *http.Request) {
@@ -143,7 +165,7 @@ func (s *Server) handleCreateNode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"node":            s.toNodeResponse(node),
 		"agent_token":     rawToken,
-		"install_command": buildAgentInstallHint(r, node.Name, rawToken),
+		"install_command": buildAgentInstallHint(r, s.cfg.AllowedBaseDir, node.Name, rawToken),
 	})
 }
 
@@ -190,7 +212,7 @@ func (s *Server) handleRotateNodeToken(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"node":            s.toNodeResponse(node),
 		"agent_token":     rawToken,
-		"install_command": buildAgentInstallHint(r, node.Name, rawToken),
+		"install_command": buildAgentInstallHint(r, s.cfg.AllowedBaseDir, node.Name, rawToken),
 	})
 }
 
