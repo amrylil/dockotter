@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Every internal error of the API is now logged with its cause and the method and path of the request. Many were answered with status 500 without a trace in the log.
+- Creating a folder with a malformed JSON body is answered with `invalid request payload`, like every other endpoint, instead of the internal decoding error.
 
 ## [2.3.0] - 2026-12-23
 

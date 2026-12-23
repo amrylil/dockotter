@@ -43,7 +43,7 @@ Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon ata
 - Jangan tulis secret ke log, argumen command, atau `.git/config`.
 - Setiap path dari user harus lewat `validate.AllowedPath`; `compose_file` lewat `validate.ComposeFile`.
 - Hostname dan target URL domain harus lewat validator di `internal/domains/types.go`, karena nilainya masuk ke file config proxy.
-- Endpoint baru, termasuk `Routes` milik modul, masuk grup `requireAuth` di `internal/api/routes.go`, kecuali punya verifikasi sendiri seperti webhook.
+- Endpoint baru, termasuk `Routes` milik modul, masuk grup `RequireSession` di `internal/api/routes.go`, kecuali punya verifikasi sendiri seperti webhook.
 
 **Arsitektur**
 - Fitur baru dibuat di `internal/modules/<fitur>/`: `handler.go` untuk HTTP, `service.go` untuk alur, `rules.go` untuk validasi. Service dan rules tidak boleh mengimpor `net/http` atau `httpx`. Contoh: `internal/modules/projects`.

@@ -29,7 +29,7 @@ Contoh acuan backend: `internal/modules/projects`. Contoh acuan UI: `web/src/pag
 **4. HTTP**
 - [ ] Buat `internal/modules/<nama>/handler.go` dengan struct response dan method `Routes`.
 - [ ] Urutan handler: baca ID → baca JSON → panggil service → `httpx.Fail` atau `httpx.WriteJSON`.
-- [ ] Panggil `Routes` di dalam grup `requireAuth` pada `internal/api/routes.go`. `TestOnlyKnownRoutesArePublic` gagal jika rute baru bisa dibuka tanpa login.
+- [ ] Panggil `Routes` di dalam grup `RequireSession` pada `internal/api/routes.go`. `TestOnlyKnownRoutesArePublic` gagal jika rute baru bisa dibuka tanpa login.
 - [ ] Dependensi baru untuk `Server` diinisialisasi di `NewServer`.
 
 ```go

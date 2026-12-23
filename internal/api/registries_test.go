@@ -13,6 +13,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
+	"github.com/amrylil/dockpilot/internal/modules/registries"
 )
 
 // loginExec records registry logins as "node:user" and accepts only tokens starting with "good".
@@ -34,9 +35,10 @@ func TestRegistriesAPI(t *testing.T) {
 	env := setupTestEnv(t)
 	cookie := env.loginAsAdmin(t)
 	var calls []string
-	env.srv.exec = executor.NewResolver(&loginExec{node: 1, calls: &calls}, func(id int64) executor.Executor {
+	exec := executor.NewResolver(&loginExec{node: 1, calls: &calls}, func(id int64) executor.Executor {
 		return &loginExec{node: id, calls: &calls}
 	})
+	env.srv = NewServer(env.db, env.cfg, exec, env.runner, nil)
 	node, err := db.CreateNode(t.Context(), env.db, "pemda-a", "hash")
 	if err != nil {
 		t.Fatalf("CreateNode: %v", err)
@@ -77,7 +79,7 @@ func TestRegistriesAPI(t *testing.T) {
 	}
 
 	var made struct {
-		Registry registryResponse `json:"registry"`
+		Registry registries.Response `json:"registry"`
 	}
 	full := m{"name": "GHCR", "host": "https://ghcr.io/", "push_user": "ci", "push_token": "good-push", "pull_user": "reader", "pull_token": "good-pull"}
 	call("POST", "/api/registries", full, 201, &made)
@@ -94,7 +96,7 @@ func TestRegistriesAPI(t *testing.T) {
 
 	// The push login never leaves the panel.
 	var tested struct {
-		Results []registryTestResult `json:"results"`
+		Results []registries.TestResult `json:"results"`
 	}
 	call("POST", regURL+"/test", m{}, 200, &tested)
 	call("POST", regURL+"/test", m{"node_id": node.ID}, 200, nil)

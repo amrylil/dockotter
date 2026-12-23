@@ -80,8 +80,13 @@ func (s *Server) handleRunMigration(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
 		return
 	}
-	target, ok := s.loadTarget(w, r)
+	id, ok := httpx.ReadID(w, r, "target")
 	if !ok {
+		return
+	}
+	target, err := s.targets.Get(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err, "failed to load target")
 		return
 	}
 	deployments, err := s.runner.EnqueueMigration(r.Context(), target.ID)

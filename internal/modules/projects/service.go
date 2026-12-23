@@ -50,6 +50,18 @@ func (s *Service) Get(ctx context.Context, id int64) (*db.Project, error) {
 	return p, err
 }
 
+// Exists returns an error if the project does not exist.
+func (s *Service) Exists(ctx context.Context, id int64) error {
+	exists, err := db.ProjectExists(ctx, s.db, id)
+	if err != nil {
+		return apperr.Internal("failed to verify project", err)
+	}
+	if !exists {
+		return apperr.NotFound("project not found")
+	}
+	return nil
+}
+
 // Create saves a new project and generates its webhook secret.
 func (s *Service) Create(ctx context.Context, in Input) (*db.Project, error) {
 	p, err := s.prepare(ctx, in, db.Project{})

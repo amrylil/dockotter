@@ -33,13 +33,8 @@ func (s *Server) requireProject(w http.ResponseWriter, r *http.Request) (int64, 
 	if !ok {
 		return 0, false
 	}
-	exists, err := db.ProjectExists(r.Context(), s.db, id)
-	if err != nil {
+	if err := s.projects.Exists(r.Context(), id); err != nil {
 		s.fail(w, r, err, "failed to verify project")
-		return 0, false
-	}
-	if !exists {
-		httpx.WriteError(w, http.StatusNotFound, "project not found")
 		return 0, false
 	}
 	return id, true

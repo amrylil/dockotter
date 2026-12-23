@@ -1,7 +1,7 @@
 # Multi-Server & Metrik Host
 
 **Tujuan:** mengelola project di beberapa mesin dari satu panel, termasuk mesin di belakang NAT.
-**Kode:** `internal/agent/`, `internal/executor/`, `internal/metrics/`, `internal/api/nodes.go`, `metrics.go`, `containers.go`, `internal/db/nodes.go`, `web/src/pages/Nodes.svelte`
+**Kode:** `internal/agent/`, `internal/executor/`, `internal/metrics/`, `internal/modules/nodes/`, `internal/db/nodes.go`, `web/src/pages/Nodes.svelte`
 
 ## Endpoint
 

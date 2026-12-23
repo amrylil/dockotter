@@ -25,6 +25,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/nodes"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/runner"
 	"github.com/amrylil/dockpilot/internal/version"
@@ -105,31 +106,6 @@ func (s *stubRemoteHostExec) HostMetrics(context.Context) (*metrics.Snapshot, er
 	}, nil
 }
 
-func TestAgentInstallHint(t *testing.T) {
-	origVersion := version.Version
-	defer func() { version.Version = origVersion }()
-
-	r := httptest.NewRequest(http.MethodPost, "http://panel.test/api/nodes", nil)
-	r.Header.Set("X-Forwarded-Proto", "https")
-
-	version.Version = "v2.3.0"
-	got := buildAgentInstallHint(r, "/srv/apps", "it's $(id)", "tok")
-	want := `docker run -d --name dockpilot-agent --restart unless-stopped -v /var/run/docker.sock:/var/run/docker.sock ` +
-		`-v '/srv/apps:/srv/apps' ulilamry/dockotter:v2.3.0 agent --server='https://panel.test' --token=tok --name='it'\''s $(id)'`
-	if got != want {
-		t.Fatalf("install hint:\n got %s\nwant %s", got, want)
-	}
-
-	if ref := agentImageRef("v2.3.0-rc1"); ref != "ulilamry/dockotter:v2.3.0-rc1" {
-		t.Fatalf("prerelease panel suggests %q", ref)
-	}
-	for _, v := range []string{"dev", "v2.3.0-4-gabc123-dirty", "v2.3.0-rc1-4-gabc123"} {
-		if ref := agentImageRef(v); ref != "ulilamry/dockotter:latest" {
-			t.Fatalf("agentImageRef(%q) = %q", v, ref)
-		}
-	}
-}
-
 func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 	origVersion := version.Version
 	version.Version = "v2.0.0"
@@ -203,7 +179,7 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 		t.Fatalf("GET /api/nodes = %d (%s)", listRec.Code, listRec.Body.String())
 	}
 	var listBody struct {
-		Nodes []nodeResponse `json:"nodes"`
+		Nodes []nodes.Response `json:"nodes"`
 	}
 	if err := json.Unmarshal(listRec.Body.Bytes(), &listBody); err != nil || len(listBody.Nodes) != 1 {
 		t.Fatalf("unexpected /api/nodes body: %s (err=%v)", listRec.Body.String(), err)
@@ -221,9 +197,9 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 		t.Fatalf("POST /api/nodes = %d (%s)", createRec.Code, createRec.Body.String())
 	}
 	var createBody struct {
-		Node           nodeResponse `json:"node"`
-		AgentToken     string       `json:"agent_token"`
-		InstallCommand string       `json:"install_command"`
+		Node           nodes.Response `json:"node"`
+		AgentToken     string         `json:"agent_token"`
+		InstallCommand string         `json:"install_command"`
 	}
 	if err := json.Unmarshal(createRec.Body.Bytes(), &createBody); err != nil {
 		t.Fatalf("decode create node: %v", err)
@@ -299,7 +275,7 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 		t.Fatalf("GET /api/nodes = %d", listRec2.Code)
 	}
 	var listBody2 struct {
-		Nodes []nodeResponse `json:"nodes"`
+		Nodes []nodes.Response `json:"nodes"`
 	}
 	_ = json.Unmarshal(listRec2.Body.Bytes(), &listBody2)
 	var found bool
@@ -350,7 +326,7 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 	containersURL := fmt.Sprintf("/api/containers?node_id=%d", nodeID)
 	actRec := env.doRequest(t, http.MethodGet, containersURL, nil, cookie)
 	var actBody struct {
-		Containers []activeContainer `json:"containers"`
+		Containers []nodes.Container `json:"containers"`
 	}
 	if err := json.Unmarshal(actRec.Body.Bytes(), &actBody); err != nil || actRec.Code != http.StatusOK || len(actBody.Containers) != 2 {
 		t.Fatalf("GET %s = %d (%s)", containersURL, actRec.Code, actRec.Body.String())

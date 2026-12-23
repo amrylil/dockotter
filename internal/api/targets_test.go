@@ -10,6 +10,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
+	"github.com/amrylil/dockpilot/internal/modules/targets"
 )
 
 func TestTargetsAPI(t *testing.T) {
@@ -48,7 +49,7 @@ func TestTargetsAPI(t *testing.T) {
 	}
 
 	var list struct {
-		Targets []targetResponse `json:"targets"`
+		Targets []targets.Response `json:"targets"`
 	}
 	call("GET", targetsURL, nil, 200, &list)
 	if len(list.Targets) != 1 || !list.Targets[0].IsPrimary || list.Targets[0].Branch != "staging" {
@@ -74,7 +75,7 @@ func TestTargetsAPI(t *testing.T) {
 	}
 
 	var made struct {
-		Target targetResponse `json:"target"`
+		Target targets.Response `json:"target"`
 	}
 	call("POST", targetsURL, map[string]any{"name": "Pemda A", "node_id": node.ID, "branch": "main"}, 201, &made)
 	if got := made.Target; got.IsPrimary || got.MigrateMode != "off" || got.WorkDir != appDir || got.ComposeName != "app" || got.Branch != "main" {

@@ -1,7 +1,7 @@
 # Deploy Target
 
 **Tujuan:** satu project bisa punya beberapa tempat deploy, masing-masing dengan server, branch, folder, dan env sendiri.
-**Kode:** `internal/api/targets.go`, `internal/db/targets.go`, `internal/db/env_vars.go`, `envPairs` di `internal/runner/manager.go`, `web/src/pages/Targets.svelte`, `web/src/pages/EnvEditor.svelte`
+**Kode:** `internal/modules/targets/`, `internal/modules/envvars/`, `internal/db/targets.go`, `internal/db/env_vars.go`, `envPairs` di `internal/runner/manager.go`, `web/src/pages/Targets.svelte`, `web/src/pages/EnvEditor.svelte`
 
 > Log container, log aplikasi, dan aksi start/stop/restart hanya menyentuh target utama. Deploy, webhook, dan rollback menjangkau semua target; lihat [Rilis ke banyak target](releases.md).
 

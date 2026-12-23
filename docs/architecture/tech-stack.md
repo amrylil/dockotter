@@ -38,7 +38,13 @@ internal/
   logtail/            Streaming dan parser log
   metrics/            Metrik host
   modules/            Satu folder per fitur: handler.go, service.go, rules.go
+    auth/             Login, session, batas percobaan login
+    envvars/          Env var project dan target
+    files/            Menelusuri dan membuat folder kerja
+    nodes/            Server dan worker, metrik, container aktif, WebSocket agent
     projects/         Project dan aksi start, stop, restart
+    registries/       Registry image dan tes login
+    targets/          Server tujuan deploy sebuah project
   runner/             Antrean deploy, mode deploy, rollback
   validate/           Pemeriksaan bersama: slug, path, nama file Compose
   version/            Metadata build, kecocokan SemVer
@@ -54,7 +60,7 @@ design/brand/         Logo dan panduan brand
 ## Alur request
 
 ```text
-Browser → chi middleware → requireAuth → handler → service (internal/modules)
+Browser → chi middleware → RequireSession → handler → service (internal/modules)
              ├─ internal/db            data
              ├─ runner.Manager         deploy asinkron
              ├─ domains.Manager        domain
@@ -67,7 +73,7 @@ Browser → chi middleware → requireAuth → handler → service (internal/mod
 - Bungkus error dengan konteks: `fmt.Errorf("list projects: %w", err)`. Kondisi yang perlu dibedakan pemanggil memakai sentinel (`db.ErrNotFound`, `db.ErrConflict`) dan `errors.Is`.
 - Handler hanya membaca request, memanggil service, dan menulis response lewat `internal/httpx`: `ReadID`, `ReadJSON`, `WriteJSON`, `WriteError`, dan `Fail`. `Read*` menulis response error sendiri dan mengembalikan `ok`.
 - Service mengembalikan `apperr.Invalid`, `NotFound`, `Conflict`, atau `Unavailable` jika pesannya boleh dilihat pengguna, dan `apperr.Internal(pesan, sebab)` atau error biasa jika tidak. `httpx.Fail` mengubahnya menjadi status HTTP, dan mencatat error internal beserta sebabnya di log.
-- Handler yang belum dipindah ke `modules/` masih method `*Server` di `internal/api`. Di sana error dipetakan dengan `s.fail(w, r, err, "failed to ...", httpx.NotFound("target"), httpx.On(...))`.
+- Handler yang belum dipindah ke `modules/` masih method `*Server` di `internal/api`. Di sana error dipetakan dengan `s.fail(w, r, err, "failed to ...", httpx.NotFound("domain"), httpx.On(...))`.
 - Logger tidak pernah `nil`.
 - Struct response terpisah dari struct DB, supaya kolom sensitif tidak ikut terkirim.
 - Pekerjaan yang harus selesai walau request terputus memakai context baru dengan timeout.

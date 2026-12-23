@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/amrylil/dockpilot/internal/modules/files"
 )
 
 func TestDirectoryBrowserAPI(t *testing.T) {
@@ -52,7 +54,7 @@ func TestDirectoryBrowserAPI(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/fs/dirs = %d (%s)", rec.Code, rec.Body.String())
 	}
-	var list listDirsResponse
+	var list files.Listing
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
 		t.Fatalf("decode list: %v", err)
 	}
@@ -74,7 +76,7 @@ func TestDirectoryBrowserAPI(t *testing.T) {
 	if hiddenRec.Code != http.StatusOK {
 		t.Fatalf("GET show_hidden = %d", hiddenRec.Code)
 	}
-	var hiddenList listDirsResponse
+	var hiddenList files.Listing
 	if err := json.Unmarshal(hiddenRec.Body.Bytes(), &hiddenList); err != nil {
 		t.Fatalf("decode hidden list: %v", err)
 	}
@@ -87,7 +89,7 @@ func TestDirectoryBrowserAPI(t *testing.T) {
 	if nestedRec.Code != http.StatusOK {
 		t.Fatalf("GET nested = %d (%s)", nestedRec.Code, nestedRec.Body.String())
 	}
-	var nestedList listDirsResponse
+	var nestedList files.Listing
 	if err := json.Unmarshal(nestedRec.Body.Bytes(), &nestedList); err != nil {
 		t.Fatalf("decode nested list: %v", err)
 	}
@@ -117,7 +119,7 @@ func TestDirectoryBrowserAPI(t *testing.T) {
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("POST /api/fs/dirs = %d (%s)", createRec.Code, createRec.Body.String())
 	}
-	var created createDirResponse
+	var created files.Folder
 	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode created: %v", err)
 	}
@@ -164,7 +166,7 @@ func TestDirectoryBrowserMissingBaseDir(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for missing base dir, got %d (%s)", rec.Code, rec.Body.String())
 	}
-	var list listDirsResponse
+	var list files.Listing
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
 		t.Fatalf("decode: %v", err)
 	}

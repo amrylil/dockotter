@@ -13,6 +13,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
+	"github.com/amrylil/dockpilot/internal/modules/targets"
 )
 
 const (
@@ -235,7 +236,7 @@ func newTunnelEnv(t *testing.T) *tunnelEnv {
 			t.Fatal(err)
 		}
 		var made struct {
-			Target targetResponse `json:"target"`
+			Target targets.Response `json:"target"`
 		}
 		e.call("POST", fmt.Sprintf("/api/projects/%d/targets", e.project), map[string]any{"name": name, "node_id": node.ID}, 201, &made)
 		e.targets[name] = made.Target.ID

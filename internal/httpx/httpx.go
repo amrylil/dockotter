@@ -39,10 +39,12 @@ func NotFound(what string) Case {
 }
 
 var statusOf = map[apperr.Kind]int{
-	apperr.KindInvalid:     http.StatusBadRequest,
-	apperr.KindNotFound:    http.StatusNotFound,
-	apperr.KindConflict:    http.StatusConflict,
-	apperr.KindUnavailable: http.StatusServiceUnavailable,
+	apperr.KindInvalid:      http.StatusBadRequest,
+	apperr.KindUnauthorized: http.StatusUnauthorized,
+	apperr.KindForbidden:    http.StatusForbidden,
+	apperr.KindNotFound:     http.StatusNotFound,
+	apperr.KindConflict:     http.StatusConflict,
+	apperr.KindUnavailable:  http.StatusServiceUnavailable,
 }
 
 // Fail answers a request that failed with err: as the first matching case, or as the kind of an

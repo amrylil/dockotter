@@ -18,8 +18,8 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 **Merapikan backend**, disetujui pemilik repo: satu folder per fitur di `internal/modules/`, dengan arah `handler → service → db/runner/docker`. Port (interface) hanya untuk Docker (`Executor`, sudah ada) dan provider domain. URL, JSON, teks error, database, dan protokol agent tidak berubah. Setiap langkah dibandingkan dengan jawaban v2.3.0 untuk request yang sama.
 
 - [x] Rute di `routes.go`, `releases.go` dipisah dari `deployments.go` (dulu `deploy.go`), fondasi `httpx`, `apperr`, dan `validate`.
-- [x] `modules/projects` sebagai contoh. Menunggu penilaian pemilik repo sebelum fitur lain mengikuti.
-- [ ] `targets` (dengan env), `registries`, `nodes`, `auth`, `files`.
+- [x] `modules/projects` sebagai contoh, disetujui pemilik repo.
+- [x] `targets`, `envvars` (dipakai project dan target), `registries`, `nodes` (dengan container aktif, metrik host, dan WebSocket agent), `auth`, `files`.
 - [ ] `domains` dengan port provider; Cloudflare, Caddy, dan Nginx menjadi adapter.
 - [ ] `deployments` (deploy, rilis, upload, webhook, log), lalu `handleRPC` di agent dipecah per perintah.
 

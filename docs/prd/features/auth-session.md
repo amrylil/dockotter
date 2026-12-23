@@ -1,7 +1,7 @@
 # Auth & Session
 
 **Tujuan:** hanya admin yang login yang bisa mengakses panel.
-**Kode:** `internal/api/auth.go`, `middleware.go`, `ratelimit.go`, `internal/db/auth.go`, `web/src/pages/Login.svelte`
+**Kode:** `internal/modules/auth/`, `clientIPMiddleware` di `internal/api/middleware.go`, `internal/db/auth.go`, `web/src/pages/Login.svelte`
 
 ## Endpoint
 

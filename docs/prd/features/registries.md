@@ -1,7 +1,7 @@
 # Registry
 
 **Tujuan:** menyimpan registry image sekali, lalu memakainya di banyak project. Penyedianya bebas: GHCR, Docker Hub, atau registry lain.
-**Kode:** `internal/api/registries.go`, `internal/db/registries.go`, `internal/docker/registry.go`, `pullAuth` di `internal/runner/mode_pull.go`, `web/src/pages/Registries.svelte`, `web/src/components/RegistrySelect.svelte`
+**Kode:** `internal/modules/registries/`, `internal/db/registries.go`, `internal/docker/registry.go`, `pullAuth` di `internal/runner/mode_pull.go`, `web/src/pages/Registries.svelte`, `web/src/components/RegistrySelect.svelte`
 
 ## Endpoint
 

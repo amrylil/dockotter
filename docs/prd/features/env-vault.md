@@ -1,7 +1,7 @@
 # Env Vault
 
 **Tujuan:** menyimpan env var project secara terenkripsi dan menuliskannya ke `.env` saat deploy.
-**Kode:** `internal/api/env_vars.go`, `internal/db/env_vars.go`, `internal/crypto/`, `internal/docker/envfile.go`, `prepareEnvFile` di `internal/runner/manager.go`, `web/src/pages/EnvEditor.svelte`
+**Kode:** `internal/modules/envvars/`, `internal/db/env_vars.go`, `internal/crypto/`, `internal/docker/envfile.go`, `prepareEnvFile` di `internal/runner/manager.go`, `web/src/pages/EnvEditor.svelte`
 
 ## Endpoint
 

@@ -8,6 +8,8 @@ type Kind int
 const (
 	KindInternal Kind = iota
 	KindInvalid
+	KindUnauthorized
+	KindForbidden
 	KindNotFound
 	KindConflict
 	KindUnavailable
@@ -31,6 +33,12 @@ func (e *Error) Unwrap() error { return e.cause }
 
 // Invalid reports input that breaks a rule.
 func Invalid(message string) error { return &Error{Kind: KindInvalid, Message: message} }
+
+// Unauthorized reports missing or wrong credentials.
+func Unauthorized(message string) error { return &Error{Kind: KindUnauthorized, Message: message} }
+
+// Forbidden reports something that the panel itself is not allowed to do, such as reading a folder.
+func Forbidden(message string) error { return &Error{Kind: KindForbidden, Message: message} }
 
 // NotFound reports that the requested thing does not exist.
 func NotFound(message string) error { return &Error{Kind: KindNotFound, Message: message} }

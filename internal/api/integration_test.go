@@ -25,6 +25,8 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/auth"
+	"github.com/amrylil/dockpilot/internal/modules/envvars"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
@@ -128,7 +130,7 @@ func (e *testEnv) loginAsAdmin(t *testing.T) *http.Cookie {
 		t.Fatalf("login failed: %d %s", rec.Code, rec.Body.String())
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == sessionCookieName {
+		if c.Name == auth.CookieName {
 			return c
 		}
 	}
@@ -432,7 +434,7 @@ func TestEncryptedEnvVarsVault(t *testing.T) {
 		t.Fatalf("GET env masked failed: %d %s", getMasked.Code, getMasked.Body.String())
 	}
 	var maskedBody struct {
-		EnvVars []envVarItem `json:"env_vars"`
+		EnvVars []envvars.Var `json:"env_vars"`
 	}
 	_ = json.Unmarshal(getMasked.Body.Bytes(), &maskedBody)
 	if len(maskedBody.EnvVars) != 2 {
@@ -452,7 +454,7 @@ func TestEncryptedEnvVarsVault(t *testing.T) {
 		t.Fatalf("GET env reveal failed: %d %s", getReveal.Code, getReveal.Body.String())
 	}
 	var revealBody struct {
-		EnvVars []envVarItem `json:"env_vars"`
+		EnvVars []envvars.Var `json:"env_vars"`
 	}
 	_ = json.Unmarshal(getReveal.Body.Bytes(), &revealBody)
 	if revealBody.EnvVars[1].Value != "super_db_pass_99" {
