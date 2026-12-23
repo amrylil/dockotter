@@ -6,9 +6,9 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.3.0**, terbit 2026-12-23 di Docker Hub sebagai `v2.3.0`, `v2`, dan `latest`. Sebelumnya v2.2.0, v2.3.0-rc1, dan v2.3.0-rc2. Pra-rilis **v2.3.1-rc1** sudah disiapkan; tag-nya di-push oleh pemilik repo.
+- Rilis stabil terakhir: **v2.3.1**, disiapkan 2026-12-24 dengan kode yang sama seperti v2.3.1-rc1. Terbit setelah tag `v2.3.1` di-push. Sebelumnya v2.3.0 (2026-12-23) dan v2.3.1-rc1 (2026-12-24).
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
-- Pemeriksaan 2026-12-23: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
+- Pemeriksaan 2026-12-24: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki di v2.3.0-rc1. **Agent di semua worker harus ikut diperbarui.**
 - Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Tag `v2` dan `latest` mulai ada sejak v2.3.0.
@@ -23,7 +23,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - [x] `domains` dengan interface `Provider`; Cloudflare, Caddy, dan Nginx menjadi implementasinya. Dibandingkan dengan v2.3.0 memakai API Cloudflare tiruan, belum yang asli.
 - [x] `deployments`, `uploads`, `webhooks`, dan `logs`. `handleRPC` di agent menjadi tabel `rpcMethods` di `internal/agent/rpc.go`.
 
-Semua langkah selesai dan masuk v2.3.1-rc1. Sebelum v2.3.1 stabil, coba dulu di server sungguhan: deploy ke worker terpisah, rollback, log live, webhook, dan domain lewat Cloudflare asli.
+Semua langkah selesai dan masuk v2.3.1. Upgrade dari v2.3.0, kembali ke v2.3.0, dan agent v2.3.0 dengan panel rc1 sudah dicoba di satu mesin. Hasil di server sungguhan belum tercatat: deploy ke worker terpisah, rollback, log live, webhook, dan domain lewat Cloudflare asli.
 
 Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) belum pernah berjalan di GitHub Actions.
 

@@ -76,3 +76,4 @@ Pembatasan berdasarkan role, manajemen user dari UI, notifikasi, backup terjadwa
 | v2.3.0-rc2 | Installer dengan pilihan akses, deploy dari workflow CI, perbaikan rollback mode `pull` |
 | v2.3.0 | Rilis stabil dari kedua pra-rilis di atas, ditambah UI Flowbite, bahasa Indonesia dan Inggris, daftar container aktif, halaman login baru |
 | v2.3.1-rc1 | Backend dirapikan per fitur, error internal tercatat di log |
+| v2.3.1 | Rilis stabil dari v2.3.1-rc1, tanpa perubahan kode |

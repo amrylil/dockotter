@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-24
+
+Same code as `2.3.1-rc1` below, which lists the changes. There are no database migrations since `v2.3.0`, and workers can keep their `v2.3.0` agent.
+
+Upgrading from `v2.3.0`: run `docker compose pull && docker compose up -d`. If `PANEL_VERSION` in `.env` names a fixed version, set it to `v2.3.1` first, or remove the line to follow new 2.x releases. From `v2.2.0` or older, follow the steps under `2.3.0`.
+
 ## [2.3.1-rc1] - 2026-12-24
 
 A prerelease to try the reorganized backend on real servers. There are no database migrations since `v2.3.0`, and workers can keep their `v2.3.0` agent. To go back, set `PANEL_VERSION=v2.3.0` in `.env` and run `docker compose up -d`.
