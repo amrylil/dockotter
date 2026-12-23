@@ -1,6 +1,6 @@
 # Pipeline & Matrix Deployment
 
-> **Status:** Semua tahap (1–4 dan 5a–5d) selesai, belum dirilis.
+> **Status:** Semua tahap (1–4 dan 5a–5d) selesai, masuk v2.3.0-rc1.
 
 **Kode:** `internal/runner/steps.go`, `verify.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
 

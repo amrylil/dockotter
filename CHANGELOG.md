@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0-rc1] - 2026-12-23
+
+Back up `panel.db` before upgrading: the database is migrated on first start and cannot be migrated back.
+
 ### Added
 - Registries page: save GHCR, Docker Hub, or any HTTPS registry once, test its logins from any node, and select it in `build` and `pull` projects. Push and pull logins are separate, and the push login never leaves the panel. Adds the `registries` table.
 - Deployment targets: a project can list several servers, each with its own branch, folder, Compose name, and environment values that override the shared ones. Existing projects get one primary target and keep their slug, folder, and webhook. Adds the `targets`, `target_env_vars`, and `releases` tables.
@@ -18,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deployment matrix on the project page: the deployment history shows the result and duration of every step per target, grouped by release.
 - Prebuilt `ulilamry/dockotter` images on Docker Hub for `amd64` and `arm64`, published by GitHub Actions on every version tag.
 - `install.sh` to install the panel without cloning the repository, with a random master key and admin password.
+- Optional `cloudflared` service in `docker-compose.yml`, started with `docker compose --profile tunnel up -d`.
 - `PANEL_TRUSTED_PROXIES` to declare which reverse proxies (IPs or CIDRs) may set `X-Forwarded-For`. Defaults to loopback; `docker-compose.yml` also trusts `172.16.0.0/12`.
 
 ### Changed
@@ -40,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - Workers no longer receive the webhook secret and encrypted tokens of a project along with Compose commands.
 - Login rate limiting can no longer be bypassed by spoofing `X-Forwarded-For`, `X-Real-IP`, or `True-Client-IP`, or by rotating addresses within one IPv6 `/64`. If your reverse proxy runs on another machine, set `PANEL_TRUSTED_PROXIES`; otherwise all of its users share one login limit.
+
+## [2.2.0] - 2026-12-19
+
+### Added
+- Directory picker in the project form and settings: browse folders under `PANEL_ALLOWED_BASE_DIR`, detect Compose files, and create folders (`GET` and `POST /api/fs/dirs`).
+
+### Changed
+- Renamed the product from DockPilot to Dockotter, with a new logo. Technical names such as the `dockpilot_session` cookie and image tags stay the same.
 
 ## [2.1.0] - 2026-12-19
 

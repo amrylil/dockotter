@@ -43,7 +43,7 @@ git push origin main vX.Y.Z
 
 Push tag menjalankan `.github/workflows/release.yml`: test, lalu build dan push `ulilamry/dockotter` untuk `amd64` dan `arm64`. Tag `vX.Y`, `vX`, dan `latest` hanya diperbarui untuk rilis stabil, bukan pra-rilis seperti `v2.3.0-rc1`.
 
-- [ ] Secret repo `DOCKERHUB_USERNAME` dan `DOCKERHUB_TOKEN` (Read & Write) sudah ada.
+- [ ] Secret repo `DOCKER_USERNAME` dan `DOCKERHUB_TOKEN` (Read & Write) sudah ada.
 - [ ] Workflow selesai, dan `docker manifest inspect ulilamry/dockotter:vX.Y.Z` memuat kedua arsitektur.
 
 ## 5. Sebelum deploy ke server

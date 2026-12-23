@@ -112,7 +112,10 @@ func TestAgentInstallHint(t *testing.T) {
 		t.Fatalf("install hint:\n got %s\nwant %s", got, want)
 	}
 
-	for _, v := range []string{"dev", "v2.3.0-4-gabc123-dirty"} {
+	if ref := agentImageRef("v2.3.0-rc1"); ref != "ulilamry/dockotter:v2.3.0-rc1" {
+		t.Fatalf("prerelease panel suggests %q", ref)
+	}
+	for _, v := range []string{"dev", "v2.3.0-4-gabc123-dirty", "v2.3.0-rc1-4-gabc123"} {
 		if ref := agentImageRef(v); ref != "ulilamry/dockotter:latest" {
 			t.Fatalf("agentImageRef(%q) = %q", v, ref)
 		}

@@ -23,7 +23,7 @@
 
 **Dockotter** *(sebelumnya DockPilot)* adalah panel self-hosted untuk men-deploy aplikasi Docker Compose, baik di satu server maupun di banyak server sekaligus. Panel berupa satu binary Go dengan UI dan database SQLite di dalamnya. Server lain cukup menjalankan agent, yang menghubungi panel dari dalam, jadi tidak perlu membuka port masuk.
 
-> **Rilis terakhir:** `v2.2.0`. Fitur bertanda 🆕 sudah ada di branch `main` dan ikut rilis berikutnya.
+> **Rilis stabil:** `v2.2.0`. **Pra-rilis:** `v2.3.0-rc1`, berisi fitur bertanda 🆕.
 
 ---
 
@@ -75,7 +75,7 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | ✅ Selesai | [#5](https://github.com/amrylil/dockpilot/issues/5) |
 | — | `v2.1.0` | Domain & SSL otomatis (Cloudflare Tunnel, Caddy, Nginx) | ✅ Selesai | — |
 | — | `v2.2.0` | Rebrand Dockotter & pemilih folder | ✅ Selesai | — |
-| — | Rilis berikutnya | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server | Selesai di `main`, belum dirilis | — |
+| — | `v2.3.0` | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server | 🧪 Pra-rilis `v2.3.0-rc1` | — |
 
 ---
 
@@ -83,7 +83,11 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 
 Image resmi ada di Docker Hub: [`ulilamry/dockotter`](https://hub.docker.com/r/ulilamry/dockotter) (`amd64` dan `arm64`). Tidak perlu clone repository. Yang dibutuhkan hanya Linux dengan **Docker Engine** dan **plugin Docker Compose**.
 
-> **Image baru tersedia mulai rilis setelah `v2.2.0`.** Sebelum itu, pakai [Build dari source](#build-dari-source). Untuk mencoba versi pra-rilis, misalnya `v2.3.0-rc1`, set `PANEL_VERSION` ke tag itu, karena `v2` dan `latest` hanya berisi rilis stabil.
+> **Image tersedia mulai `v2.3.0-rc1`.** Perintah di bawah baru jalan apa adanya setelah `v2.3.0` stabil dirilis. Untuk mencoba pra-rilis, sebutkan versinya, karena `v2` dan `latest` hanya berisi rilis stabil:
+>
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | PANEL_VERSION=v2.3.0-rc1 bash
+> ```
 
 ### Cara cepat
 
@@ -138,7 +142,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## Panduan: satu push ke banyak server
 
-> Memerlukan rilis setelah `v2.2.0`, di panel maupun di semua agent.
+> Memerlukan `v2.3.0-rc1` atau lebih baru, di panel maupun di semua agent.
 
 Contoh: satu aplikasi dipakai beberapa instansi, masing-masing dengan server sendiri.
 

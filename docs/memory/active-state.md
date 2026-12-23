@@ -6,13 +6,12 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Versi terakhir: **v2.2.0**. `main` satu commit di depannya (profil `cloudflared` di Compose).
+- Rilis stabil terakhir: **v2.2.0**. Pra-rilis **v2.3.0-rc1** sudah disiapkan; tag-nya di-push oleh pemilik repo.
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-22: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
-- Batas percobaan login sudah diperbaiki; belum dirilis (lihat `[Unreleased]` di CHANGELOG).
-- Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki; belum dirilis. Setelah rilis, **agent di semua worker harus ikut diperbarui**.
-- Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh` sudah disiapkan. Image baru ada setelah rilis pertama sesudah v2.2.0; sampai saat itu, instalasi harus build dari source.
+- Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki di v2.3.0-rc1. **Agent di semua worker harus ikut diperbarui.**
+- Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh` sudah disiapkan. Image pertama adalah v2.3.0-rc1; tag `v2` dan `latest` baru ada setelah v2.3.0 stabil.
 
 ## Sedang dikerjakan
 
@@ -20,7 +19,7 @@ Tidak ada.
 
 ## Direncanakan
 
-- [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai, belum dirilis: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
+- [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai dan masuk v2.3.0-rc1: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
 
 ## Bug dan celah terbuka
 
@@ -41,8 +40,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ## Dokumentasi yang perlu dibereskan
 
-- [ ] `CHANGELOG.md` belum punya entri v2.2.0 dan profil `cloudflared`.
-- [ ] Setelah rilis berikutnya: hapus tanda 🆕 dan catatan "tersedia mulai rilis setelah v2.2.0" dari README.
+- [ ] Setelah v2.3.0 stabil: hapus tanda 🆕 dan catatan "tersedia mulai v2.3.0-rc1" dari README.
 - [ ] Nama lama masih tampil ke pengguna: label "DockPilot Panel" di API domain, serta header file `.env` dan config proxy.
 - [ ] Versi di `web/package.json` masih `2.0.0`.
 
@@ -52,7 +50,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ## Perlu disiapkan di GitHub
 
-- [ ] Secret `DOCKERHUB_USERNAME` dan `DOCKERHUB_TOKEN`, sebelum tag rilis berikutnya di-push.
+- [x] Secret `DOCKER_USERNAME` dan `DOCKERHUB_TOKEN` sudah ada (diperiksa 2026-12-23; isinya baru teruji saat rilis pertama).
 
 ## Keputusan yang masih menunggu
 

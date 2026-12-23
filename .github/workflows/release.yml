@@ -1,5 +1,5 @@
 # Publishes ulilamry/dockotter to Docker Hub when a SemVer tag is pushed.
-# Required repository secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN (Read & Write).
+# Required repository secrets: DOCKER_USERNAME, DOCKERHUB_TOKEN (Read & Write).
 name: Release
 
 on:
@@ -13,7 +13,7 @@ env:
   IMAGE: ulilamry/dockotter
 
 jobs:
-  go-test:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -23,26 +23,18 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: make lint
-      - run: make test
-
-  web-check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - run: npm ci
         working-directory: web
-      - run: npm run check
-        working-directory: web
+      # The tests need the embedded UI. This also runs svelte-check.
+      - run: make build-ui
+      - run: make lint
+      - run: make test
 
   publish:
-    needs: [go-test, web-check]
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,7 +45,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       # vX.Y.Z always; vX.Y, vX and latest only for stable releases.
       - id: meta

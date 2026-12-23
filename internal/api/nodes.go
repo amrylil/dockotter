@@ -75,7 +75,8 @@ func (s *Server) toNodeResponse(n *db.Node) nodeResponse {
 
 const agentImage = "ulilamry/dockotter"
 
-var releaseVersionPattern = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+// releaseVersionPattern matches published tags such as v2.3.0 and v2.3.0-rc1, but not `git describe` output.
+var releaseVersionPattern = regexp.MustCompile(`^v\d+\.\d+\.\d+(-(alpha|beta|rc)[.\d]*)?$`)
 
 // agentImageRef returns the published image matching this panel; unreleased builds use latest.
 func agentImageRef(panelVersion string) string {
