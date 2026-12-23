@@ -139,3 +139,19 @@ func ListDeploymentSteps(ctx context.Context, database *sql.DB, deploymentIDs ..
 	}
 	return steps, nil
 }
+
+// LoadDeploymentSteps fills in the steps of deployments.
+func LoadDeploymentSteps(ctx context.Context, database *sql.DB, deployments []*Deployment) error {
+	ids := make([]int64, len(deployments))
+	for i, d := range deployments {
+		ids[i] = d.ID
+	}
+	steps, err := ListDeploymentSteps(ctx, database, ids...)
+	if err != nil {
+		return err
+	}
+	for _, d := range deployments {
+		d.Steps = steps[d.ID]
+	}
+	return nil
+}

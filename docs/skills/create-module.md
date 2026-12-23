@@ -23,7 +23,7 @@ Contoh acuan backend: `internal/modules/projects`. Contoh acuan UI: `web/src/pag
 - [ ] Tambah method di interface `Executor` (`internal/executor/executor.go`).
 - [ ] Implementasikan di `LocalExecutor` dan `Resolver`.
 - [ ] Tambah konstanta method dan struct params di `internal/agent/protocol.go`.
-- [ ] Implementasikan di `RemoteExecutor`, dan tangani di `handleRPC` pada `internal/agent/client.go`.
+- [ ] Implementasikan di `RemoteExecutor`, dan tambahkan ke tabel `rpcMethods` di `internal/agent/rpc.go`.
 - [ ] Perbarui executor tiruan di test.
 
 **4. HTTP**

@@ -1,4 +1,4 @@
-package api
+package httpx
 
 import (
 	"context"
@@ -10,15 +10,17 @@ import (
 	"time"
 )
 
-const defaultSSEHeartbeat = 15 * time.Second
+const sseHeartbeat = 15 * time.Second
 
-type sseWriter struct {
+// SSE sends server-sent events. It is safe for concurrent use.
+type SSE struct {
 	w       http.ResponseWriter
 	flusher http.Flusher
 	mu      sync.Mutex
 }
 
-func newSSEWriter(w http.ResponseWriter) (*sseWriter, error) {
+// NewSSE starts the response as an event stream. No other response can be written afterwards.
+func NewSSE(w http.ResponseWriter) (*SSE, error) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		return nil, errors.New("streaming unsupported by response writer")
@@ -33,13 +35,14 @@ func newSSEWriter(w http.ResponseWriter) (*sseWriter, error) {
 	w.WriteHeader(http.StatusOK)
 	flusher.Flush()
 
-	return &sseWriter{
+	return &SSE{
 		w:       w,
 		flusher: flusher,
 	}, nil
 }
 
-func (sw *sseWriter) SendEvent(event string, payload any) error {
+// Send sends payload as JSON under the name event.
+func (sw *SSE) Send(event string, payload any) error {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return err
@@ -60,7 +63,7 @@ func (sw *sseWriter) SendEvent(event string, payload any) error {
 	return nil
 }
 
-func (sw *sseWriter) SendPing() error {
+func (sw *SSE) ping() error {
 	sw.mu.Lock()
 	defer sw.mu.Unlock()
 
@@ -71,16 +74,15 @@ func (sw *sseWriter) SendPing() error {
 	return nil
 }
 
-func (sw *sseWriter) StartHeartbeat(ctx context.Context, interval time.Duration) func() {
-	if interval <= 0 {
-		interval = defaultSSEHeartbeat
-	}
+// StartHeartbeat keeps the connection open through proxies until ctx ends or the returned function,
+// which waits for the last ping, is called.
+func (sw *SSE) StartHeartbeat(ctx context.Context) func() {
 	stopCh := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		ticker := time.NewTicker(interval)
+		ticker := time.NewTicker(sseHeartbeat)
 		defer ticker.Stop()
 		for {
 			select {
@@ -89,7 +91,7 @@ func (sw *sseWriter) StartHeartbeat(ctx context.Context, interval time.Duration)
 			case <-stopCh:
 				return
 			case <-ticker.C:
-				if err := sw.SendPing(); err != nil {
+				if err := sw.ping(); err != nil {
 					return
 				}
 			}

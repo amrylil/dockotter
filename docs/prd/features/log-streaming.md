@@ -1,7 +1,7 @@
 # Streaming Log
 
 **Tujuan:** memantau log build, container, dan file aplikasi secara live dari satu tempat.
-**Kode:** `internal/api/logs.go`, `sse.go`, `internal/logtail/`, `internal/runner/logbroker.go`, `web/src/lib/sse.svelte.ts`, `web/src/pages/Logs.svelte`, `web/src/components/TerminalLogViewer.svelte`
+**Kode:** `internal/modules/logs/`, `internal/httpx/sse.go`, `internal/logtail/`, `internal/runner/logbroker.go`, `web/src/lib/sse.svelte.ts`, `web/src/pages/Logs.svelte`, `web/src/components/TerminalLogViewer.svelte`
 
 ## Endpoint (SSE)
 

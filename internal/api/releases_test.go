@@ -20,6 +20,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/deployments"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
@@ -135,8 +136,8 @@ func TestReleasesAPI(t *testing.T) {
 	}
 
 	var list struct {
-		Releases []releaseResponse `json:"releases"`
-		Total    int               `json:"total"`
+		Releases []deployments.Release `json:"releases"`
+		Total    int                   `json:"total"`
 	}
 	releasesURL := fmt.Sprintf("/api/projects/%d/releases", id)
 	call("GET", releasesURL, nil, 200, &list)

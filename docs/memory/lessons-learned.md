@@ -42,15 +42,15 @@ Pola berikut sengaja dibuat. Jangan dihapus saat refactor.
 | --- | --- | --- |
 | Hanya ada satu koneksi SQLite; query saat `rows` masih terbuka akan menggantung | `rows` ditutup sebelum query berikutnya | `internal/db/deployments.go` |
 | `cmd.Wait` sebelum pipe habis dibaca bisa memotong output | Tunggu pembaca pipe selesai, baru `cmd.Wait` | `internal/docker/compose.go` |
-| Baris log hilang di antara membaca file dan berlangganan live | Berlangganan dulu, baru baca file, lalu buang duplikat | `internal/api/logs.go` |
+| Baris log hilang di antara membaca file dan berlangganan live | Berlangganan dulu, baru baca file, lalu buang duplikat | `internal/modules/logs/deployment.go` |
 | Broker yang menunggu browser lambat akan menahan deployment | Kirim tanpa blocking; baris dibuang jika penuh | `internal/runner/logbroker.go` |
 | `WriteTimeout` memutus stream SSE | Hanya memakai `ReadHeaderTimeout` | `cmd/panel/main.go` |
-| Proxy menahan atau memutus SSE yang sepi | `X-Accel-Buffering: no` dan heartbeat 15 detik | `internal/api/sse.go` |
+| Proxy menahan atau memutus SSE yang sepi | `X-Accel-Buffering: no` dan heartbeat 15 detik | `internal/httpx/sse.go` |
 | Log container non-TTY berisi header biner | Dipisah dengan `stdcopy.StdCopy` | `internal/logtail/container.go` |
 | Logrotate mengganti inode atau memotong file | Bandingkan inode dan ukuran, lalu buka ulang | `internal/logtail/file.go` |
 | Symlink bisa menembus pemeriksaan path | Resolve symlink pada induk terdekat yang ada | `internal/validate/validate.go` |
 | Login registry bersamaan saling menimpa `~/.docker/config.json` | `DOCKER_CONFIG` sementara per job | `internal/runner/mode_pull.go` |
 | Menyimpan env var hasil masking menimpa secret asli | Editor selalu memuat dengan `reveal=true` | `web/src/pages/EnvEditor.svelte` |
 | Reload proxy gagal meninggalkan config rusak | Kembalikan isi file sebelumnya | `internal/domains/proxy.go` |
-| Cloudflare menolak body di atas 100 MB | Upload dipecah menjadi chunk 50 MiB | `internal/api/upload.go`, `UploadModal.svelte` |
+| Cloudflare menolak body di atas 100 MB | Upload dipecah menjadi chunk 50 MiB | `internal/modules/uploads/`, `UploadModal.svelte` |
 | `//go:embed all:dist` gagal compile jika folder tidak ada | `web/dist/.gitkeep` ikut di-commit | `web/dist/` |

@@ -1,7 +1,7 @@
 # Rilis ke Banyak Target
 
 **Tujuan:** satu push memperbarui semua server yang mengikuti branch itu, dengan image yang sama persis.
-**Kode:** `internal/runner/release.go`, `queue.go`, `manager.go`, `internal/db/releases.go`, `internal/docker/build.go`, `internal/api/deployments.go`, `releases.go`, `webhooks.go`, `web/src/components/DeploymentMatrix.svelte`
+**Kode:** `internal/runner/release.go`, `queue.go`, `manager.go`, `internal/db/releases.go`, `internal/docker/build.go`, `internal/modules/deployments/`, `internal/modules/webhooks/`, `web/src/components/DeploymentMatrix.svelte`
 
 ## Endpoint
 

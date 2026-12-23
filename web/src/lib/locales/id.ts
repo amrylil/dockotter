@@ -719,7 +719,6 @@ export const serverMessages: Record<string, string> = {
   'authentication required': 'Silakan masuk dulu.',
   'can only rollback to a successful deployment': 'Rollback hanya bisa ke deployment yang berhasil.',
   'custom_log_path is not configured for this project': 'Lokasi log aplikasi belum diatur.',
-  'deployment runner unavailable': 'Layanan deployment tidak tersedia.',
   'docker is not available on this node': 'Docker tidak tersedia di node ini.',
   'docker is unavailable': 'Docker tidak tersedia.',
   'docker engine unavailable': 'Docker tidak tersedia.',

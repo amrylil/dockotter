@@ -20,6 +20,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/webhooks"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
 
@@ -105,8 +106,8 @@ func TestWebhookFromWorkflow(t *testing.T) {
 		return resp.Deployments[0].ReleaseID
 	}
 	type statusResponse struct {
-		Status  string                `json:"status"`
-		Targets []releaseTargetStatus `json:"targets"`
+		Status  string                  `json:"status"`
+		Targets []webhooks.TargetStatus `json:"targets"`
 	}
 	expectStatus := func(provider string, releaseID int64, want statusResponse) {
 		t.Helper()
@@ -127,7 +128,7 @@ func TestWebhookFromWorkflow(t *testing.T) {
 	for _, provider := range []string{"github", "gitlab"} {
 		tag := provider + "-abc123"
 		id := deploy(provider, tag)
-		expectStatus(provider, id, statusResponse{"success", []releaseTargetStatus{{Name: "primary", Status: "success"}, {Name: "Pemda A", Status: "success"}}})
+		expectStatus(provider, id, statusResponse{"success", []webhooks.TargetStatus{{Name: "primary", Status: "success"}, {Name: "Pemda A", Status: "success"}}})
 		raw, err := os.ReadFile(filepath.Join(pemdaDir, ".env"))
 		if err != nil || !strings.Contains(string(raw), tag) {
 			t.Errorf("%s: .env = %q, %v; want tag %s", provider, raw, err, tag)
@@ -136,7 +137,7 @@ func TestWebhookFromWorkflow(t *testing.T) {
 		remote.offline.Store(true)
 		failed := deploy(provider, tag)
 		remote.offline.Store(false)
-		expectStatus(provider, failed, statusResponse{"failed", []releaseTargetStatus{{Name: "primary", Status: "success"}, {Name: "Pemda A", Status: "failed", FailedStep: "pull"}}})
+		expectStatus(provider, failed, statusResponse{"failed", []webhooks.TargetStatus{{Name: "primary", Status: "success"}, {Name: "Pemda A", Status: "failed", FailedStep: "pull"}}})
 
 		// One failure is not the final outcome while another target is still working.
 		setPrimary := func(status string) {
@@ -145,7 +146,7 @@ func TestWebhookFromWorkflow(t *testing.T) {
 			}
 		}
 		setPrimary("running")
-		expectStatus(provider, failed, statusResponse{"running", []releaseTargetStatus{{Name: "primary", Status: "running"}, {Name: "Pemda A", Status: "failed", FailedStep: "pull"}}})
+		expectStatus(provider, failed, statusResponse{"running", []webhooks.TargetStatus{{Name: "primary", Status: "running"}, {Name: "Pemda A", Status: "failed", FailedStep: "pull"}}})
 		setPrimary("success")
 
 		// A retry replaces the failed attempt.
@@ -154,7 +155,7 @@ func TestWebhookFromWorkflow(t *testing.T) {
 			t.Fatalf("retry = %+v, %v", retried, err)
 		}
 		waitAPIDeployment(t, env.db, retried[0].ID)
-		expectStatus(provider, failed, statusResponse{"success", []releaseTargetStatus{{Name: "primary", Status: "success"}, {Name: "Pemda A", Status: "success"}}})
+		expectStatus(provider, failed, statusResponse{"success", []webhooks.TargetStatus{{Name: "primary", Status: "success"}, {Name: "Pemda A", Status: "success"}}})
 
 		statusBody := fmt.Sprintf(`{"release_id":%d}`, id)
 		for name, c := range map[string]struct {

@@ -1,7 +1,7 @@
 # Webhook GitHub & GitLab
 
 **Tujuan:** deploy otomatis saat ada push ke branch yang diikuti target.
-**Kode:** `internal/webhook/`, `internal/api/webhooks.go`
+**Kode:** `internal/webhook/`, `internal/modules/webhooks/`
 
 ## Endpoint
 

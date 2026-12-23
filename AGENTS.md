@@ -49,7 +49,7 @@ Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon ata
 - Fitur baru dibuat di `internal/modules/<fitur>/`: `handler.go` untuk HTTP, `service.go` untuk alur, `rules.go` untuk validasi. Service dan rules tidak boleh mengimpor `net/http` atau `httpx`. Contoh: `internal/modules/projects`.
 - Interface dibuat hanya jika ada lebih dari satu implementasi, seperti `Executor` (`internal/executor`) dan `Provider` domain (`internal/domains/provider.go`). Service memanggil `internal/db` langsung.
 - Operasi host atau Docker untuk sebuah project dipanggil lewat `executor.ForNode(exec, project.NodeID)` (atau `execForNode` di `api` dan `runner`), bukan langsung ke `internal/docker`. Jika terpaksa langsung, batasi dengan `NodeID <= 1`.
-- Method baru di interface `Executor` harus diimplementasikan di `LocalExecutor`, `Resolver`, dan `RemoteExecutor`, ditambah RPC di `protocol.go` dan `client.go`.
+- Method baru di interface `Executor` harus diimplementasikan di `LocalExecutor`, `Resolver`, dan `RemoteExecutor`, ditambah RPC di `protocol.go` dan tabel `rpcMethods` di `rpc.go`.
 - SQL hanya di `internal/db`, selalu pakai placeholder `?`.
 - Jangan ubah file migrasi yang sudah dirilis. Buat file bernomor berikutnya.
 - Build harus tetap `CGO_ENABLED=0`.
