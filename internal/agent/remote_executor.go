@@ -58,6 +58,18 @@ func (e *RemoteExecutor) ListContainers(ctx context.Context, projectSlug string)
 	return out, nil
 }
 
+// ListActiveContainers returns every container that is up on the remote node.
+func (e *RemoteExecutor) ListActiveContainers(ctx context.Context) ([]docker.ContainerInfo, error) {
+	if err := e.ensureHub(); err != nil {
+		return nil, err
+	}
+	var out []docker.ContainerInfo
+	if err := e.hub.Call(ctx, e.nodeID, MethodListActive, nil, &out); err != nil {
+		return nil, explainUnsupported(err)
+	}
+	return out, nil
+}
+
 // ProjectAction executes start/stop/restart/down on the remote node and streams output lines.
 func (e *RemoteExecutor) ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error {
 	if err := e.ensureHub(); err != nil {

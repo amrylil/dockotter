@@ -40,6 +40,8 @@
 **Operasional**
 * **Multi-server:** agent terhubung ke panel lewat WebSocket keluar, termasuk dari belakang NAT.
 * **Domain & SSL otomatis:** Cloudflare Tunnel, Caddy, atau Nginx. Setiap server bisa memakai tunnel sendiri 🆕.
+* **Daftar container aktif** 🆕 di setiap server, termasuk yang tidak dijalankan Dockotter.
+* **Bahasa Indonesia dan Inggris** 🆕 di seluruh panel.
 * **Log langsung:** build, container, dan file aplikasi seperti `storage/logs/laravel.log`.
 * **Secret terenkripsi** dengan AES-256-GCM: env var, token Git, dan password registry.
 * **Pemilih folder** di form project, lengkap dengan deteksi file Compose.

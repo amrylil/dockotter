@@ -72,6 +72,7 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 
 		r.Get("/api/auth/me", s.handleMe)
 		r.Get("/api/host/metrics", s.handleHostMetrics)
+		r.Get("/api/containers", s.handleListContainers)
 		r.Get("/api/fs/dirs", s.handleListDirs)
 		r.Post("/api/fs/dirs", s.handleCreateDir)
 		r.Get("/api/nodes", s.handleListNodes)

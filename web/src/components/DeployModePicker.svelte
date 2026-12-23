@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
+  import { tr, type MessageKey } from '../lib/i18n.svelte';
   import type { DeployMode } from '../lib/types';
 
   interface Props {
@@ -8,7 +9,7 @@
 
   let { value = $bindable() }: Props = $props();
 
-  const modes: { id: DeployMode; title: string; desc: string; icon: IconName }[] = [
+  const modes: { id: DeployMode; title: MessageKey; desc: MessageKey; icon: IconName }[] = [
     { id: 'build', title: 'Build from git', desc: 'Dockotter builds the image from your repository.', icon: 'code-branch' },
     { id: 'pull', title: 'Pull from registry', desc: 'Uses an image built elsewhere, such as by GitHub Actions.', icon: 'download' },
     { id: 'upload', title: 'Upload tarball', desc: 'You upload an image exported with docker save.', icon: 'cloud-arrow-up' },
@@ -16,7 +17,7 @@
 </script>
 
 <fieldset>
-  <legend class="mb-2 text-sm font-medium text-heading">Deployment mode</legend>
+  <legend class="mb-2 text-sm font-medium text-heading">{tr('Deployment mode')}</legend>
   <ul class="grid gap-3 md:grid-cols-3">
     {#each modes as mode (mode.id)}
       <li>
@@ -38,8 +39,8 @@
         >
           <Icon name={mode.icon} class="w-6 h-6 {value === mode.id ? 'text-fg-brand-strong' : ''}" />
           <span>
-            <span class="block text-sm font-semibold text-heading">{mode.title}</span>
-            <span class="mt-1 block text-sm">{mode.desc}</span>
+            <span class="block text-sm font-semibold text-heading">{tr(mode.title)}</span>
+            <span class="mt-1 block text-sm">{tr(mode.desc)}</span>
           </span>
         </label>
       </li>

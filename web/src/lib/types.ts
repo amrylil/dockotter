@@ -62,6 +62,12 @@ export interface ContainerInfo {
   created_at: string;
 }
 
+/** A container that is up on a node, whether or not Dockotter runs it. */
+export interface ActiveContainer extends ContainerInfo {
+  compose_project?: string;
+  project: { id: number; name: string } | null;
+}
+
 export interface ContainerSummary {
   total: number;
   running: number;

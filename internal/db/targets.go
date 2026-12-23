@@ -100,6 +100,36 @@ func ListTargets(ctx context.Context, database *sql.DB, projectID int64) ([]Targ
 	return targets, nil
 }
 
+// StackOwner is the project that a Compose stack belongs to.
+type StackOwner struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// StackOwners maps the Compose names used on a node to their projects.
+func StackOwners(ctx context.Context, database *sql.DB, nodeID int64) (map[string]StackOwner, error) {
+	rows, err := database.QueryContext(ctx,
+		`SELECT t.compose_name, p.id, p.name FROM targets t JOIN projects p ON p.id = t.project_id WHERE t.node_id = ?`, nodeID)
+	if err != nil {
+		return nil, fmt.Errorf("list stack owners: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	owners := make(map[string]StackOwner)
+	for rows.Next() {
+		var stack string
+		var owner StackOwner
+		if err := rows.Scan(&stack, &owner.ID, &owner.Name); err != nil {
+			return nil, fmt.Errorf("scan stack owner: %w", err)
+		}
+		owners[stack] = owner
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate stack owners: %w", err)
+	}
+	return owners, nil
+}
+
 // GetTargetByID returns a target or ErrNotFound.
 func GetTargetByID(ctx context.Context, database *sql.DB, id int64) (*Target, error) {
 	t, err := scanTarget(database.QueryRowContext(ctx, targetSelect+` WHERE id = ?`, id))

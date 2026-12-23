@@ -2,6 +2,7 @@
   import DeploymentPipeline from '../components/DeploymentPipeline.svelte';
   import TerminalLogViewer from '../components/TerminalLogViewer.svelte';
   import { api } from '../lib/api';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import { SSEStream } from '../lib/sse.svelte';
   import type { Deployment, LogEvent, Project } from '../lib/types';
@@ -74,7 +75,7 @@
         }
       })
       .catch((err) => {
-        loadError = err instanceof Error ? err.message : 'Failed to load log targets';
+        loadError = err instanceof Error ? err.message : tr('Failed to load log targets');
       });
   });
 
@@ -160,14 +161,14 @@
 
 <div class="space-y-5">
   <div class="space-y-1">
-    <h1>{project ? `Logs: ${project.name}` : 'Unified logs'}</h1>
+    <h1>{project ? `Logs: ${project.name}` : tr('Unified logs')}</h1>
     <p class="text-sm text-body">
-      Real-time Server-Sent Events stream for builds, containers, and application files.
+      {tr('Real-time Server-Sent Events stream for builds, containers, and application files.')}
     </p>
   </div>
 
   <!-- Cloudflare-style underline tab bar -->
-  <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label="Log source tabs">
+  <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label={tr('Log source tabs')}>
     <button
       type="button"
       role="tab"
@@ -175,7 +176,7 @@
       onclick={() => switchTab('build')}
       class={tabCls(tab === 'build')}
     >
-      Build logs
+      {tr('Build logs')}
     </button>
     <button
       type="button"
@@ -184,7 +185,7 @@
       onclick={() => switchTab('container')}
       class={tabCls(tab === 'container')}
     >
-      Container logs
+      {tr('Container logs')}
     </button>
     <button
       type="button"
@@ -193,7 +194,7 @@
       onclick={() => switchTab('applog')}
       class={tabCls(tab === 'applog')}
     >
-      App logs
+      {tr('App logs')}
     </button>
   </div>
 
@@ -207,12 +208,12 @@
   <div class="{card} flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
     {#if tab === 'build'}
       <div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
-        <span class="font-medium text-body">Deployment</span>
+        <span class="font-medium text-body">{tr('Deployment')}</span>
         {#if deployments.length === 0}
-          <span class="text-body-subtle">No deployments recorded yet.</span>
+          <span class="text-body-subtle">{tr('No deployments recorded yet.')}</span>
         {:else}
           <select
-            aria-label="Deployment"
+            aria-label={tr('Deployment')}
             value={selectedDepId}
             onchange={(e) => {
               selectedDepId = e.currentTarget.value;
@@ -222,7 +223,7 @@
           >
             {#each deployments as d (d.id)}
               <option value={String(d.id)}>
-                #{d.id}{d.kind === 'build' ? ' Build' : ''}{d.kind === 'migrate' ? ' Migration' : ''}{d.kind !== 'build' && multiTarget ? ` ${d.target_name ?? 'Deleted target'}` : ''} ({d.trigger_type} / {d.status}{d.commit_hash ? ` / ${d.commit_hash.slice(0, 7)}` : ''})
+                #{d.id}{d.kind === 'build' ? ` ${tr('Build')}` : ''}{d.kind === 'migrate' ? ` ${tr('Migration')}` : ''}{d.kind !== 'build' && multiTarget ? ` ${d.target_name ?? tr('Deleted target')}` : ''} ({d.trigger_type} / {d.status}{d.commit_hash ? ` / ${d.commit_hash.slice(0, 7)}` : ''})
               </option>
             {/each}
           </select>
@@ -230,12 +231,12 @@
       </div>
     {:else if tab === 'container'}
       <div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
-        <span class="font-medium text-body">Container target</span>
+        <span class="font-medium text-body">{tr('Container target')}</span>
         {#if !project?.containers || project.containers.length === 0}
-          <span class="text-body-subtle">No containers found for this project.</span>
+          <span class="text-body-subtle">{tr('No containers found for this project.')}</span>
         {:else}
           <select
-            aria-label="Container target"
+            aria-label={tr('Container target')}
             value={selectedContainerId}
             onchange={(e) => {
               selectedContainerId = e.currentTarget.value;
@@ -253,17 +254,17 @@
       </div>
     {:else}
       <div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
-        <span class="font-medium text-body">Application log path</span>
+        <span class="font-medium text-body">{tr('Application log path')}</span>
         {#if project?.custom_log_path}
           <code class="font-mono text-sm text-heading">{project.custom_log_path}</code>
           <span class="text-sm text-body">
-            Parser: <strong class="font-mono text-heading">{project.log_parser_type}</strong>
+            {tr('Parser:')} <strong class="font-mono text-heading">{project.log_parser_type}</strong>
           </span>
         {:else}
           <span class="text-fg-warning">
-            Custom log path is not configured.
+            {tr('Custom log path is not configured.')}
             <a href="/projects/{projectId}/settings" onclick={goSettings} class="underline font-medium hover:text-heading">
-              Configure in Settings
+              {tr('Configure in Settings')}
             </a>
           </span>
         {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { slugify } from '../lib/format';
+  import { tr, type MessageKey } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import type { MigrateMode, NodeInfo, Project, Target } from '../lib/types';
   import { alert, btn, card, inputField, selectField } from '../lib/ui';
@@ -39,7 +40,7 @@
   let testingId = $state<number | null>(null);
   let tunnelResults = $state<Record<number, { ok: boolean; message: string }>>({});
 
-  const migrateLabels: Record<MigrateMode, string> = {
+  const migrateLabels: Record<MigrateMode, MessageKey> = {
     off: 'Off',
     manual: 'Manual, with the Run migration button',
     auto: 'Automatic, before each new version starts',
@@ -67,7 +68,7 @@
         nodes = nodeRes.nodes ?? [];
       })
       .catch((err) => {
-        if (active) error = err instanceof Error ? err.message : 'Failed to load targets';
+        if (active) error = err instanceof Error ? err.message : tr('Failed to load targets');
       })
       .finally(() => {
         if (active) loading = false;
@@ -150,7 +151,7 @@
       tunnelResults = {};
       editing = null;
     } catch (err) {
-      formError = err instanceof Error ? err.message : 'Failed to save target';
+      formError = err instanceof Error ? err.message : tr('Failed to save target');
     } finally {
       saving = false;
     }
@@ -164,7 +165,7 @@
       targets = targets.filter((x) => x.id !== t.id);
       if (editing !== null && editing !== 'new' && editing.id === t.id) editing = null;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to delete target';
+      error = err instanceof Error ? err.message : tr('Failed to delete target');
     } finally {
       deleting = false;
       confirmDeleteId = null;
@@ -177,7 +178,7 @@
     try {
       result = await api.testTargetTunnel(t.id);
     } catch (err) {
-      result = { ok: false, message: err instanceof Error ? err.message : 'Tunnel test failed' };
+      result = { ok: false, message: err instanceof Error ? err.message : tr('Tunnel test failed') };
     }
     tunnelResults = { ...tunnelResults, [t.id]: result };
     testingId = null;
@@ -190,7 +191,7 @@
       const { deployment } = await api.runMigration(t.id);
       router.navigate(`/projects/${projectId}/logs?tab=build&deployment=${deployment.id}`);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to start migration';
+      error = err instanceof Error ? err.message : tr('Failed to start migration');
     } finally {
       migrating = false;
       confirmMigrateId = null;
@@ -217,12 +218,12 @@
   <form onsubmit={handleSubmit} class="p-5 space-y-4 bg-neutral-secondary">
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label class="block space-y-1.5">
-        <span class="block text-sm font-medium text-heading">Name *</span>
-        <input type="text" required bind:value={name} oninput={suggestComposeName} placeholder="Server A" class={inputCls} />
+        <span class="block text-sm font-medium text-heading">{tr('Name *')}</span>
+        <input type="text" required bind:value={name} oninput={suggestComposeName} placeholder={tr('Server A')} class={inputCls} />
       </label>
       {#if !editingPrimary}
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Node</span>
+          <span class="block text-sm font-medium text-heading">{tr('Node')}</span>
           <select bind:value={nodeId} onchange={suggestComposeName} class="{selectField} w-full">
             {#each nodes as n (n.id)}
               <option value={n.id}>{n.name} ({n.status})</option>
@@ -230,19 +231,19 @@
           </select>
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Branch</span>
+          <span class="block text-sm font-medium text-heading">{tr('Branch')}</span>
           <input type="text" required bind:value={branch} class="{inputCls} font-mono" />
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Work directory</span>
+          <span class="block text-sm font-medium text-heading">{tr('Work directory')}</span>
           <input type="text" required bind:value={workDir} class="{inputCls} font-mono" />
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Compose file</span>
+          <span class="block text-sm font-medium text-heading">{tr('Compose file')}</span>
           <input type="text" required bind:value={composeFile} class="{inputCls} font-mono" />
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Compose name</span>
+          <span class="block text-sm font-medium text-heading">{tr('Compose name')}</span>
           <input
             type="text"
             required
@@ -253,40 +254,40 @@
         </label>
       {/if}
       <label class="block space-y-1.5">
-        <span class="block text-sm font-medium text-heading">Database migration</span>
+        <span class="block text-sm font-medium text-heading">{tr('Database migration')}</span>
         <select bind:value={migrateMode} class="{selectField} w-full">
           {#each Object.entries(migrateLabels) as [mode, label] (mode)}
-            <option value={mode}>{label}</option>
+            <option value={mode}>{tr(label)}</option>
           {/each}
         </select>
       </label>
       <label class="block space-y-1.5 sm:col-start-1">
-        <span class="block text-sm font-medium text-heading">Cloudflare tunnel ID</span>
-        <input type="text" bind:value={tunnelId} placeholder="Optional, UUID of this server's tunnel" class="{inputCls} font-mono" />
+        <span class="block text-sm font-medium text-heading">{tr('Cloudflare tunnel ID')}</span>
+        <input type="text" bind:value={tunnelId} placeholder={tr("Optional, UUID of this server's tunnel")} class="{inputCls} font-mono" />
       </label>
       <label class="block space-y-1.5">
-        <span class="block text-sm font-medium text-heading">Cloudflare zone ID</span>
-        <input type="text" bind:value={zoneId} placeholder="Optional, the panel's zone if empty" class="{inputCls} font-mono" />
+        <span class="block text-sm font-medium text-heading">{tr('Cloudflare zone ID')}</span>
+        <input type="text" bind:value={zoneId} placeholder={tr("Optional, the panel's zone if empty")} class="{inputCls} font-mono" />
       </label>
     </div>
     <p class="text-sm text-body">
-      Run cloudflared on the server yourself. Each server needs its own tunnel. After changing either ID, re-sync its domains in
-      <a href="/domains" onclick={(e) => goLink(e, '/domains')} class="font-medium text-fg-brand hover:underline">Domains</a>.
+      {tr('Run cloudflared on the server yourself. Each server needs its own tunnel. After changing either ID, re-sync its domains in')}
+      <a href="/domains" onclick={(e) => goLink(e, '/domains')} class="font-medium text-fg-brand hover:underline">{tr('Domains')}</a>.
     </p>
     {#if migrateMode !== 'off' && !project?.migrate_command}
       <p class="text-sm text-fg-warning">
-        Nothing runs until a migration command is set in
-        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">Settings</a>.
+        {tr('Nothing runs until a migration command is set in')}
+        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">{tr('Settings')}</a>.
       </p>
     {/if}
     {#if editingPrimary}
       <p class="text-sm text-body">
-        The primary target's node, branch, and folder are changed in
-        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium text-fg-brand hover:underline">Settings</a>.
+        {tr("The primary target's node, branch, and folder are changed in")}
+        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium text-fg-brand hover:underline">{tr('Settings')}</a>.
       </p>
     {:else}
       <p class="text-sm text-body">
-        Place the Compose file in the work directory on that server yourself. Two targets on one node need different Compose names and folders.
+        {tr('Place the Compose file in the work directory on that server yourself. Two targets on one node need different Compose names and folders.')}
       </p>
     {/if}
     {#if formError}
@@ -298,43 +299,43 @@
         disabled={saving}
         class={btn('primary', 'sm')}
       >
-        {saving ? 'Saving...' : editing === 'new' ? 'Add target' : 'Save target'}
+        {saving ? tr('Saving...') : editing === 'new' ? tr('Add target') : tr('Save target')}
       </button>
-      <button type="button" onclick={() => (editing = null)} class={buttonCls}>Cancel</button>
+      <button type="button" onclick={() => (editing = null)} class={buttonCls}>{tr('Cancel')}</button>
     </div>
   </form>
 {/snippet}
 
 {#if loading}
-  <div class="p-8 text-sm text-body">Loading targets...</div>
+  <div class="p-8 text-sm text-body">{tr('Loading targets...')}</div>
 {:else if !project}
   <div class="{alert('danger')} px-4 py-3">
-    {error || 'Project not found'}
+    {error || tr('Project not found')}
   </div>
 {:else}
   <div class="space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="space-y-1">
-        <h1>Targets: {project.name}</h1>
-        <p class="text-sm text-body">The servers this project belongs on, and the branch each one follows.</p>
+        <h1>{tr('Targets: {name}', { name: project.name })}</h1>
+        <p class="text-sm text-body">{tr('The servers this project belongs on, and the branch each one follows.')}</p>
       </div>
       <button
         type="button"
         onclick={openNew}
         class={btn('primary')}
       >
-        Add target
+        {tr('Add target')}
       </button>
     </div>
 
     {#if needsRegistry}
       <div class="{alert('warning')} px-4 py-2.5">
-        Several targets follow the same branch, but this project has no registry to send the image through, so a push to that branch is refused. Choose one in
-        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">Settings</a>.
+        {tr('Several targets follow the same branch, but this project has no registry to send the image through, so a push to that branch is refused. Choose one in')}
+        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">{tr('Settings')}</a>.
       </div>
     {:else if project.deploy_mode === 'upload' && targets.length > 1}
       <div class="{alert('warning')} px-4 py-2.5">
-        Uploaded images are only deployed to the primary target.
+        {tr('Uploaded images are only deployed to the primary target.')}
       </div>
     {/if}
     {#if error}
@@ -344,7 +345,7 @@
     {/if}
 
     {#if editing === 'new'}
-      <section aria-label="Add target" class="rounded-base border border-default overflow-hidden">
+      <section aria-label={tr('Add target')} class="rounded-base border border-default overflow-hidden">
         {@render form()}
       </section>
     {/if}
@@ -359,7 +360,7 @@
                 <h2 class="break-words">
                   {t.name}
                   {#if t.is_primary && t.name.toLowerCase() !== 'primary'}
-                    <span class="text-sm font-medium text-body-subtle">primary</span>
+                    <span class="text-sm font-medium text-body-subtle">{tr('primary')}</span>
                   {/if}
                 </h2>
                 <p class="text-sm text-body">
@@ -372,11 +373,11 @@
                   onclick={(e) => goLink(e, `/projects/${projectId}/env?target=${t.id}`)}
                   class={buttonCls}
                 >
-                  Own env values ({t.env_count})
+                  {tr('Own env values ({count})', { count: t.env_count })}
                 </a>
                 {#if t.migrate_mode !== 'off' && project.migrate_command}
-                  <button type="button" onclick={() => (confirmMigrateId = t.id)} aria-label="Run migration on {t.name}" class={buttonCls}>
-                    Run migration
+                  <button type="button" onclick={() => (confirmMigrateId = t.id)} aria-label={tr('Run migration on {name}', { name: t.name })} class={buttonCls}>
+                    {tr('Run migration')}
                   </button>
                 {/if}
                 {#if t.tunnel_id}
@@ -384,38 +385,38 @@
                     type="button"
                     disabled={testingId !== null}
                     onclick={() => void handleTestTunnel(t)}
-                    aria-label="Test tunnel of {t.name}"
+                    aria-label={tr('Test tunnel of {name}', { name: t.name })}
                     class="{buttonCls} disabled:opacity-50"
                   >
-                    {testingId === t.id ? 'Testing...' : 'Test tunnel'}
+                    {testingId === t.id ? tr('Testing...') : tr('Test tunnel')}
                   </button>
                 {/if}
-                <button type="button" onclick={() => openEdit(t)} aria-label="Edit {t.name}" class={buttonCls}>Edit</button>
+                <button type="button" onclick={() => openEdit(t)} aria-label={tr('Edit {name}', { name: t.name })} class={buttonCls}>{tr('Edit')}</button>
                 {#if !t.is_primary}
                   <button
                     type="button"
                     onclick={() => (confirmDeleteId = t.id)}
-                    aria-label="Delete {t.name}"
+                    aria-label={tr('Delete {name}', { name: t.name })}
                     class={btn('danger-soft', 'sm')}
                   >
-                    Delete
+                    {tr('Delete')}
                   </button>
                 {/if}
               </div>
             </div>
 
             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-              {@render field('Branch', t.branch)}
-              {@render field('Work directory', t.work_dir)}
-              {@render field('Compose file', t.compose_file)}
-              {@render field('Compose name', t.compose_name)}
-              {#if t.tunnel_id}{@render field('Cloudflare tunnel', t.tunnel_id)}{/if}
-              {#if t.zone_id}{@render field('Cloudflare zone', t.zone_id)}{/if}
+              {@render field(tr('Branch'), t.branch)}
+              {@render field(tr('Work directory'), t.work_dir)}
+              {@render field(tr('Compose file'), t.compose_file)}
+              {@render field(tr('Compose name'), t.compose_name)}
+              {#if t.tunnel_id}{@render field(tr('Cloudflare tunnel'), t.tunnel_id)}{/if}
+              {#if t.zone_id}{@render field(tr('Cloudflare zone'), t.zone_id)}{/if}
               {#if t.migrate_mode !== 'off'}
                 <div class="min-w-0">
-                  <dt class="text-sm text-body-subtle">Database migration</dt>
+                  <dt class="text-sm text-body-subtle">{tr('Database migration')}</dt>
                   <dd class="text-sm text-heading">
-                    {project.migrate_command ? migrateLabels[t.migrate_mode] : 'No command set in Settings'}
+                    {project.migrate_command ? tr(migrateLabels[t.migrate_mode]) : tr('No command set in Settings')}
                   </dd>
                 </div>
               {/if}
@@ -435,7 +436,7 @@
             {#if confirmMigrateId === t.id}
               <div class="{alert('warning')} flex flex-wrap items-center gap-3 px-4 py-3">
                 <span class="min-w-0 text-sm text-fg-warning break-words">
-                  Run <code class="font-mono">{project.migrate_command}</code> on the database of {t.name}? Dockotter makes no backup and cannot undo it.
+                  {tr('Run')} <code class="font-mono">{project.migrate_command}</code> {tr('on the database of {name}? Dockotter makes no backup and cannot undo it.', { name: t.name })}
                 </span>
                 <button
                   type="button"
@@ -443,15 +444,15 @@
                   onclick={() => void handleMigrate(t)}
                   class={btn('primary', 'sm')}
                 >
-                  {migrating ? 'Starting...' : 'Yes, run it'}
+                  {migrating ? tr('Starting...') : tr('Yes, run it')}
                 </button>
-                <button type="button" onclick={() => (confirmMigrateId = null)} class={buttonCls}>Cancel</button>
+                <button type="button" onclick={() => (confirmMigrateId = null)} class={buttonCls}>{tr('Cancel')}</button>
               </div>
             {/if}
             {#if confirmDeleteId === t.id}
               <div class="{alert('danger')} flex flex-wrap items-center gap-3 px-4 py-3">
                 <span class="text-sm text-fg-danger-strong">
-                  Delete {t.name} and its own env values? Containers and files on the server stay.
+                  {tr('Delete {name} and its own env values? Containers and files on the server stay.', { name: t.name })}
                 </span>
                 <button
                   type="button"
@@ -459,9 +460,9 @@
                   onclick={() => void handleDelete(t)}
                   class={btn('danger', 'sm')}
                 >
-                  {deleting ? 'Deleting...' : 'Yes, delete'}
+                  {deleting ? tr('Deleting...') : tr('Yes, delete')}
                 </button>
-                <button type="button" onclick={() => (confirmDeleteId = null)} class={buttonCls}>Cancel</button>
+                <button type="button" onclick={() => (confirmDeleteId = null)} class={buttonCls}>{tr('Cancel')}</button>
               </div>
             {/if}
           </div>

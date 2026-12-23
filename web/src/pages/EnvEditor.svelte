@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { parseDotEnvText, toDotEnvText } from '../lib/format';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import type { EnvVarItem, Target } from '../lib/types';
   import { alert, btn, card, checkbox, inputField, selectField, tab } from '../lib/ui';
@@ -50,7 +51,7 @@
         if (!active) return;
         targets = targetRes.targets;
         if (scope && !targets.some((t) => String(t.id) === scope)) {
-          throw new Error('This target does not belong to the project');
+          throw new Error(tr('This target does not belong to the project'));
         }
         shared = sharedRes.env_vars ?? [];
         const list = (ownRes ?? sharedRes).env_vars ?? [];
@@ -61,7 +62,7 @@
         if (!active) return;
         // Without the stored values, saving would replace them with an empty list.
         loadFailed = true;
-        error = err instanceof Error ? err.message : 'Failed to load environment variables';
+        error = err instanceof Error ? err.message : tr('Failed to load environment variables');
       })
       .finally(() => {
         if (active) loading = false;
@@ -123,9 +124,9 @@
 
     try {
       const res = targetId ? await api.putTargetEnv(targetId, payloadVars) : await api.putProjectEnv(projectId, payloadVars);
-      notice = `Saved ${res.count} encrypted environment variable(s). Changes apply on next deploy.`;
+      notice = tr('Saved {count} encrypted environment variable(s). Changes apply on next deploy.', { count: res.count });
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to save environment variables';
+      error = err instanceof Error ? err.message : tr('Failed to save environment variables');
     } finally {
       saving = false;
     }
@@ -133,14 +134,14 @@
 </script>
 
 {#if loading}
-  <div class="p-8 text-sm text-body">Loading encrypted env vault...</div>
+  <div class="p-8 text-sm text-body">{tr('Loading encrypted env vault...')}</div>
 {:else}
   <div class="space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="space-y-1">
-        <h1>Environment vault</h1>
+        <h1>{tr('Environment vault')}</h1>
         <p class="text-sm text-body">
-          Stored encrypted with AES-256-GCM and written atomically to <code class="font-mono text-sm text-heading">.env</code> before Compose runs.
+          {tr('Stored encrypted with AES-256-GCM and written atomically to')} <code class="font-mono text-sm text-heading">.env</code> {tr('before Compose runs.')}
         </p>
       </div>
 
@@ -150,31 +151,31 @@
         onclick={handleSave}
         class={btn('primary')}
       >
-        {saving ? 'Saving...' : 'Save variables'}
+        {saving ? tr('Saving...') : tr('Save variables')}
       </button>
     </div>
 
     {#if showScope}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <label for="env-scope" class="text-sm font-medium text-heading">Values for</label>
+        <label for="env-scope" class="text-sm font-medium text-heading">{tr('Values for')}</label>
         <select
           id="env-scope"
           value={targetId}
           onchange={(e) => router.setQuery({ target: e.currentTarget.value })}
           class="{selectField} min-w-0 max-w-full"
         >
-          <option value="">All targets (shared)</option>
+          <option value="">{tr('All targets (shared)')}</option>
           {#each targets as t (t.id)}
-            <option value={String(t.id)}>{t.name} only</option>
+            <option value={String(t.id)}>{tr('{name} only', { name: t.name })}</option>
           {/each}
         </select>
         {#if target}
-          <span class="text-sm text-body">These values replace the shared ones on this target.</span>
+          <span class="text-sm text-body">{tr('These values replace the shared ones on this target.')}</span>
         {/if}
       </div>
     {/if}
 
-    <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label="Env editor mode">
+    <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label={tr('Env editor mode')}>
       <button
         type="button"
         role="tab"
@@ -182,7 +183,7 @@
         onclick={() => switchMode('table')}
         class={tab(mode === 'table')}
       >
-        Key-value table
+        {tr('Key-value table')}
       </button>
       <button
         type="button"
@@ -191,7 +192,7 @@
         onclick={() => switchMode('raw')}
         class={tab(mode === 'raw')}
       >
-        Bulk .env
+        {tr('Bulk .env')}
       </button>
     </div>
 
@@ -212,8 +213,8 @@
           {#if vars.length === 0}
             <div class="p-8 text-center text-sm text-body-subtle">
               {targetId
-                ? 'This target uses the shared values as they are. Add a row to give it its own.'
-                : 'No environment variables configured. Add a row or switch to Bulk .env to paste directly.'}
+                ? tr('This target uses the shared values as they are. Add a row to give it its own.')
+                : tr('No environment variables configured. Add a row or switch to Bulk .env to paste directly.')}
             </div>
           {:else}
             {#each vars as item, idx (idx)}
@@ -240,21 +241,21 @@
                       onclick={() => toggleReveal(idx)}
                       class="{btn('secondary', 'sm')} shrink-0"
                     >
-                      {isMasked ? 'Show' : 'Hide'}
+                      {isMasked ? tr('Show') : tr('Hide')}
                     </button>
                   {/if}
                 </div>
                 <div class="sm:col-span-3 flex items-center justify-between sm:justify-end gap-3">
                   <label class="inline-flex items-center gap-1.5 text-sm text-body cursor-pointer">
                     <input type="checkbox" class={checkbox} bind:checked={item.is_secret} />
-                    Secret
+                    {tr('Secret')}
                   </label>
                   <button
                     type="button"
                     onclick={() => removeRow(idx)}
                     class={btn('danger-soft', 'xs')}
                   >
-                    Remove
+                    {tr('Remove')}
                   </button>
                 </div>
               </div>
@@ -267,25 +268,25 @@
             onclick={addRow}
             class={btn('secondary', 'sm')}
           >
-            Add variable
+            {tr('Add variable')}
           </button>
         </div>
       </section>
 
       {#if inherited.length > 0}
         <section class="{card} overflow-hidden">
-          <h2 class="px-4 py-3 border-b border-default">From the shared values</h2>
+          <h2 class="px-4 py-3 border-b border-default">{tr('From the shared values')}</h2>
           <ul class="divide-y divide-default">
             {#each inherited as item (item.key)}
               <li class="flex items-center justify-between gap-3 px-4 py-2">
                 <span class="min-w-0 truncate font-mono text-sm text-heading">{item.key}</span>
                 <button
                   type="button"
-                  aria-label="Override {item.key}"
+                  aria-label={tr('Override {key}', { key: item.key })}
                   onclick={() => overrideShared(item)}
                   class="{btn('secondary', 'xs')} shrink-0"
                 >
-                  Override
+                  {tr('Override')}
                 </button>
               </li>
             {/each}
@@ -295,7 +296,7 @@
     {:else}
       <section class="{card} p-4 space-y-3">
         <p class="text-sm text-body">
-          Paste standard <code class="font-mono text-heading">KEY=VALUE</code> lines. Comments and quoted values are parsed automatically.
+          {tr('Paste standard')} <code class="font-mono text-heading">KEY=VALUE</code> {tr('lines. Comments and quoted values are parsed automatically.')}
         </p>
         <textarea
           bind:value={rawText}

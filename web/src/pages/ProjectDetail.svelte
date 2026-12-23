@@ -4,6 +4,8 @@
   import StatusPill from '../components/StatusPill.svelte';
   import UploadModal from '../components/UploadModal.svelte';
   import { api } from '../lib/api';
+  import { formatPorts } from '../lib/format';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import type { Deployment, DeployOptions, DomainItem, Project, Release, Target } from '../lib/types';
   import { alert, btn, card, inputField, selectField } from '../lib/ui';
@@ -45,7 +47,7 @@
       targets = targetRes.targets;
       domains = domRes.domains ?? [];
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load project';
+      error = err instanceof Error ? err.message : tr('Failed to load project');
     } finally {
       loading = false;
     }
@@ -85,7 +87,10 @@
       return;
     }
     const count = started.filter((d) => d.kind === 'deploy').length;
-    notice = `Deployment to ${count} ${count === 1 ? 'target' : 'targets'} started. Progress is shown in the deployment history below.`;
+    notice =
+      count === 1
+        ? tr('Deployment started. Progress is shown in the deployment history below.')
+        : tr('Deployment to {count} targets started. Progress is shown in the deployment history below.', { count });
     busyAction = '';
     await loadData(true);
   }
@@ -96,11 +101,11 @@
     error = '';
     notice = '';
     try {
-      const res = await api.projectAction(projectId, action);
-      notice = `Action "${action}" finished (${res.status}).`;
+      await api.projectAction(projectId, action);
+      notice = tr('Action "{action}" finished.', { action });
       await loadData(true);
     } catch (err) {
-      error = err instanceof Error ? err.message : `Failed to ${action} project`;
+      error = err instanceof Error ? err.message : tr('Action "{action}" failed', { action });
     } finally {
       busyAction = '';
     }
@@ -118,7 +123,7 @@
     try {
       await followDeployments((await api.triggerDeploy(projectId, deployOptions())).deployments);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to trigger deploy';
+      error = err instanceof Error ? err.message : tr('Failed to trigger deploy');
       busyAction = '';
     }
   }
@@ -136,7 +141,7 @@
           : await api.rollbackProject(projectId, { deployment_id: to.deployment.id });
       await followDeployments(res.deployments);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Rollback failed';
+      error = err instanceof Error ? err.message : tr('Rollback failed');
       busyAction = '';
     } finally {
       rollbackTo = null;
@@ -150,7 +155,7 @@
     try {
       await followDeployments((await api.retryRelease(release.id)).deployments);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Retry failed';
+      error = err instanceof Error ? err.message : tr('Retry failed');
       busyAction = '';
     }
   }
@@ -162,10 +167,10 @@
 </script>
 
 {#if loading}
-  <div class="p-8 text-sm text-body">Loading project detail...</div>
+  <div class="p-8 text-sm text-body">{tr('Loading project detail...')}</div>
 {:else if !project}
   <div class="{alert('danger')} px-4 py-3">
-    {error || 'Project not found'}
+    {error || tr('Project not found')}
   </div>
 {:else}
   <div class="space-y-6">
@@ -186,25 +191,25 @@
           <input
             type="text"
             bind:value={imageTagInput}
-            placeholder="Optional IMAGE_TAG"
+            placeholder={tr('Optional IMAGE_TAG')}
             class="{inputField} font-mono w-44"
           />
         {/if}
 
         {#if targets.length > 1 && project.deploy_mode !== 'upload'}
           <select
-            aria-label="Deploy to"
+            aria-label={tr('Deploy to')}
             value={deployScope || `branch:${targets[0].branch}`}
             onchange={(e) => (deployScope = e.currentTarget.value)}
             class="{selectField} max-w-[220px]"
           >
-            <optgroup label="Every target of a branch">
+            <optgroup label={tr('Every target of a branch')}>
               {#each branches as b (b)}
                 {@const count = targets.filter((t) => t.branch === b).length}
-                <option value={`branch:${b}`}>{b} ({count} {count === 1 ? 'target' : 'targets'})</option>
+                <option value={`branch:${b}`}>{b} ({count === 1 ? tr('1 target') : tr('{count} targets', { count })})</option>
               {/each}
             </optgroup>
-            <optgroup label="One target">
+            <optgroup label={tr('One target')}>
               {#each targets as t (t.id)}
                 <option value={`target:${t.id}`}>{t.name}</option>
               {/each}
@@ -219,22 +224,22 @@
           class={btn('primary')}
         >
           {#if project.deploy_mode === 'upload'}
-            Upload image
+            {tr('Upload image')}
           {:else if busyAction === 'deploy'}
-            Starting deploy...
+            {tr('Starting deploy...')}
           {:else}
-            Deploy now
+            {tr('Deploy now')}
           {/if}
         </button>
 
-        <div class="{card} inline-flex overflow-hidden divide-x divide-default" role="group" aria-label="Container stack actions">
+        <div class="{card} inline-flex overflow-hidden divide-x divide-default" role="group" aria-label={tr('Container stack actions')}>
           <button
             type="button"
             disabled={busyAction !== ''}
             onclick={() => handleAction('start')}
             class="px-3 py-2 text-sm font-medium text-fg-success-strong hover:bg-success-soft disabled:opacity-45"
           >
-            Start
+            {tr('Start')}
           </button>
           <button
             type="button"
@@ -242,7 +247,7 @@
             onclick={() => handleAction('stop')}
             class="px-3 py-2 text-sm font-medium text-fg-danger-strong hover:bg-danger-soft disabled:opacity-45"
           >
-            Stop
+            {tr('Stop')}
           </button>
           <button
             type="button"
@@ -250,7 +255,7 @@
             onclick={() => handleAction('restart')}
             class="px-3 py-2 text-sm font-medium text-fg-warning hover:bg-warning-soft disabled:opacity-45"
           >
-            Restart
+            {tr('Restart')}
           </button>
         </div>
       </div>
@@ -273,26 +278,26 @@
         <!-- Containers table -->
         <section class="{card} overflow-hidden">
           <div class="px-5 py-3.5 border-b border-default flex items-center justify-between">
-            <h2>Containers</h2>
+            <h2>{tr('Containers')}</h2>
             <span class="text-sm text-body tabular-nums">
-              {project.container_summary?.running ?? 0} running / {project.container_summary?.total ?? 0} total
+              {tr('{running} running / {total} total', { running: project.container_summary?.running ?? 0, total: project.container_summary?.total ?? 0 })}
             </span>
           </div>
 
           {#if !project.containers || project.containers.length === 0}
             <div class="p-6 text-center text-sm text-body-subtle">
-              No containers found for Compose project <span class="font-mono">{project.slug}</span>.
+              {tr('No containers found for Compose project')} <span class="font-mono">{project.slug}</span>.
             </div>
           {:else}
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="border-b border-default bg-neutral-secondary-medium text-sm font-medium text-body">
-                    <th class="px-5 py-2.5">Name</th>
-                    <th class="px-4 py-2.5">Image</th>
-                    <th class="px-4 py-2.5">State</th>
-                    <th class="px-4 py-2.5">Ports</th>
-                    <th class="px-5 py-2.5 text-right">Logs</th>
+                    <th class="px-5 py-2.5">{tr('Name')}</th>
+                    <th class="px-4 py-2.5">{tr('Image')}</th>
+                    <th class="px-4 py-2.5">{tr('State')}</th>
+                    <th class="px-4 py-2.5">{tr('Ports')}</th>
+                    <th class="px-5 py-2.5 text-right">{tr('Logs')}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-default text-sm">
@@ -307,13 +312,7 @@
                         <StatusPill status={c.state} />
                       </td>
                       <td class="px-4 py-3 font-mono text-body tabular-nums">
-                        {c.ports && c.ports.length > 0
-                          ? c.ports
-                              .map((p) =>
-                                p.public_port ? `${p.public_port}->${p.private_port}/${p.type}` : `${p.private_port}/${p.type}`,
-                              )
-                              .join(', ')
-                          : '-'}
+                        {#each formatPorts(c.ports) as port (port)}<div class="whitespace-nowrap">{port}</div>{/each}
                       </td>
                       <td class="px-5 py-3 text-right">
                         <a
@@ -322,7 +321,7 @@
                             goLink(e, `/projects/${project!.id}/logs?tab=container&container=${encodeURIComponent(c.short_id)}`)}
                           class={btn('secondary', 'xs')}
                         >
-                          Logs
+                          {tr('Logs')}
                         </a>
                       </td>
                     </tr>
@@ -339,14 +338,14 @@
         <!-- Quick Links -->
         <section class="{card} overflow-hidden">
           <div class="px-5 py-3 border-b border-default">
-            <h2>Quick actions</h2>
+            <h2>{tr('Quick actions')}</h2>
           </div>
           <div class="divide-y divide-default">
             {#each [
-              { href: `/projects/${project.id}/logs`, title: 'Live logs', desc: 'Build, container, and file logs via SSE' },
-              { href: `/projects/${project.id}/env`, title: 'Environment vault', desc: 'Edit AES-256-GCM encrypted .env keys' },
-              { href: `/domains?project=${project.id}`, title: 'Attach domain', desc: 'Expose app via Cloudflare, Caddy, or Nginx' },
-              { href: `/projects/${project.id}/settings`, title: 'Project settings', desc: 'Webhooks, git source, and target node' },
+              { href: `/projects/${project.id}/logs`, title: tr('Live logs'), desc: tr('Build, container, and file logs via SSE') },
+              { href: `/projects/${project.id}/env`, title: tr('Environment vault'), desc: tr('Edit AES-256-GCM encrypted .env keys') },
+              { href: `/domains?project=${project.id}`, title: tr('Attach domain'), desc: tr('Expose app via Cloudflare, Caddy, or Nginx') },
+              { href: `/projects/${project.id}/settings`, title: tr('Project settings'), desc: tr('Webhooks, git source, and target node') },
             ] as link (link.href)}
               <a
                 href={link.href}
@@ -366,17 +365,17 @@
         <!-- Attached Domains -->
         <section class="{card} overflow-hidden">
           <div class="px-5 py-3 border-b border-default flex items-center justify-between">
-            <h2>Attached domains</h2>
+            <h2>{tr('Attached domains')}</h2>
             <a
               href="/domains?project={project.id}"
               onclick={(e) => goLink(e, `/domains?project=${project!.id}`)}
               class="text-sm font-medium text-fg-brand hover:underline"
             >
-              Manage
+              {tr('Manage')}
             </a>
           </div>
           {#if domains.length === 0}
-            <div class="p-5 text-sm text-body-subtle">No domains attached yet.</div>
+            <div class="p-5 text-sm text-body-subtle">{tr('No domains attached yet.')}</div>
           {:else}
             <div class="divide-y divide-default">
               {#each domains as d (d.id)}
@@ -405,7 +404,7 @@
         <!-- Stack Configuration -->
         <section class="{card} overflow-hidden">
           <div class="px-5 py-3 border-b border-default">
-            <h2>Stack details</h2>
+            <h2>{tr('Stack details')}</h2>
           </div>
           <dl class="divide-y divide-default text-sm">
             <div class="px-5 py-2.5 flex items-center justify-between gap-2">
@@ -413,19 +412,19 @@
               <dd class="font-mono text-heading">{project.slug}</dd>
             </div>
             <div class="px-5 py-2.5 flex items-center justify-between gap-2">
-              <dt class="text-body">Deploy mode</dt>
+              <dt class="text-body">{tr('Deploy mode')}</dt>
               <dd class="font-mono text-heading">{project.deploy_mode}</dd>
             </div>
             <div class="px-5 py-2.5 flex items-center justify-between gap-2">
-              <dt class="text-body">Node ID</dt>
+              <dt class="text-body">{tr('Node ID')}</dt>
               <dd class="font-mono text-heading tabular-nums">#{project.node_id}</dd>
             </div>
             <div class="px-5 py-2.5 space-y-0.5">
-              <dt class="text-body">Work directory</dt>
+              <dt class="text-body">{tr('Work directory')}</dt>
               <dd class="font-mono text-heading break-all">{project.work_dir}</dd>
             </div>
             <div class="px-5 py-2.5 flex items-center justify-between gap-2">
-              <dt class="text-body">Compose file</dt>
+              <dt class="text-body">{tr('Compose file')}</dt>
               <dd class="font-mono text-heading">{project.compose_file}</dd>
             </div>
           </dl>
@@ -436,12 +435,12 @@
     <!-- Deployments history -->
     <section class="{card} overflow-hidden">
       <div class="px-5 py-3.5 border-b border-default flex items-center justify-between">
-        <h2>Deployment history</h2>
-        <span class="text-sm text-body-subtle tabular-nums">{totalReleases} recorded</span>
+        <h2>{tr('Deployment history')}</h2>
+        <span class="text-sm text-body-subtle tabular-nums">{tr('{count} recorded', { count: totalReleases })}</span>
       </div>
 
       {#if releases.length === 0}
-        <div class="p-6 text-center text-sm text-body-subtle">No deployments recorded yet.</div>
+        <div class="p-6 text-center text-sm text-body-subtle">{tr('No deployments recorded yet.')}</div>
       {:else}
         <DeploymentMatrix
           projectId={project.id}
@@ -479,28 +478,33 @@
         aria-labelledby="rollback-title"
       >
         <div class="{card} w-full max-w-md p-5 space-y-4">
-          <h2 id="rollback-title">Confirm rollback</h2>
+          <h2 id="rollback-title">{tr('Confirm rollback')}</h2>
           <p class="text-sm text-body">
-            Roll back
             {#if 'release' in rollbackTo}
-              <strong class="text-heading">{rollbackTo.release.rollback_count} targets</strong>
-              of {project.name} to the version of this release
+              {tr('Roll back {count} targets of {project} to the version of this release?', {
+                count: rollbackTo.release.rollback_count,
+                project: project.name,
+              })}
+            {:else if targets.length > 1 && rollbackTo.deployment.target_name}
+              {tr('Roll back {project} on {target} to deployment #{id}?', {
+                project: project.name,
+                target: rollbackTo.deployment.target_name,
+                id: rollbackTo.deployment.id,
+              })}
             {:else}
-              <strong class="text-heading">{project.name}</strong>
-              {#if targets.length > 1 && rollbackTo.deployment.target_name}
-                on <strong class="text-heading">{rollbackTo.deployment.target_name}</strong>
-              {/if}
-              to deployment <span class="font-mono text-heading">#{rollbackTo.deployment.id}</span>
+              {tr('Roll back {project} to deployment #{id}?', { project: project.name, id: rollbackTo.deployment.id })}
             {/if}
-            {#if version}(<span class="font-mono text-fg-brand break-all">{version}</span>){/if}?
           </p>
+          {#if version}
+            <p class="text-sm text-body">{tr('Version')}: <span class="font-mono text-fg-brand break-all">{version}</span></p>
+          {/if}
           <div class="flex justify-end gap-2.5">
             <button
               type="button"
               onclick={() => (rollbackTo = null)}
               class={btn('secondary')}
             >
-              Cancel
+              {tr('Cancel')}
             </button>
             <button
               type="button"
@@ -508,7 +512,7 @@
               onclick={confirmRollback}
               class={btn('warning-soft')}
             >
-              {busyAction === 'rollback' ? 'Rolling back...' : 'Confirm rollback'}
+              {busyAction === 'rollback' ? tr('Rolling back...') : tr('Confirm rollback')}
             </button>
           </div>
         </div>

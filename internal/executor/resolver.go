@@ -45,6 +45,10 @@ func (r *Resolver) ListContainers(ctx context.Context, projectSlug string) ([]do
 	return r.local.ListContainers(ctx, projectSlug)
 }
 
+func (r *Resolver) ListActiveContainers(ctx context.Context) ([]docker.ContainerInfo, error) {
+	return r.local.ListActiveContainers(ctx)
+}
+
 func (r *Resolver) ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error {
 	return r.local.ProjectAction(ctx, project, action, onLine)
 }

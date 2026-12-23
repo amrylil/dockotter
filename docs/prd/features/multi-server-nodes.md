@@ -1,7 +1,7 @@
 # Multi-Server & Metrik Host
 
 **Tujuan:** mengelola project di beberapa mesin dari satu panel, termasuk mesin di belakang NAT.
-**Kode:** `internal/agent/`, `internal/executor/`, `internal/metrics/`, `internal/api/nodes.go`, `metrics.go`, `internal/db/nodes.go`, `web/src/pages/Nodes.svelte`
+**Kode:** `internal/agent/`, `internal/executor/`, `internal/metrics/`, `internal/api/nodes.go`, `metrics.go`, `containers.go`, `internal/db/nodes.go`, `web/src/pages/Nodes.svelte`
 
 ## Endpoint
 
@@ -12,6 +12,7 @@
 | DELETE | `/api/nodes/{id}` | Hapus node |
 | GET | `/api/nodes/{id}/metrics` | Metrik node |
 | GET | `/api/host/metrics?node_id=` | Metrik host, default lokal |
+| GET | `/api/containers?node_id=` | Semua container yang aktif di node, default lokal |
 | GET | `/ws/agent` | Koneksi agent (Bearer token) |
 
 ## Cara kerja
@@ -36,6 +37,7 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 - Koneksi baru untuk node yang sama menggantikan koneksi lama.
 - Tarball dikirim ke agent dalam potongan 256 KB (base64).
 - Metrik di-cache 1,5 detik.
+- Daftar container aktif setara `docker ps`: termasuk container di luar Dockotter, tanpa yang sudah berhenti. `project` berisi `id` dan `name` jika nama Compose-nya dipakai target di node itu, selain itu `null`. Daftar ini hanya untuk dilihat; dashboard memuat ulang tiap 10 detik.
 - Node lokal (`id=1`) tidak bisa dihapus dan tidak punya token. Node yang masih dipakai project tidak bisa dihapus (409).
 
 ## Keamanan
@@ -51,7 +53,7 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 ## Kriteria penerimaan
 
 - Agent dengan token salah ditolak dengan 401.
-- Metrik node yang offline mengembalikan 503.
+- Metrik dan daftar container node yang offline mengembalikan 503. Begitu juga daftar container jika Docker tidak tersedia atau agent-nya terlalu lama.
 - Setelah koneksi putus, agent tersambung kembali tanpa campur tangan.
 
 **Test:** `TestAgentInstallHint`, `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`

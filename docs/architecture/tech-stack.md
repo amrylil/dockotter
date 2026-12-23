@@ -78,6 +78,8 @@ Browser → chi middleware → requireAuth → handler (internal/api)
 - Isi halaman selebar layar, tanpa `max-w-*`. Agar input tidak terlalu panjang, bagi isinya ke kolom (`xl:grid-cols-2` atau `xl:grid-cols-3`). `max-w-*` hanya untuk dialog, kartu login, dan sel tabel.
 - Teks biru di atas latar biru muda (`bg-brand-softer`) memakai `text-fg-brand-strong`; `text-fg-brand` kurang kontras di mode gelap.
 - Komponen interaktif Flowbite diimpor satu per satu (`flowbite/lib/esm/components/drawer`), dibuat di dalam `$effect`, dan dilepas di cleanup-nya.
+- Teks UI lewat `tr()` dari `src/lib/i18n.svelte.ts`, dengan teks Inggris sebagai kunci. Panggil saat ditampilkan, bukan di konstanta, supaya ikut berganti bahasa; di konstanta pakai tipe `MessageKey`. Bagian yang berubah memakai `{nama}`, misalnya `tr('Updated {time}', { time })`.
+- Pesan error API tetap Inggris. Yang umum diterjemahkan di `serverMessages` (`src/lib/locales/id.ts`) dengan teks yang persis sama, jadi ubah keduanya bersamaan.
 - Bersihkan timer dan `EventSource` pada fungsi cleanup `$effect`.
 
 ## Konfigurasi

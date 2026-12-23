@@ -3,7 +3,9 @@
   import Drawer from 'flowbite/lib/esm/components/drawer';
   import BrandMark from './BrandMark.svelte';
   import Icon, { type IconName } from './Icon.svelte';
+  import LanguageSwitch from './LanguageSwitch.svelte';
   import { api } from '../lib/api';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import { theme } from '../lib/theme.svelte';
   import type { HealthInfo, Project, User } from '../lib/types';
@@ -112,7 +114,7 @@
     projectMatch ? projectsList.find((p) => String(p.id) === projectMatch.id) ?? null : null,
   );
 
-  let projectName = $derived(activeProject?.name ?? (projectMatch ? `Project #${projectMatch.id}` : ''));
+  let projectName = $derived(activeProject?.name ?? (projectMatch ? `${tr('Project')} #${projectMatch.id}` : ''));
 
   let navItems = $derived.by((): NavItem[] => {
     const path = router.pathname;
@@ -120,24 +122,24 @@
       const base = `/projects/${projectMatch.id}`;
       const sub = projectMatch.subpage;
       return [
-        { label: 'Overview', href: base, icon: 'chart-pie', active: sub === 'detail' },
-        { label: 'Live logs', href: `${base}/logs`, icon: 'terminal', active: sub === 'logs' },
-        { label: 'Targets', href: `${base}/targets`, icon: 'share-nodes', active: sub === 'targets' },
-        { label: 'Env vault', href: `${base}/env`, icon: 'lock', active: sub === 'env' },
-        { label: 'Settings', href: `${base}/settings`, icon: 'cog', active: sub === 'settings' },
-        { label: 'Domains', href: `/domains?project=${projectMatch.id}`, icon: 'globe', active: false },
+        { label: tr('Overview'), href: base, icon: 'chart-pie', active: sub === 'detail' },
+        { label: tr('Live logs'), href: `${base}/logs`, icon: 'terminal', active: sub === 'logs' },
+        { label: tr('Targets'), href: `${base}/targets`, icon: 'share-nodes', active: sub === 'targets' },
+        { label: tr('Env vault'), href: `${base}/env`, icon: 'lock', active: sub === 'env' },
+        { label: tr('Settings'), href: `${base}/settings`, icon: 'cog', active: sub === 'settings' },
+        { label: tr('Domains'), href: `/domains?project=${projectMatch.id}`, icon: 'globe', active: false },
       ];
     }
     return [
-      { label: 'Overview', href: '/', icon: 'chart-pie', active: path === '/' || path === '' },
-      { label: 'Cluster nodes', href: '/nodes', icon: 'server', active: path.startsWith('/nodes') },
-      { label: 'Registries', href: '/registries', icon: 'database', active: path.startsWith('/registries') },
-      { label: 'Domains & SSL', href: '/domains', icon: 'globe', active: path.startsWith('/domains') },
-      { label: 'Add a project', href: '/projects/new', icon: 'circle-plus', active: path === '/projects/new' },
+      { label: tr('Overview'), href: '/', icon: 'chart-pie', active: path === '/' || path === '' },
+      { label: tr('Cluster nodes'), href: '/nodes', icon: 'server', active: path.startsWith('/nodes') },
+      { label: tr('Registries'), href: '/registries', icon: 'database', active: path.startsWith('/registries') },
+      { label: tr('Domains & SSL'), href: '/domains', icon: 'globe', active: path.startsWith('/domains') },
+      { label: tr('Add a project'), href: '/projects/new', icon: 'circle-plus', active: path === '/projects/new' },
     ];
   });
 
-  let pageTitle = $derived(navItems.find((item) => item.active)?.label ?? 'Overview');
+  let pageTitle = $derived(navItems.find((item) => item.active)?.label ?? tr('Overview'));
 
   interface JumpItem {
     label: string;
@@ -148,11 +150,11 @@
   let jumpResults = $derived.by(() => {
     const q = jumpQuery.trim().toLowerCase();
     const baseRoutes: JumpItem[] = [
-      { label: 'Overview', hint: 'Account Home', path: '/' },
-      { label: 'Cluster nodes', hint: 'Hosts & WebSocket agents', path: '/nodes' },
-      { label: 'Registries', hint: 'GHCR, Docker Hub, custom', path: '/registries' },
-      { label: 'Domains & SSL', hint: 'Cloudflare, Caddy, Nginx', path: '/domains' },
-      { label: 'Add a project', hint: 'Create Compose stack', path: '/projects/new' },
+      { label: tr('Overview'), hint: tr('Account Home'), path: '/' },
+      { label: tr('Cluster nodes'), hint: tr('Hosts & WebSocket agents'), path: '/nodes' },
+      { label: tr('Registries'), hint: tr('GHCR, Docker Hub, custom'), path: '/registries' },
+      { label: tr('Domains & SSL'), hint: tr('Cloudflare, Caddy, Nginx'), path: '/domains' },
+      { label: tr('Add a project'), hint: tr('Create Compose stack'), path: '/projects/new' },
     ];
     const projRoutes: JumpItem[] = projectsList.map((p) => ({
       label: p.name,
@@ -222,7 +224,7 @@
   id="default-sidebar"
   data-collapsed={collapsed || undefined}
   class="group/sidebar fixed top-0 left-0 z-40 w-64 h-full transition-transform -translate-x-full sm:translate-x-0 sm:data-collapsed:w-16"
-  aria-label="Sidebar"
+  aria-label={tr('Sidebar')}
 >
   <div class="flex h-full flex-col px-3 py-4 overflow-y-auto bg-neutral-primary-soft border-e border-default">
     <div class="mb-5 flex items-center justify-between">
@@ -235,16 +237,16 @@
         <span class="ms-2.5 font-brand text-lg font-bold tracking-[-0.03em] text-heading sm:group-data-collapsed/sidebar:sr-only">Dockotter</span>
       </a>
       <button type="button" onclick={closeDrawer} class="{iconButtonCls} sm:hidden">
-        <span class="sr-only">Close sidebar</span>
+        <span class="sr-only">{tr('Close sidebar')}</span>
         <Icon name="close" />
       </button>
     </div>
 
     {#if projectMatch}
       <div class="mb-4 border-b border-default pb-4">
-        <a href="/" onclick={(e) => go(e, '/')} title="All projects" class="{itemCls} font-medium text-body">
+        <a href="/" onclick={(e) => go(e, '/')} title={tr('All projects')} class="{itemCls} font-medium text-body">
           <Icon name="arrow-left" class={iconCls} />
-          <span class={labelCls}>All projects</span>
+          <span class={labelCls}>{tr('All projects')}</span>
         </a>
         <div class="mt-3 px-2 sm:group-data-collapsed/sidebar:hidden">
           <div class="truncate font-semibold text-heading">{projectName}</div>
@@ -255,7 +257,7 @@
       </div>
     {/if}
 
-    <nav aria-label={projectMatch ? 'Project navigation' : 'Account navigation'}>
+    <nav aria-label={projectMatch ? tr('Project navigation') : tr('Account navigation')}>
       <ul class="space-y-2 font-medium">
         {#each navItems as item (item.href)}
           <li>
@@ -279,18 +281,18 @@
         <span class="flex h-5 w-5 shrink-0 items-center justify-center">
           <span class="h-2 w-2 rounded-full {health?.status === 'ok' ? 'bg-success' : 'bg-neutral-quaternary-medium'}"></span>
         </span>
-        <span class="{labelCls} flex-1">{health?.status === 'ok' ? 'Online' : 'Checking'}</span>
+        <span class="{labelCls} flex-1">{health?.status === 'ok' ? tr('Online') : tr('Checking')}</span>
         <span class="ms-2 truncate font-mono text-xs sm:group-data-collapsed/sidebar:sr-only">{health?.version ?? 'dev'}</span>
       </div>
       <button
         type="button"
         onclick={() => (collapsed = !collapsed)}
-        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={collapsed ? tr('Expand sidebar') : tr('Collapse sidebar')}
         aria-expanded={!collapsed}
         class="{itemCls} hidden text-body sm:flex"
       >
         <Icon name={collapsed ? 'open-sidebar' : 'close-sidebar'} class={iconCls} />
-        <span class={labelCls}>{collapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>
+        <span class={labelCls}>{collapsed ? tr('Expand sidebar') : tr('Collapse sidebar')}</span>
       </button>
     </div>
   </div>
@@ -306,7 +308,7 @@
       aria-expanded={drawerOpen}
       class="{iconButtonCls} text-heading sm:hidden"
     >
-      <span class="sr-only">Open sidebar</span>
+      <span class="sr-only">{tr('Open sidebar')}</span>
       <Icon name="bars" class="w-6 h-6" />
     </button>
 
@@ -325,7 +327,7 @@
       <input
         type="text"
         role="combobox"
-        aria-label="Quick jump to project or page"
+        aria-label={tr('Quick jump to project or page')}
         aria-autocomplete="list"
         aria-expanded={jumpOpen}
         aria-controls="quick-jump-results"
@@ -342,13 +344,13 @@
         }}
         onblur={() => (jumpFocused = false)}
         onkeydown={handleJumpKey}
-        placeholder="Quick jump..."
+        placeholder={tr('Quick jump...')}
         class="block w-full ps-9 pe-3 py-2 bg-neutral-secondary-medium border border-default-medium text-heading text-sm rounded-base focus:ring-brand focus:border-brand shadow-xs placeholder:text-body"
       />
       <ul
         id="quick-jump-results"
         role="listbox"
-        aria-label="Projects and pages"
+        aria-label={tr('Projects and pages')}
         class="absolute inset-x-0 mt-2 rounded-base border border-default-medium bg-neutral-primary-medium p-2 text-sm font-medium shadow-lg {jumpOpen ? '' : 'hidden'}"
       >
         {#each jumpResults as item, i (item.path)}
@@ -373,18 +375,19 @@
     </div>
 
     <div class="flex shrink-0 items-center gap-2 text-sm">
+      <LanguageSwitch />
       <button
         type="button"
         onclick={() => theme.toggle()}
-        title={theme.isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        title={theme.isDark ? tr('Switch to light mode') : tr('Switch to dark mode')}
         class={iconButtonCls}
       >
-        <span class="sr-only">{theme.isDark ? 'Switch to light mode' : 'Switch to dark mode'}</span>
+        <span class="sr-only">{theme.isDark ? tr('Switch to light mode') : tr('Switch to dark mode')}</span>
         <Icon name={theme.isDark ? 'sun' : 'moon'} />
       </button>
       <span class="hidden font-medium text-heading md:inline">{user.username}</span>
-      <button type="button" onclick={handleLogout} title="Sign out" class={iconButtonCls}>
-        <span class="sr-only">Sign out</span>
+      <button type="button" onclick={handleLogout} title={tr('Sign out')} class={iconButtonCls}>
+        <span class="sr-only">{tr('Sign out')}</span>
         <Icon name="arrow-right-to-bracket" />
       </button>
     </div>

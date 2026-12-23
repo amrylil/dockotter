@@ -1,4 +1,6 @@
+import { tr, trServer } from './i18n.svelte';
 import type {
+  ActiveContainer,
   ContainerInfo,
   ContainerSummary,
   CreateNodeResult,
@@ -72,8 +74,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     }
     const msg =
       typeof data === 'object' && data !== null && 'error' in data && typeof (data as { error: unknown }).error === 'string'
-        ? (data as { error: string }).error
-        : `Request failed with status ${res.status}`;
+        ? trServer((data as { error: string }).error)
+        : tr('Request failed with status {status}', { status: res.status });
     throw new ApiError(res.status, msg, data);
   }
 
@@ -104,6 +106,8 @@ export const api = {
 
   getHostMetrics: (nodeId?: number) =>
     apiFetch<HostMetrics>(nodeId && nodeId > 1 ? `/api/host/metrics?node_id=${nodeId}` : '/api/host/metrics'),
+
+  listContainers: (nodeId = 1) => apiFetch<{ containers: ActiveContainer[] }>(`/api/containers?node_id=${nodeId}`),
 
   listDirs: (path?: string, showHidden = false) => {
     const params = new URLSearchParams();

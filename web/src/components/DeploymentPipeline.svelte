@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatDuration } from '../lib/format';
-  import { stepLabel, stepStatusLabels, stepToneClass } from '../lib/steps';
+  import { tr } from '../lib/i18n.svelte';
+  import { stepLabel, stepStatusLabel, stepToneClass } from '../lib/steps';
   import type { Deployment, DeploymentStep } from '../lib/types';
   import StepIcon from './StepIcon.svelte';
   import { card } from '../lib/ui';
@@ -16,25 +17,25 @@
 
   function detail(step: DeploymentStep): string {
     return step.started_at
-      ? `${stepStatusLabels[step.status]} · ${formatDuration(step.started_at, step.finished_at)}`
-      : stepStatusLabels[step.status];
+      ? `${stepStatusLabel(step.status)} · ${formatDuration(step.started_at, step.finished_at)}`
+      : stepStatusLabel(step.status);
   }
 </script>
 
 <section
-  aria-label="Deployment pipeline"
+  aria-label={tr('Deployment pipeline')}
   class="{card} px-4 py-4 text-sm"
 >
   {#if steps.length === 0}
     <p class="text-body-subtle">
       {#if deployment.status === 'pending'}
-        Waiting for the build or an earlier deployment to finish.
+        {tr('Waiting for the build or an earlier deployment to finish.')}
       {:else if deployment.status === 'running'}
-        Preparing steps...
+        {tr('Preparing steps...')}
       {:else if deployment.status === 'failed' && deployment.release_id}
-        This deployment stopped before its first step. The log below says why.
+        {tr('This deployment stopped before its first step. The log below says why.')}
       {:else}
-        No step details were recorded for this deployment.
+        {tr('No step details were recorded for this deployment.')}
       {/if}
     </p>
   {:else}

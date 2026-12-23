@@ -36,6 +36,13 @@ type stubRemoteHostExec struct {
 func (s *stubRemoteHostExec) ListContainers(context.Context, string) ([]docker.ContainerInfo, error) {
 	return []docker.ContainerInfo{}, nil
 }
+func (s *stubRemoteHostExec) ListActiveContainers(context.Context) ([]docker.ContainerInfo, error) {
+	return []docker.ContainerInfo{{
+		ID: "c1", Name: "remote-stack-web-1", ComposeProject: "remote-stack", State: "running",
+	}, {
+		ID: "c2", Name: "postgres", State: "running",
+	}}, nil
+}
 func (s *stubRemoteHostExec) ProjectAction(context.Context, *db.Project, string, func(string)) error {
 	return nil
 }
@@ -338,6 +345,34 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 	}
 	_ = json.Unmarshal(projRec.Body.Bytes(), &projResp)
 
+	// Active containers include those outside Dockotter, and only name the project on its own node.
+	containersURL := fmt.Sprintf("/api/containers?node_id=%d", nodeID)
+	actRec := env.doRequest(t, http.MethodGet, containersURL, nil, cookie)
+	var actBody struct {
+		Containers []activeContainer `json:"containers"`
+	}
+	if err := json.Unmarshal(actRec.Body.Bytes(), &actBody); err != nil || actRec.Code != http.StatusOK || len(actBody.Containers) != 2 {
+		t.Fatalf("GET %s = %d (%s)", containersURL, actRec.Code, actRec.Body.String())
+	}
+	if p := actBody.Containers[0].Project; p == nil || p.ID != projResp.Project.ID || p.Name != "Remote Stack" {
+		t.Fatalf("project container has owner %+v", p)
+	}
+	if p := actBody.Containers[1].Project; p != nil {
+		t.Fatalf("container outside Dockotter has owner %+v", p)
+	}
+	for url, want := range map[string]int{
+		"/api/containers":             http.StatusServiceUnavailable, // this server has no Docker client
+		"/api/containers?node_id=x":   http.StatusBadRequest,
+		"/api/containers?node_id=999": http.StatusNotFound,
+	} {
+		if rec := env.doRequest(t, http.MethodGet, url, nil, cookie); rec.Code != want {
+			t.Fatalf("GET %s = %d, want %d", url, rec.Code, want)
+		}
+	}
+	if rec := env.doRequest(t, http.MethodGet, "/api/containers", nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("GET /api/containers without a session = %d", rec.Code)
+	}
+
 	if delRec := env.doRequest(t, http.MethodDelete, fmt.Sprintf("/api/nodes/%d", nodeID), nil, cookie); delRec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 deleting in-use node, got %d", delRec.Code)
 	}
@@ -362,6 +397,9 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 	}
 	if hub.IsOnline(nodeID) {
 		t.Fatal("expected node to be offline after token rotation + cancel")
+	}
+	if rec := env.doRequest(t, http.MethodGet, containersURL, nil, cookie); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("containers of an offline node = %d", rec.Code)
 	}
 
 	oldHeaders := http.Header{

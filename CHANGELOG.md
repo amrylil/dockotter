@@ -10,8 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - The Git branch of a `pull` project can be set when creating it and in its settings. Its own server always followed `main` unless the branch was filled in under another mode.
 - The quick jump box can be used with the arrow keys, Enter, and Escape.
+- The overview lists every active Docker container of the panel server or a worker, including those not started by Dockotter. Workers need an agent of this version for it; older agents get a message to update.
+- The panel can be used in English or Indonesian. It starts in the language of the browser, and the ID/EN buttons in the header change it.
+- The sign-in page has a button that shows or hides the password, and its fields are marked for password managers.
 
 ### Changed
+- The sign-in page has a new layout with an animated drawing of a deployment, from push to every server. The animation stays still for people who prefer reduced motion.
 - The panel uses the components and the "modern" theme of Flowbite v5, in dark and light mode, with a full-height sidebar. On phones the sidebar opens as a drawer that keeps the keyboard focus inside and closes with Escape.
 - Pages use the full width of the window, and the Add project form and project settings are arranged in cards, with a summary of the new project and its next steps.
 

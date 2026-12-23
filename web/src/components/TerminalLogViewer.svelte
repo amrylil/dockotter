@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n.svelte';
   import type { SSEStatus } from '../lib/sse.svelte';
   import type { LogEvent } from '../lib/types';
   import { btn, card, inputField } from '../lib/ui';
@@ -97,15 +98,15 @@
   let statusMeta = $derived.by(() => {
     switch (sseStatus) {
       case 'open':
-        return { text: 'Streaming', color: '#34d399' };
+        return { text: tr('Streaming'), color: '#34d399' };
       case 'connecting':
-        return { text: 'Connecting', color: '#fbbf24' };
+        return { text: tr('Connecting'), color: '#fbbf24' };
       case 'error':
-        return { text: 'Disconnected', color: '#f87171' };
+        return { text: tr('Disconnected'), color: '#f87171' };
       case 'closed':
-        return { text: paused ? 'Paused' : 'Completed', color: '#94a3b8' };
+        return { text: paused ? tr('Paused') : tr('Completed'), color: '#94a3b8' };
       default:
-        return { text: 'Idle', color: '#64748b' };
+        return { text: tr('Idle'), color: '#64748b' };
     }
   });
 </script>
@@ -114,7 +115,7 @@
   <!-- Toolbar -->
   <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-default bg-neutral-primary-soft">
     <div class="flex flex-wrap items-center gap-3">
-      <div class="inline-flex rounded-base border border-default bg-neutral-secondary p-0.5" role="group" aria-label="Log severity filter">
+      <div class="inline-flex rounded-base border border-default bg-neutral-secondary p-0.5" role="group" aria-label={tr('Log severity filter')}>
         <button
           type="button"
           onclick={() => onFilterChange('all')}
@@ -122,7 +123,7 @@
             ? 'bg-neutral-primary-soft text-heading shadow-xs'
             : 'text-body hover:text-heading'}"
         >
-          All
+          {tr('All')}
         </button>
         <button
           type="button"
@@ -131,7 +132,7 @@
             ? 'bg-danger-soft text-fg-danger-strong'
             : 'text-body hover:text-heading'}"
         >
-          Errors
+          {tr('Errors')}
         </button>
       </div>
 
@@ -139,7 +140,7 @@
         type="text"
         value={query}
         oninput={(e) => onQueryChange(e.currentTarget.value)}
-        placeholder="Filter lines..."
+        placeholder={tr('Filter lines...')}
         class="{inputField} w-48 sm:w-56"
       />
 
@@ -157,7 +158,7 @@
           ? 'border-brand-subtle bg-brand-softer text-fg-brand-strong'
           : 'border-default bg-neutral-primary-soft text-body hover:text-heading'}"
       >
-        Auto-scroll
+        {tr('Auto-scroll')}
       </button>
 
       <div class="{card} inline-flex overflow-hidden divide-x divide-default">
@@ -166,21 +167,21 @@
           onclick={onTogglePause}
           class="px-2.5 py-1.5 text-sm font-medium text-heading hover:bg-neutral-tertiary"
         >
-          {paused ? 'Resume' : 'Pause'}
+          {paused ? tr('Resume') : tr('Pause')}
         </button>
         <button
           type="button"
           onclick={onReconnect}
           class="px-2.5 py-1.5 text-sm font-medium text-heading hover:bg-neutral-tertiary"
         >
-          Reconnect
+          {tr('Reconnect')}
         </button>
         <button
           type="button"
           onclick={onClear}
           class="px-2.5 py-1.5 text-sm font-medium text-heading hover:bg-neutral-tertiary"
         >
-          Clear
+          {tr('Clear')}
         </button>
       </div>
 
@@ -190,7 +191,7 @@
         disabled={visibleEvents.length === 0}
         class={btn('secondary', 'sm')}
       >
-        Download
+        {tr('Download')}
       </button>
     </div>
   </div>
@@ -202,7 +203,7 @@
   >
     {#if visibleEvents.length === 0}
       <div class="h-full flex items-center justify-center text-[#94a3b8]">
-        No log lines to display{filter === 'error' ? ' matching Errors filter' : ''}.
+        {filter === 'error' ? tr('No errors in the log.') : tr('No log lines to display.')}
       </div>
     {:else}
       {#each visibleEvents as ev, idx (idx)}
@@ -242,7 +243,7 @@
                 onclick={() => toggleExpand(idx)}
                 class="ml-auto shrink-0 rounded bg-[#1e293b] px-2 py-0.5 text-sm text-[#93c5fd] hover:bg-[#334155]"
               >
-                {isExpanded ? 'Hide stack' : 'Stack trace'}
+                {isExpanded ? tr('Hide stack') : tr('Stack trace')}
               </button>
             {/if}
           </div>
@@ -257,7 +258,7 @@
 
   <!-- Footer summary -->
   <div class="flex items-center justify-between px-4 py-2 border-t border-default bg-neutral-primary-soft text-sm text-body tabular-nums">
-    <span>Showing {visibleEvents.length} of {events.length} lines</span>
-    <span>Max buffer: 4,000 lines</span>
+    <span>{tr('Showing {shown} of {total} lines', { shown: visibleEvents.length, total: events.length })}</span>
+    <span>{tr('Max buffer: 4,000 lines')}</span>
   </div>
 </div>

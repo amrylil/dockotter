@@ -47,6 +47,10 @@ func (m *mockAgentExec) ListContainers(_ context.Context, projectSlug string) ([
 	}, nil
 }
 
+func (m *mockAgentExec) ListActiveContainers(context.Context) ([]docker.ContainerInfo, error) {
+	return []docker.ContainerInfo{{ID: "cid-2", Name: "postgres", State: "running"}}, nil
+}
+
 func (m *mockAgentExec) ProjectAction(_ context.Context, project *db.Project, action string, onLine func(string)) error {
 	onLine(fmt.Sprintf("running %s on %s", action, project.Slug))
 	onLine("done")
@@ -218,6 +222,10 @@ func TestHubAndClientRPCStreamingAndReconnect(t *testing.T) {
 	containers, err := remote.ListContainers(ctx, "demo")
 	if err != nil || len(containers) != 1 || containers[0].Name != "demo-web-1" {
 		t.Fatalf("ListContainers failed: containers=%+v err=%v", containers, err)
+	}
+	active, err := remote.ListActiveContainers(ctx)
+	if err != nil || len(active) != 1 || active[0].Name != "postgres" {
+		t.Fatalf("ListActiveContainers failed: containers=%+v err=%v", active, err)
 	}
 	envPath, err := remote.WriteEnvFile(ctx, "/stacks/demo", []docker.EnvPair{{Key: "APP_ENV", Value: "prod"}})
 	if err != nil || envPath != "/stacks/demo/.env-1" {

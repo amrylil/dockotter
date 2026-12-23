@@ -1,4 +1,5 @@
-import type { EnvVarItem } from './types';
+import { language, tr } from './i18n.svelte';
+import type { EnvVarItem, PortBinding } from './types';
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -9,14 +10,14 @@ export function formatBytes(bytes: number): string {
 }
 
 export function formatUptime(seconds: number): string {
-  if (!seconds || seconds < 0) return '0m';
+  if (!seconds || seconds < 0) return tr('{n}m', { n: 0 });
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const parts: string[] = [];
-  if (d > 0) parts.push(`${d}d`);
-  if (h > 0) parts.push(`${h}h`);
-  parts.push(`${m}m`);
+  if (d > 0) parts.push(tr('{n}d', { n: d }));
+  if (h > 0) parts.push(tr('{n}h', { n: h }));
+  parts.push(tr('{n}m', { n: m }));
   return parts.join(' ');
 }
 
@@ -24,7 +25,7 @@ export function formatDateTime(iso?: string): string {
   if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString(language.locale, {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
@@ -40,10 +41,23 @@ export function formatDuration(startIso?: string, endIso?: string): string {
   const end = endIso ? new Date(endIso).getTime() : Date.now();
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return '-';
   const sec = Math.round((end - start) / 1000);
-  if (sec < 60) return `${sec}s`;
+  if (sec < 60) return tr('{n}s', { n: sec });
   const m = Math.floor(sec / 60);
   const s = sec % 60;
-  return `${m}m ${s}s`;
+  return `${tr('{n}m', { n: m })} ${tr('{n}s', { n: s })}`;
+}
+
+/** An image without a name is listed by its full ID, which is shortened here as Docker does. */
+export function formatImage(image: string): string {
+  return image.startsWith('sha256:') ? image.slice(7, 19) : image;
+}
+
+/** Docker lists a published port once for IPv4 and once for IPv6; it is shown once here. */
+export function formatPorts(ports?: PortBinding[]): string[] {
+  const list = (ports ?? []).map((p) =>
+    p.public_port ? `${p.public_port}->${p.private_port}/${p.type}` : `${p.private_port}/${p.type}`,
+  );
+  return list.length ? [...new Set(list)] : ['-'];
 }
 
 export function slugify(name: string): string {

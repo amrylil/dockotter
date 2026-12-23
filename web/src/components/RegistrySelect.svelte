@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from '../lib/api';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import type { Registry } from '../lib/types';
   import { fieldHint, fieldLabel, selectField } from '../lib/ui';
@@ -13,7 +14,7 @@
     noneLabel?: string;
   }
 
-  let { value = $bindable(), host = $bindable(), noneLabel = 'Login for this project only' }: Props = $props();
+  let { value = $bindable(), host = $bindable(), noneLabel }: Props = $props();
 
   let registries = $state<Registry[]>([]);
   let error = $state('');
@@ -22,7 +23,7 @@
     api
       .listRegistries()
       .then((res) => (registries = res.registries))
-      .catch((err) => (error = err instanceof Error ? err.message : 'Failed to load registries'));
+      .catch((err) => (error = err instanceof Error ? err.message : tr('Failed to load registries')));
   });
 
   $effect(() => {
@@ -31,33 +32,33 @@
 </script>
 
 <div>
-  <label for="project-registry" class={fieldLabel}>Registry</label>
+  <label for="project-registry" class={fieldLabel}>{tr('Registry')}</label>
   <select
     id="project-registry"
     value={String(value)}
     onchange={(e) => (value = Number(e.currentTarget.value))}
     class="{selectField} w-full"
   >
-    <option value="0">{noneLabel}</option>
+    <option value="0">{noneLabel ?? tr('Login for this project only')}</option>
     {#each registries as r (r.id)}
       <option value={String(r.id)}>{r.name} ({r.host})</option>
     {/each}
     {#if value !== 0 && !registries.some((r) => r.id === value)}
-      <option value={String(value)}>Registry #{value}</option>
+      <option value={String(value)}>{tr('Registry #{value}', { value })}</option>
     {/if}
   </select>
   <p class={fieldHint}>
     {#if error}
       <span class="text-fg-danger-strong">{error}.</span>
     {/if}
-    Save a registry once and share it between projects in
+    {tr('Save a registry once and share it between projects in')}
     <a
       href="/registries"
       onclick={(e) => {
         e.preventDefault();
         router.navigate('/registries');
       }}
-      class="font-medium text-fg-brand hover:underline">Registries</a
+      class="font-medium text-fg-brand hover:underline">{tr('Registries')}</a
     >.
   </p>
 </div>

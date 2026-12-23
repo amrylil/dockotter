@@ -57,7 +57,8 @@ Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon ata
 - Identifier teknis tetap `dockpilot`: module Go, cookie `dockpilot_session`, header `X-Dockpilot-Version`, env `DOCKPILOT_*`, tag image `dockpilot-<slug>:dep-<id>`, key `dockpilot_theme`. Menggantinya memutus instalasi yang sudah berjalan, jadi jangan diubah tanpa keputusan eksplisit.
 
 **Bahasa**
-- Dokumentasi: Bahasa Indonesia. Kode, komentar, pesan error, teks UI, commit, dan CHANGELOG: Inggris.
+- Dokumentasi: Bahasa Indonesia. Kode, komentar, pesan error, commit, dan CHANGELOG: Inggris.
+- Teks UI ditulis dalam bahasa Inggris lewat `tr('...')`, dengan terjemahan Indonesia di `web/src/lib/locales/id.ts`. Teks tanpa terjemahan gagal di `npm run check`, tetapi teks yang tidak dibungkus `tr` tidak terdeteksi.
 
 ## Alur kerja
 

@@ -29,6 +29,7 @@ const (
 // Executor RPC method names.
 const (
 	MethodListContainers      = "ListContainers"
+	MethodListActive          = "ListActiveContainers"
 	MethodProjectAction       = "ProjectAction"
 	MethodWriteEnvFile        = "WriteEnvFile"
 	MethodComposeBuild        = "ComposeBuild"

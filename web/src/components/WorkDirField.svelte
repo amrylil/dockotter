@@ -1,6 +1,7 @@
 <script lang="ts">
   import DirectoryPickerModal from './DirectoryPickerModal.svelte';
   import Icon from './Icon.svelte';
+  import { tr } from '../lib/i18n.svelte';
   import { btn, fieldHint, fieldLabel, inputField } from '../lib/ui';
 
   interface Props {
@@ -17,7 +18,7 @@
 </script>
 
 <div>
-  <label for="project-work-dir" class={fieldLabel}>Work directory *</label>
+  <label for="project-work-dir" class={fieldLabel}>{tr('Work directory *')}</label>
   <div class="flex">
     <input
       id="project-work-dir"
@@ -30,12 +31,12 @@
     {#if !remote}
       <button type="button" onclick={() => (picking = true)} class="{btn('secondary')} -ms-px shrink-0 rounded-s-none">
         <Icon name="folder-open" class="me-1.5 w-4 h-4" />
-        Browse
+        {tr('Browse')}
       </button>
     {/if}
   </div>
   <span class={fieldHint}>
-    {remote ? 'Folder of the app on that server. Type the path, it cannot be browsed from here.' : 'Folder of the app on this server.'}
+    {remote ? tr('Folder of the app on that server. Type the path, it cannot be browsed from here.') : tr('Folder of the app on this server.')}
   </span>
 </div>
 

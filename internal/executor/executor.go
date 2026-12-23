@@ -31,6 +31,8 @@ type ImageBuilder interface {
 // Executor abstracts host/Docker execution so local and remote agent runners share one contract.
 type Executor interface {
 	ListContainers(ctx context.Context, projectSlug string) ([]docker.ContainerInfo, error)
+	// ListActiveContainers returns every container that is up on the node, including those outside Dockotter.
+	ListActiveContainers(ctx context.Context) ([]docker.ContainerInfo, error)
 	ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error
 	WriteEnvFile(ctx context.Context, workDir string, vars []docker.EnvPair) (string, error)
 	ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error

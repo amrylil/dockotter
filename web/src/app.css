@@ -47,6 +47,11 @@
   }
 }
 
+/* Edge adds its own button to password fields, next to ours. */
+input::-ms-reveal {
+  display: none;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

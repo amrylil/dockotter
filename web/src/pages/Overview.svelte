@@ -1,9 +1,11 @@
 <script lang="ts">
+  import ActiveContainers from '../components/ActiveContainers.svelte';
   import Icon from '../components/Icon.svelte';
   import StatusPill from '../components/StatusPill.svelte';
   import UploadModal from '../components/UploadModal.svelte';
   import { api } from '../lib/api';
   import { formatBytes, formatDateTime, formatUptime } from '../lib/format';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import type { DomainItem, HostMetrics, NodeInfo, Project } from '../lib/types';
   import { alert, btn, card, inputField } from '../lib/ui';
@@ -29,7 +31,7 @@
       nodes = nodeRes.nodes ?? [];
       domains = domRes.domains ?? [];
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load workspace data';
+      error = err instanceof Error ? err.message : tr('Failed to load workspace data');
     } finally {
       loading = false;
     }
@@ -91,7 +93,7 @@
       const res = await api.triggerDeploy(proj.id);
       router.navigate(`/projects/${proj.id}/logs?tab=build&deployment=${res.deployment.id}`);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to trigger deployment';
+      error = err instanceof Error ? err.message : tr('Failed to trigger deployment');
     } finally {
       busyId = null;
     }
@@ -106,9 +108,9 @@
 <div class="space-y-6">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-1">
-      <h1>Overview</h1>
+      <h1>{tr('Overview')}</h1>
       <p class="text-sm text-body">
-        Manage your Docker Compose stacks, host telemetry, and outbound worker nodes.
+        {tr('Manage your Docker Compose stacks, host telemetry, and outbound worker nodes.')}
       </p>
     </div>
     <a
@@ -116,7 +118,7 @@
       onclick={(e) => goLink(e, '/projects/new')}
       class={btn('primary')}
     >
-      Add a project
+      {tr('Add a project')}
     </a>
   </div>
 
@@ -130,17 +132,17 @@
     <!-- Left Primary Workspace (8 cols) -->
     <div class="lg:col-span-8 space-y-6">
       <!-- Host Telemetry Card -->
-      <section aria-label="Host telemetry" class="{card} overflow-hidden">
+      <section aria-label={tr('Host telemetry')} class="{card} overflow-hidden">
         <div class="px-5 py-3 border-b border-default flex items-center justify-between gap-2">
-          <h2>Host telemetry</h2>
+          <h2>{tr('Host telemetry')}</h2>
           <span class="font-mono text-sm text-body-subtle truncate">
-            {metrics ? `${metrics.hostname} (${metrics.arch})` : 'Collecting...'}
+            {metrics ? `${metrics.hostname} (${metrics.arch})` : tr('Collecting...')}
           </span>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-default">
           <div class="p-4 space-y-2">
-            <div class="text-sm text-body">CPU load</div>
+            <div class="text-sm text-body">{tr('CPU load')}</div>
             <div class="text-2xl font-semibold text-heading tabular-nums">
               {metrics ? `${metrics.cpu_percent.toFixed(1)}%` : '-'}
             </div>
@@ -151,12 +153,12 @@
               ></div>
             </div>
             <div class="text-sm text-body-subtle tabular-nums">
-              {metrics ? `${metrics.cpu_cores} cores` : 'Measuring'}
+              {metrics ? tr('{count} cores', { count: metrics.cpu_cores }) : tr('Measuring')}
             </div>
           </div>
 
           <div class="p-4 space-y-2">
-            <div class="text-sm text-body">Memory</div>
+            <div class="text-sm text-body">{tr('Memory')}</div>
             <div class="text-2xl font-semibold text-heading tabular-nums">
               {metrics ? `${metrics.memory.used_percent.toFixed(1)}%` : '-'}
             </div>
@@ -167,12 +169,12 @@
               ></div>
             </div>
             <div class="text-sm text-body-subtle tabular-nums truncate">
-              {metrics ? `${formatBytes(metrics.memory.used_bytes)} / ${formatBytes(metrics.memory.total_bytes)}` : 'Measuring'}
+              {metrics ? `${formatBytes(metrics.memory.used_bytes)} / ${formatBytes(metrics.memory.total_bytes)}` : tr('Measuring')}
             </div>
           </div>
 
           <div class="p-4 space-y-2">
-            <div class="text-sm text-body">Root disk</div>
+            <div class="text-sm text-body">{tr('Root disk')}</div>
             <div class="text-2xl font-semibold text-heading tabular-nums">
               {metrics ? `${metrics.disk_root.used_percent.toFixed(1)}%` : '-'}
             </div>
@@ -183,12 +185,12 @@
               ></div>
             </div>
             <div class="text-sm text-body-subtle tabular-nums truncate">
-              {metrics ? `${formatBytes(metrics.disk_root.used_bytes)} / ${formatBytes(metrics.disk_root.total_bytes)}` : 'Measuring'}
+              {metrics ? `${formatBytes(metrics.disk_root.used_bytes)} / ${formatBytes(metrics.disk_root.total_bytes)}` : tr('Measuring')}
             </div>
           </div>
 
           <div class="p-4 space-y-2">
-            <div class="text-sm text-body">Uptime</div>
+            <div class="text-sm text-body">{tr('Uptime')}</div>
             <div class="text-2xl font-semibold text-heading tabular-nums">
               {metrics ? formatUptime(metrics.uptime_seconds) : '-'}
             </div>
@@ -196,7 +198,7 @@
               <div class="h-full bg-success w-full"></div>
             </div>
             <div class="text-sm text-body-subtle truncate">
-              {metrics ? (metrics.platform || metrics.os) : 'Measuring'}
+              {metrics ? (metrics.platform || metrics.os) : tr('Measuring')}
             </div>
           </div>
         </div>
@@ -206,24 +208,24 @@
       <section class="{card} overflow-hidden">
         <div class="px-5 py-3.5 border-b border-default flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-baseline gap-2">
-            <h2>Projects</h2>
+            <h2>{tr('Projects')}</h2>
             <span class="text-sm text-body-subtle tabular-nums">({projects.length})</span>
           </div>
 
           <input
             type="text"
             bind:value={search}
-            placeholder="Search your projects..."
+            placeholder={tr('Search your projects...')}
             class="{inputField} w-full sm:w-64"
           />
         </div>
 
         {#if loading}
-          <div class="p-8 text-center text-sm text-body">Loading projects...</div>
+          <div class="p-8 text-center text-sm text-body">{tr('Loading projects...')}</div>
         {:else if filtered.length === 0}
           <div class="p-10 text-center space-y-3">
             <p class="text-sm text-body">
-              {projects.length === 0 ? 'No projects added to this server yet.' : 'No projects match your filter.'}
+              {projects.length === 0 ? tr('No projects added to this server yet.') : tr('No projects match your filter.')}
             </p>
             {#if projects.length === 0}
               <a
@@ -231,7 +233,7 @@
                 onclick={(e) => goLink(e, '/projects/new')}
                 class={btn('secondary')}
               >
-                Add your first project
+                {tr('Add your first project')}
               </a>
             {/if}
           </div>
@@ -240,11 +242,11 @@
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="border-b border-default bg-neutral-secondary-medium text-sm font-medium text-body whitespace-nowrap">
-                  <th class="px-5 py-2.5">Project</th>
-                  <th class="px-4 py-2.5">Node &amp; mode</th>
-                  <th class="px-4 py-2.5">Status</th>
-                  <th class="px-4 py-2.5">Containers</th>
-                  <th class="px-5 py-2.5 text-right">Actions</th>
+                  <th class="px-5 py-2.5">{tr('Project')}</th>
+                  <th class="px-4 py-2.5">{tr('Node & mode')}</th>
+                  <th class="px-4 py-2.5">{tr('Status')}</th>
+                  <th class="px-4 py-2.5">{tr('Containers')}</th>
+                  <th class="px-5 py-2.5 text-right">{tr('Actions')}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-default text-sm">
@@ -259,7 +261,7 @@
                         {proj.name}
                       </a>
                       <div class="font-mono text-xs text-body">{proj.slug}</div>
-                      <div class="text-xs text-body-subtle">Updated {formatDateTime(proj.updated_at)}</div>
+                      <div class="text-xs text-body-subtle">{tr('Updated {time}', { time: formatDateTime(proj.updated_at) })}</div>
                     </td>
                     <td class="px-4 py-3.5 text-sm text-body whitespace-nowrap">
                       <div class="font-medium text-heading">
@@ -274,7 +276,7 @@
                       <span class="font-semibold text-heading">
                         {proj.container_summary?.running ?? 0}/{proj.container_summary?.total ?? 0}
                       </span>
-                      up
+                      {tr('up')}
                     </td>
                     <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
                       <button
@@ -284,11 +286,11 @@
                         class={btn('brand-soft', 'xs')}
                       >
                         {#if proj.deploy_mode === 'upload'}
-                          Upload
+                          {tr('Upload')}
                         {:else if busyId === proj.id}
-                          Queueing...
+                          {tr('Queueing...')}
                         {:else}
-                          Deploy
+                          {tr('Deploy')}
                         {/if}
                       </button>
                       <a
@@ -296,7 +298,7 @@
                         onclick={(e) => goLink(e, `/projects/${proj.id}/logs`)}
                         class={btn('secondary', 'xs')}
                       >
-                        Logs
+                        {tr('Logs')}
                       </a>
                     </td>
                   </tr>
@@ -313,13 +315,13 @@
       <!-- Quick Actions -->
       <section class="{card} overflow-hidden">
         <div class="px-5 py-3 border-b border-default">
-          <h2>Quick actions</h2>
+          <h2>{tr('Quick actions')}</h2>
         </div>
         <div class="divide-y divide-default">
           {#each [
-            { href: '/projects/new', title: 'Add a project', desc: 'Configure build, pull, or air-gapped tarball deploy' },
-            { href: '/domains', title: 'Attach a domain', desc: 'Route Cloudflare Tunnel, Caddy, or Nginx HTTPS' },
-            { href: '/nodes', title: 'Register worker node', desc: 'Connect another server via outbound WebSocket' },
+            { href: '/projects/new', title: tr('Add a project'), desc: tr('Configure build, pull, or air-gapped tarball deploy') },
+            { href: '/domains', title: tr('Attach a domain'), desc: tr('Route Cloudflare Tunnel, Caddy, or Nginx HTTPS') },
+            { href: '/nodes', title: tr('Register worker node'), desc: tr('Connect another server via outbound WebSocket') },
           ] as act (act.href)}
             <a
               href={act.href}
@@ -339,33 +341,33 @@
       <!-- Account & Cluster Summary -->
       <section class="{card} overflow-hidden">
         <div class="px-5 py-3 border-b border-default">
-          <h2>Cluster summary</h2>
+          <h2>{tr('Cluster summary')}</h2>
         </div>
         <dl class="divide-y divide-default text-sm">
           <div class="px-5 py-3 flex items-center justify-between gap-2">
-            <dt class="text-body">Managed projects</dt>
+            <dt class="text-body">{tr('Managed projects')}</dt>
             <dd class="font-semibold text-heading tabular-nums">{projects.length}</dd>
           </div>
           <div class="px-5 py-3 flex items-center justify-between gap-2">
-            <dt class="text-body">Online nodes</dt>
+            <dt class="text-body">{tr('Online nodes')}</dt>
             <dd class="font-semibold text-heading tabular-nums">
               {onlineNodesCount} / {nodes.length || 1}
             </dd>
           </div>
           <div class="px-5 py-3 flex items-center justify-between gap-2">
-            <dt class="text-body">Active domains</dt>
+            <dt class="text-body">{tr('Active domains')}</dt>
             <dd class="font-semibold text-heading tabular-nums">
               {activeDomainsCount} / {domains.length}
             </dd>
           </div>
           <div class="px-5 py-3 flex items-center justify-between gap-2">
-            <dt class="text-body">Host OS</dt>
+            <dt class="text-body">{tr('Host OS')}</dt>
             <dd class="font-mono text-heading truncate">
               {metrics ? `${metrics.platform || metrics.os} (${metrics.arch})` : '-'}
             </dd>
           </div>
           <div class="px-5 py-3 flex items-center justify-between gap-2">
-            <dt class="text-body">Data volume</dt>
+            <dt class="text-body">{tr('Data volume')}</dt>
             <dd class="font-mono text-heading tabular-nums">
               {metrics ? `${formatBytes(metrics.disk_data.used_bytes)} / ${formatBytes(metrics.disk_data.total_bytes)}` : '-'}
             </dd>
@@ -374,6 +376,8 @@
       </section>
     </aside>
   </div>
+
+  <ActiveContainers {nodes} />
 
   {#if uploadTarget}
     {@const activeUpload = uploadTarget}

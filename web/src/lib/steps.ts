@@ -1,6 +1,7 @@
+import { tr, type MessageKey } from './i18n.svelte';
 import type { Deployment, DeploymentStep, DeploymentStepStatus } from './types';
 
-const stepLabels: Record<string, string> = {
+const stepLabels: Record<string, MessageKey> = {
   git_sync: 'Git sync',
   git_checkout: 'Git checkout',
   registry_login: 'Registry login',
@@ -16,7 +17,7 @@ const stepLabels: Record<string, string> = {
   verify: 'Verify',
 };
 
-export const stepStatusLabels: Record<DeploymentStepStatus, string> = {
+const stepStatusLabels: Record<DeploymentStepStatus, MessageKey> = {
   pending: 'Waiting',
   running: 'Running',
   success: 'Done',
@@ -35,7 +36,12 @@ const toneClasses: Record<DeploymentStepStatus, string> = {
 };
 
 export function stepLabel(name: string): string {
-  return stepLabels[name] ?? name;
+  const label = stepLabels[name];
+  return label ? tr(label) : name;
+}
+
+export function stepStatusLabel(status: DeploymentStepStatus): string {
+  return tr(stepStatusLabels[status]);
 }
 
 export function stepToneClass(status: DeploymentStepStatus): string {
@@ -50,9 +56,9 @@ function columnOf(stepName: string): string {
 }
 
 export function columnLabel(column: string): string {
-  if (column === 'source') return 'Source';
-  if (column === 'registry_login') return 'Login';
-  if (column === 'env') return 'Env';
+  if (column === 'source') return tr('Source');
+  if (column === 'registry_login') return tr('Login');
+  if (column === 'env') return tr('Env');
   return stepLabel(column);
 }
 

@@ -1,11 +1,12 @@
 <script lang="ts">
   import { api } from '../lib/api';
+  import { tr, type MessageKey } from '../lib/i18n.svelte';
   import type { NodeInfo, Registry, RegistryTestResult } from '../lib/types';
   import { alert, btn, card, inputField, radio, selectField } from '../lib/ui';
 
   type Preset = 'ghcr' | 'dockerhub' | 'custom';
 
-  const presets: { id: Preset; label: string; host: string; tokenHint: string }[] = [
+  const presets: { id: Preset; label: string; host: string; tokenHint: MessageKey }[] = [
     {
       id: 'ghcr',
       label: 'GitHub (GHCR)',
@@ -50,7 +51,7 @@
   let deleting = $state(false);
 
   let existing = $derived(editing !== null && editing !== 'new' ? editing : null);
-  let tokenHint = $derived(presets.find((p) => p.id === preset)!.tokenHint);
+  let tokenHint = $derived(tr(presets.find((p) => p.id === preset)!.tokenHint));
 
   $effect(() => {
     let active = true;
@@ -61,7 +62,7 @@
         nodes = nodeRes.nodes ?? [];
       })
       .catch((err) => {
-        if (active) error = err instanceof Error ? err.message : 'Failed to load registries';
+        if (active) error = err instanceof Error ? err.message : tr('Failed to load registries');
       })
       .finally(() => {
         if (active) loading = false;
@@ -118,7 +119,7 @@
       registries = (await api.listRegistries()).registries;
       editing = null;
     } catch (err) {
-      formError = err instanceof Error ? err.message : 'Failed to save registry';
+      formError = err instanceof Error ? err.message : tr('Failed to save registry');
     } finally {
       saving = false;
     }
@@ -133,7 +134,7 @@
       const res = await api.testRegistry(r.id, nodeId);
       testResults[r.id] = { node, results: res.results };
     } catch (err) {
-      testResults[r.id] = { node, results: [], error: err instanceof Error ? err.message : 'Test failed' };
+      testResults[r.id] = { node, results: [], error: err instanceof Error ? err.message : tr('Test failed') };
     } finally {
       testingId = null;
     }
@@ -147,7 +148,7 @@
       registries = registries.filter((x) => x.id !== r.id);
       if (existing?.id === r.id) editing = null;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to delete registry';
+      error = err instanceof Error ? err.message : tr('Failed to delete registry');
     } finally {
       deleting = false;
       confirmDeleteId = null;
@@ -162,12 +163,12 @@
   <form onsubmit={handleSubmit} autocomplete="off" class="p-5 space-y-5 bg-neutral-secondary">
     {#if !existing}
       <fieldset class="space-y-1.5">
-        <legend class="text-sm font-medium text-heading">Type</legend>
+        <legend class="text-sm font-medium text-heading">{tr('Type')}</legend>
         <div class="flex flex-wrap gap-x-5 gap-y-2">
           {#each presets as p (p.id)}
             <label class="inline-flex items-center gap-1.5 text-sm text-heading cursor-pointer">
               <input type="radio" name="registry-preset" class={radio} checked={preset === p.id} onchange={() => choosePreset(p.id)} />
-              {p.label}
+              {p.id === 'custom' ? tr('Custom') : p.label}
             </label>
           {/each}
         </div>
@@ -176,11 +177,11 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label class="block space-y-1.5">
-        <span class="block text-sm font-medium text-heading">Name *</span>
-        <input type="text" required bind:value={name} placeholder="Company registry" class={inputCls} />
+        <span class="block text-sm font-medium text-heading">{tr('Name *')}</span>
+        <input type="text" required bind:value={name} placeholder={tr('Company registry')} class={inputCls} />
       </label>
       <label class="block space-y-1.5">
-        <span class="block text-sm font-medium text-heading">Host *</span>
+        <span class="block text-sm font-medium text-heading">{tr('Host *')}</span>
         <input
           type="text"
           required
@@ -197,34 +198,34 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
       <fieldset class="space-y-3 min-w-0">
-        <legend class="text-sm font-semibold text-heading">Push login</legend>
-        <p class="text-sm text-body">For uploading images. Stays on this panel.</p>
-        <input type="text" bind:value={pushUser} aria-label="Push username" placeholder="Username" class={inputCls} />
+        <legend class="text-sm font-semibold text-heading">{tr('Push login')}</legend>
+        <p class="text-sm text-body">{tr('For uploading images. Stays on this panel.')}</p>
+        <input type="text" bind:value={pushUser} aria-label={tr('Push username')} placeholder={tr('Username')} class={inputCls} />
         <input
           type="password"
           autocomplete="new-password"
           bind:value={pushToken}
-          aria-label="Push token"
-          placeholder={existing?.has_push_token ? 'Leave empty to keep the token' : 'Token'}
+          aria-label={tr('Push token')}
+          placeholder={existing?.has_push_token ? tr('Leave empty to keep the token') : tr('Token')}
           class={inputCls}
         />
       </fieldset>
       <fieldset class="space-y-3 min-w-0">
-        <legend class="text-sm font-semibold text-heading">Pull login</legend>
-        <p class="text-sm text-body">Sent to the servers you deploy to. Use a read-only token.</p>
-        <input type="text" bind:value={pullUser} aria-label="Pull username" placeholder="Username" class={inputCls} />
+        <legend class="text-sm font-semibold text-heading">{tr('Pull login')}</legend>
+        <p class="text-sm text-body">{tr('Sent to the servers you deploy to. Use a read-only token.')}</p>
+        <input type="text" bind:value={pullUser} aria-label={tr('Pull username')} placeholder={tr('Username')} class={inputCls} />
         <input
           type="password"
           autocomplete="new-password"
           bind:value={pullToken}
-          aria-label="Pull token"
-          placeholder={existing?.has_pull_token ? 'Leave empty to keep the token' : 'Token'}
+          aria-label={tr('Pull token')}
+          placeholder={existing?.has_pull_token ? tr('Leave empty to keep the token') : tr('Token')}
           class={inputCls}
         />
       </fieldset>
     </div>
     {#if existing}
-      <p class="text-sm text-body">Clear a username to remove that login.</p>
+      <p class="text-sm text-body">{tr('Clear a username to remove that login.')}</p>
     {/if}
 
     {#if formError}
@@ -236,9 +237,9 @@
         disabled={saving}
         class={btn('primary', 'sm')}
       >
-        {saving ? 'Saving...' : 'Save registry'}
+        {saving ? tr('Saving...') : tr('Save registry')}
       </button>
-      <button type="button" onclick={() => (editing = null)} class={buttonCls}>Cancel</button>
+      <button type="button" onclick={() => (editing = null)} class={buttonCls}>{tr('Cancel')}</button>
     </div>
   </form>
 {/snippet}
@@ -246,15 +247,15 @@
 <div class="space-y-5">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-1">
-      <h1>Registries</h1>
-      <p class="text-sm text-body">Where your images are stored. Projects choose one of these in their settings.</p>
+      <h1>{tr('Registries')}</h1>
+      <p class="text-sm text-body">{tr('Where your images are stored. Projects choose one of these in their settings.')}</p>
     </div>
     <button
       type="button"
       onclick={() => openForm(null)}
       class={btn('primary')}
     >
-      Add registry
+      {tr('Add registry')}
     </button>
   </div>
 
@@ -265,16 +266,16 @@
   {/if}
 
   {#if editing === 'new'}
-    <section aria-label="Add registry" class="rounded-base border border-default overflow-hidden">
+    <section aria-label={tr('Add registry')} class="rounded-base border border-default overflow-hidden">
       {@render form()}
     </section>
   {/if}
 
   {#if loading}
-    <div class="p-8 text-sm text-body">Loading registries...</div>
+    <div class="p-8 text-sm text-body">{tr('Loading registries...')}</div>
   {:else if registries.length === 0 && editing === null && !error}
     <div class="{card} p-8 text-center text-sm text-body-subtle">
-      No registries yet. Add GHCR, Docker Hub, or your own to use it in your projects.
+      {tr('No registries yet. Add GHCR, Docker Hub, or your own to use it in your projects.')}
     </div>
   {:else}
     <ul class="grid items-start gap-4 xl:grid-cols-2">
@@ -288,38 +289,38 @@
                 <p class="font-mono text-sm text-body break-all">{r.host}</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick={() => openForm(r)} aria-label="Edit {r.name}" class={buttonCls}>Edit</button>
+                <button type="button" onclick={() => openForm(r)} aria-label={tr('Edit {name}', { name: r.name })} class={buttonCls}>{tr('Edit')}</button>
                 <button
                   type="button"
                   onclick={() => (confirmDeleteId = r.id)}
                   disabled={r.project_count > 0}
-                  title={r.project_count > 0 ? 'Still used by projects' : undefined}
-                  aria-label="Delete {r.name}"
+                  title={r.project_count > 0 ? tr('Still used by projects') : undefined}
+                  aria-label={tr('Delete {name}', { name: r.name })}
                   class={btn('danger-soft', 'sm')}
                 >
-                  Delete
+                  {tr('Delete')}
                 </button>
               </div>
             </div>
 
             <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
               <div class="min-w-0">
-                <dt class="text-body-subtle">Push login</dt>
-                <dd class="text-heading break-all">{r.push_user || 'Not set'}</dd>
+                <dt class="text-body-subtle">{tr('Push login')}</dt>
+                <dd class="text-heading break-all">{r.push_user || tr('Not set')}</dd>
               </div>
               <div class="min-w-0">
-                <dt class="text-body-subtle">Pull login</dt>
-                <dd class="text-heading break-all">{r.pull_user || 'Not set'}</dd>
+                <dt class="text-body-subtle">{tr('Pull login')}</dt>
+                <dd class="text-heading break-all">{r.pull_user || tr('Not set')}</dd>
               </div>
               <div>
-                <dt class="text-body-subtle">Used by</dt>
-                <dd class="text-heading">{r.project_count} {r.project_count === 1 ? 'project' : 'projects'}</dd>
+                <dt class="text-body-subtle">{tr('Used by')}</dt>
+                <dd class="text-heading">{r.project_count === 1 ? tr('1 project') : tr('{count} projects', { count: r.project_count })}</dd>
               </div>
             </dl>
 
             <div class="flex flex-wrap items-center gap-2">
               {#if nodes.length > 1 && r.has_pull_token}
-                <label for="test-node-{r.id}" class="text-sm text-body">Test from</label>
+                <label for="test-node-{r.id}" class="text-sm text-body">{tr('Test from')}</label>
                 <select
                   id="test-node-{r.id}"
                   value={String(testNode[r.id] ?? 1)}
@@ -331,8 +332,8 @@
                   {/each}
                 </select>
               {/if}
-              <button type="button" disabled={testingId !== null} onclick={() => void handleTest(r)} aria-label="Test login for {r.name}" class={buttonCls}>
-                {testingId === r.id ? 'Testing...' : 'Test login'}
+              <button type="button" disabled={testingId !== null} onclick={() => void handleTest(r)} aria-label={tr('Test login for {name}', { name: r.name })} class={buttonCls}>
+                {testingId === r.id ? tr('Testing...') : tr('Test login')}
               </button>
             </div>
 
@@ -343,7 +344,7 @@
                 {/if}
                 {#each test.results as result (result.login)}
                   <li class="break-words {result.ok ? 'text-fg-success-strong' : 'text-fg-danger-strong'}">
-                    {result.login === 'push' ? 'Push' : 'Pull'} login from {test.node}: {result.ok ? 'accepted' : `failed. ${result.error}`}
+                    {result.login === 'push' ? tr('Push login') : tr('Pull login')}, {test.node}: {result.ok ? tr('accepted') : `${tr('failed')}. ${result.error}`}
                   </li>
                 {/each}
               </ul>
@@ -351,16 +352,16 @@
 
             {#if confirmDeleteId === r.id}
               <div class="{alert('danger')} flex flex-wrap items-center gap-3 px-4 py-3">
-                <span class="text-sm text-fg-danger-strong">Delete {r.name} and its logins? Images in the registry stay.</span>
+                <span class="text-sm text-fg-danger-strong">{tr('Delete {name} and its logins? Images in the registry stay.', { name: r.name })}</span>
                 <button
                   type="button"
                   disabled={deleting}
                   onclick={() => void handleDelete(r)}
                   class={btn('danger', 'sm')}
                 >
-                  {deleting ? 'Deleting...' : 'Yes, delete'}
+                  {deleting ? tr('Deleting...') : tr('Yes, delete')}
                 </button>
-                <button type="button" onclick={() => (confirmDeleteId = null)} class={buttonCls}>Cancel</button>
+                <button type="button" onclick={() => (confirmDeleteId = null)} class={buttonCls}>{tr('Cancel')}</button>
               </div>
             {/if}
           </div>

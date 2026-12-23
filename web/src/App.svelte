@@ -1,6 +1,7 @@
 <script lang="ts">
   import AdminShell from './components/AdminShell.svelte';
   import { api, setUnauthorizedHandler } from './lib/api';
+  import { tr } from './lib/i18n.svelte';
   import { router } from './lib/router.svelte';
   import type { User } from './lib/types';
   import Domains from './pages/Domains.svelte';
@@ -47,7 +48,7 @@
 
 {#if checkingAuth}
   <div class="min-h-screen flex items-center justify-center bg-neutral-secondary text-sm text-body">
-    Loading Dockotter...
+    {tr('Loading Dockotter...')}
   </div>
 {:else if !user || router.pathname === '/login'}
   <Login onLogin={(u) => (user = u)} />

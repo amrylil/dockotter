@@ -12,15 +12,17 @@ type PortBinding struct {
 
 // ContainerInfo represents live Docker container metadata for a Compose project.
 type ContainerInfo struct {
-	ID        string        `json:"id"`
-	ShortID   string        `json:"short_id"`
-	Name      string        `json:"name"`
-	Service   string        `json:"service"`
-	Image     string        `json:"image"`
-	State     string        `json:"state"`
-	Status    string        `json:"status"`
-	Ports     []PortBinding `json:"ports"`
-	CreatedAt time.Time     `json:"created_at"`
+	ID      string `json:"id"`
+	ShortID string `json:"short_id"`
+	Name    string `json:"name"`
+	// ComposeProject is empty for a container that was not started by Compose.
+	ComposeProject string        `json:"compose_project,omitempty"`
+	Service        string        `json:"service"`
+	Image          string        `json:"image"`
+	State          string        `json:"state"`
+	Status         string        `json:"status"`
+	Ports          []PortBinding `json:"ports"`
+	CreatedAt      time.Time     `json:"created_at"`
 }
 
 // ContainerSummary provides an aggregated count and overall state for a project's containers.

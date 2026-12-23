@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { formatBytes } from '../lib/format';
+  import { tr } from '../lib/i18n.svelte';
   import type { Deployment } from '../lib/types';
   import { alert, btn, card, iconBtn } from '../lib/ui';
 
@@ -41,7 +42,7 @@
     if (!candidate) return;
     const lower = candidate.name.toLowerCase();
     if (!lower.endsWith('.tar') && !lower.endsWith('.tar.gz') && !lower.endsWith('.tgz')) {
-      error = 'File must end with .tar, .tar.gz, or .tgz (exported via docker save).';
+      error = tr('File must end with .tar, .tar.gz, or .tgz (exported via docker save).');
       return;
     }
     file = candidate;
@@ -62,7 +63,7 @@
         totalBytes: file.size,
         chunkIndex: 0,
         totalChunks,
-        stage: 'Initializing chunked upload...',
+        stage: tr('Initializing chunked upload...'),
       };
 
       const initRes = await api.initChunkUpload(projectId, file.name, file.size, totalChunks);
@@ -70,7 +71,7 @@
       let uploaded = 0;
       for (let i = 0; i < totalChunks; i++) {
         if (ctrl.signal.aborted) {
-          throw new DOMException('Upload canceled', 'AbortError');
+          throw new DOMException(tr('Upload canceled'), 'AbortError');
         }
         const start = i * CHUNK_SIZE_BYTES;
         const end = Math.min(file.size, start + CHUNK_SIZE_BYTES);
@@ -81,7 +82,7 @@
           totalBytes: file.size,
           chunkIndex: i + 1,
           totalChunks,
-          stage: `Uploading chunk ${i + 1} of ${totalChunks}...`,
+          stage: tr('Uploading chunk {n} of {total}...', { n: i + 1, total: totalChunks }),
         };
 
         await api.uploadChunk(projectId, initRes.upload_id, i, chunk, ctrl.signal);
@@ -91,23 +92,23 @@
           totalBytes: file.size,
           chunkIndex: i + 1,
           totalChunks,
-          stage: `Uploaded chunk ${i + 1} of ${totalChunks}`,
+          stage: tr('Uploaded chunk {n} of {total}', { n: i + 1, total: totalChunks }),
         };
       }
 
       progress = {
         ...progress,
-        stage: 'Assembling tarball and queueing docker load...',
+        stage: tr('Assembling tarball and queueing docker load...'),
       };
       const completeRes = await api.completeChunkUpload(projectId, initRes.upload_id, ctrl.signal);
       onSuccess(completeRes.deployment);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        error = 'Upload canceled.';
+        error = tr('Upload canceled.');
       } else if (err instanceof Error) {
         error = err.message;
       } else {
-        error = 'Upload failed.';
+        error = tr('Upload failed.');
       }
       uploading = false;
     } finally {
@@ -133,15 +134,15 @@
   <div class="{card} w-full max-w-lg overflow-hidden">
     <div class="flex items-center justify-between px-5 py-4 border-b border-default">
       <div>
-        <h2 id="upload-modal-title">Upload image tarball</h2>
+        <h2 id="upload-modal-title">{tr('Upload image tarball')}</h2>
         <p class="text-sm text-body mt-0.5">
-          {projectName} (50 MiB chunked transfer)
+          {tr('{name} (50 MiB chunked transfer)', { name: projectName })}
         </p>
       </div>
       <button
         type="button"
         onclick={handleCancel}
-        aria-label="Close modal"
+        aria-label={tr('Close modal')}
         class={iconBtn}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -199,10 +200,10 @@
         {:else}
           <div class="space-y-1">
             <div class="text-sm font-medium text-heading">
-              Drop a <span class="font-mono text-fg-brand">.tar</span> or
-              <span class="font-mono text-fg-brand">.tar.gz</span> archive here
+              {tr('Drop a')} <span class="font-mono text-fg-brand">.tar</span> {tr('or')}
+              <span class="font-mono text-fg-brand">.tar.gz</span> {tr('archive here')}
             </div>
-            <div class="text-sm text-body">or click to select from disk</div>
+            <div class="text-sm text-body">{tr('or click to select from disk')}</div>
           </div>
         {/if}
       </div>
@@ -221,7 +222,7 @@
           </div>
           <div class="flex items-center justify-between font-mono text-sm text-body tabular-nums">
             <span>{formatBytes(progress.uploadedBytes)} / {formatBytes(progress.totalBytes)}</span>
-            <span>Chunk {progress.chunkIndex} / {progress.totalChunks}</span>
+            <span>{tr('Chunk {chunkIndex} / {totalChunks}', { chunkIndex: progress.chunkIndex, totalChunks: progress.totalChunks })}</span>
           </div>
         </div>
       {/if}
@@ -233,7 +234,7 @@
       {/if}
 
       <div class="rounded-base border border-default bg-neutral-secondary px-3.5 py-2.5 text-sm text-body">
-        Export tip: <code class="font-mono text-heading">docker save your-image:tag | gzip &gt; app.tar.gz</code>
+        {tr('Export tip:')} <code class="font-mono text-heading">docker save your-image:tag | gzip &gt; app.tar.gz</code>
       </div>
     </div>
 
@@ -243,7 +244,7 @@
         onclick={handleCancel}
         class={btn('secondary')}
       >
-        {uploading ? 'Cancel upload' : 'Close'}
+        {uploading ? tr('Cancel upload') : tr('Close')}
       </button>
       <button
         type="button"
@@ -251,7 +252,7 @@
         onclick={handleUpload}
         class={btn('primary')}
       >
-        {uploading ? 'Uploading...' : 'Upload and deploy'}
+        {uploading ? tr('Uploading...') : tr('Upload and deploy')}
       </button>
     </div>
   </div>

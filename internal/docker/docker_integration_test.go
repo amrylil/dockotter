@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -84,6 +85,20 @@ func TestDockerComposeLifecycleIntegration(t *testing.T) {
 		t.Fatalf("unexpected container state: %+v", containers[0])
 	}
 
+	isActive := func() bool {
+		t.Helper()
+		active, err := cli.ListActiveContainers(ctx)
+		if err != nil {
+			t.Fatalf("ListActiveContainers failed: %v", err)
+		}
+		return slices.ContainsFunc(active, func(c ContainerInfo) bool {
+			return c.ID == containers[0].ID && c.ComposeProject == slug
+		})
+	}
+	if !isActive() {
+		t.Fatal("running container is not listed as active")
+	}
+
 	if err := RunProjectAction(ctx, spec, "stop", nil); err != nil {
 		t.Fatalf("RunProjectAction(stop) failed: %v", err)
 	}
@@ -93,6 +108,9 @@ func TestDockerComposeLifecycleIntegration(t *testing.T) {
 	}
 	if len(stopped) != 1 || stopped[0].State != "exited" {
 		t.Fatalf("expected exited state after stop, got %+v", stopped)
+	}
+	if isActive() {
+		t.Fatal("stopped container is still listed as active")
 	}
 
 	if err := RunProjectAction(ctx, spec, "start", nil); err != nil {

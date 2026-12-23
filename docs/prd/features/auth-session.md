@@ -22,6 +22,8 @@
 - IP client diambil dari `X-Forwarded-For` hanya jika koneksi datang dari `PANEL_TRUSTED_PROXIES`; selain itu dipakai alamat koneksinya sendiri. `X-Real-IP` dan `True-Client-IP` tidak pernah dibaca. Client IPv6 dihitung per `/64`.
 - Session dipakai lewat cookie karena `EventSource` di browser tidak bisa mengirim header `Authorization`.
 - Di UI, response 401 dari endpoint selain login mengembalikan user ke `/login`.
+- Tombol mata di kolom password menampilkan atau menyembunyikan isinya. Password disembunyikan lagi saat form dikirim. Kolomnya memakai `autocomplete` (`username`, `current-password`) untuk password manager.
+- Latar halaman login adalah SVG dengan animasi CSS (`DeployScene.svelte`, `ServerSkyline.svelte`), hanya hiasan dan tersembunyi dari pembaca layar. Alur deploy tampil mulai lebar 1024px; di bawah itu hanya siluet server. Animasinya diam jika pengguna memilih "kurangi gerakan".
 
 ## Batasan
 

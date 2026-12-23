@@ -1,6 +1,7 @@
 <script lang="ts">
   import StatusPill from '../components/StatusPill.svelte';
   import { api } from '../lib/api';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import type {
     DomainItem,
@@ -114,7 +115,7 @@
         selectedProvider = firstEnabled.provider;
       }
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load domain settings';
+      error = err instanceof Error ? err.message : tr('Failed to load domain settings');
     } finally {
       loading = false;
     }
@@ -153,7 +154,7 @@
         if (canServe(targets[0])) serverId = targets[0].id;
       })
       .catch((err) => {
-        if (active) error = err instanceof Error ? err.message : 'Failed to load targets';
+        if (active) error = err instanceof Error ? err.message : tr('Failed to load targets');
       });
     return () => {
       active = false;
@@ -194,13 +195,13 @@
       });
       hostname = '';
       if (res.sync_error) {
-        error = `Domain saved, but sync failed: ${res.sync_error}`;
+        error = tr('Domain saved, but sync failed: {error}', { error: res.sync_error });
       } else {
-        notice = `Attached and synced ${res.domain.hostname} via ${res.domain.provider}.`;
+        notice = tr('Attached and synced {hostname} via {provider}.', { hostname: res.domain.hostname, provider: res.domain.provider });
       }
       await loadAll(true);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to attach domain';
+      error = err instanceof Error ? err.message : tr('Failed to attach domain');
     } finally {
       submitting = false;
     }
@@ -213,13 +214,13 @@
     try {
       const res = await api.syncDomain(d.id);
       if (res.sync_error) {
-        error = `Sync failed for ${d.hostname}: ${res.sync_error}`;
+        error = tr('Sync failed for {hostname}: {error}', { hostname: d.hostname, error: res.sync_error });
       } else {
-        notice = `Synced ${res.domain.hostname} (${res.domain.status}).`;
+        notice = tr('Synced {hostname}.', { hostname: res.domain.hostname });
       }
       await loadAll(true);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Sync failed';
+      error = err instanceof Error ? err.message : tr('Sync failed');
     } finally {
       busyDomainId = null;
     }
@@ -232,7 +233,7 @@
       previewData = await api.previewDomain(d.id);
       copiedPreview = false;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Preview failed';
+      error = err instanceof Error ? err.message : tr('Preview failed');
     } finally {
       busyDomainId = null;
     }
@@ -245,11 +246,11 @@
     try {
       await api.deleteDomain(d.id, force);
       forceDeleteId = null;
-      notice = `Removed domain ${d.hostname}.`;
+      notice = tr('Removed domain {hostname}.', { hostname: d.hostname });
       await loadAll(true);
     } catch (err) {
       forceDeleteId = d.id;
-      error = err instanceof Error ? err.message : 'Failed to delete domain';
+      error = err instanceof Error ? err.message : tr('Failed to delete domain');
     } finally {
       busyDomainId = null;
     }
@@ -289,10 +290,10 @@
 
     try {
       await api.saveDomainProvider(provider, payload);
-      notice = `Saved ${provider} provider settings.`;
+      notice = tr('Saved {provider} provider settings.', { provider });
       await loadAll(true);
     } catch (err) {
-      error = err instanceof Error ? err.message : `Failed to save ${provider} settings`;
+      error = err instanceof Error ? err.message : tr('Failed to save {provider} settings', { provider });
     } finally {
       savingProvider = '';
     }
@@ -306,7 +307,7 @@
     } catch (err) {
       testFeedback = {
         ...testFeedback,
-        [provider]: { ok: false, message: err instanceof Error ? err.message : 'Connection test failed' },
+        [provider]: { ok: false, message: err instanceof Error ? err.message : tr('Connection test failed') },
       };
     } finally {
       testingProvider = '';
@@ -329,14 +330,14 @@
 
 <div class="space-y-6">
   <div class="space-y-1">
-    <h1>Domains and SSL</h1>
+    <h1>{tr('Domains and SSL')}</h1>
     <p class="text-sm text-body">
-      Attach custom domains to Dockotter Panel or deployed apps using Cloudflare Tunnel, Caddy, or Nginx.
+      {tr('Attach custom domains to Dockotter Panel or deployed apps using Cloudflare Tunnel, Caddy, or Nginx.')}
     </p>
   </div>
 
   <!-- Cloudflare-style full-width underline tabs -->
-  <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label="Domain sections">
+  <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label={tr('Domain sections')}>
     <button
       type="button"
       role="tab"
@@ -347,7 +348,7 @@
       }}
       class={tab(activeView === 'domains')}
     >
-      Attached domains
+      {tr('Attached domains')}
     </button>
     <button
       type="button"
@@ -359,7 +360,7 @@
       }}
       class={tab(activeView === 'providers')}
     >
-      Provider settings
+      {tr('Provider settings')}
     </button>
   </div>
 
@@ -376,7 +377,7 @@
 
   {#if loading}
     <div class="{card} p-8 text-center text-sm text-body">
-      Loading domain configuration...
+      {tr('Loading domain configuration...')}
     </div>
   {:else if activeView === 'domains'}
     <!-- Attach domain form -->
@@ -385,27 +386,27 @@
       class="{card} p-6 space-y-5"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2>Attach new domain</h2>
+        <h2>{tr('Attach new domain')}</h2>
         {#if selectedProviderInfo && !selectedProviderInfo.enabled}
           <button
             type="button"
             onclick={() => (activeView = 'providers')}
             class="text-sm font-medium text-fg-warning underline hover:opacity-80"
           >
-            Provider "{selectedProvider}" is currently disabled. Configure provider settings.
+            {tr('Provider "{provider}" is currently disabled. Configure provider settings.', { provider: selectedProvider })}
           </button>
         {/if}
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Target application</span>
+          <span class="block text-sm font-medium text-heading">{tr('Target application')}</span>
           <select
             value={targetProjectId}
             onchange={(e) => handleTargetChange(e.currentTarget.value)}
             class="{selectField} w-full"
           >
-            <option value="">Dockotter Panel (control plane)</option>
+            <option value="">{tr('Dockotter Panel (control plane)')}</option>
             {#each projects as proj (proj.id)}
               <option value={String(proj.id)}>{proj.name} ({proj.slug})</option>
             {/each}
@@ -413,7 +414,7 @@
         </label>
 
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Hostname *</span>
+          <span class="block text-sm font-medium text-heading">{tr('Hostname *')}</span>
           <input
             type="text"
             required
@@ -424,7 +425,7 @@
         </label>
 
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Upstream target URL *</span>
+          <span class="block text-sm font-medium text-heading">{tr('Upstream target URL *')}</span>
           <input
             type="text"
             required
@@ -439,34 +440,34 @@
         </label>
 
         <label class="block space-y-1.5">
-          <span class="block text-sm font-medium text-heading">Provider</span>
+          <span class="block text-sm font-medium text-heading">{tr('Provider')}</span>
           <select bind:value={selectedProvider} class="{selectField} w-full">
-            <option value="cloudflare">Cloudflare Tunnel + DNS</option>
-            <option value="caddy">Caddy Reverse Proxy</option>
-            <option value="nginx">Nginx Reverse Proxy</option>
+            <option value="cloudflare">{tr('Cloudflare Tunnel + DNS')}</option>
+            <option value="caddy">{tr('Caddy Reverse Proxy')}</option>
+            <option value="nginx">{tr('Nginx Reverse Proxy')}</option>
           </select>
         </label>
 
         {#if selectedProvider === 'cloudflare' && targets.length > 0}
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Tunnel</span>
+            <span class="block text-sm font-medium text-heading">{tr('Tunnel')}</span>
             <select bind:value={serverId} class="{selectField} w-full">
               {#each targets as t (t.id)}
-                <option value={t.id} disabled={!canServe(t)}>{t.name}{canServe(t) ? '' : ' (no tunnel ID set)'}</option>
+                <option value={t.id} disabled={!canServe(t)}>{t.name}{canServe(t) ? '' : ` ${tr('(no tunnel ID set)')}`}</option>
               {/each}
-              <option value={0}>Panel's own tunnel</option>
+              <option value={0}>{tr("Panel's own tunnel")}</option>
             </select>
           </label>
           <p class="text-sm text-body md:col-span-1 lg:col-span-3 self-end lg:pb-2">
-            The upstream URL is opened by cloudflared on that server, so
-            <code class="font-mono">127.0.0.1</code> means that server. Tunnel IDs are set per server in
+            {tr('The upstream URL is opened by cloudflared on that server, so')}
+            <code class="font-mono">127.0.0.1</code> {tr('means that server. Tunnel IDs are set per server in')}
             <a
               href="/projects/{targetProjectId}/targets"
               onclick={(e) => {
                 e.preventDefault();
                 router.navigate(`/projects/${targetProjectId}/targets`);
               }}
-              class="font-medium text-fg-brand hover:underline">Targets</a
+              class="font-medium text-fg-brand hover:underline">{tr('Targets')}</a
             >.
           </p>
         {/if}
@@ -475,25 +476,25 @@
       <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-default">
         <div class="flex flex-wrap items-center gap-5 text-sm text-heading">
           <label class="inline-flex items-center gap-2">
-            <span class="text-body">TLS mode</span>
+            <span class="text-body">{tr('TLS mode')}</span>
             <select
               bind:value={tlsMode}
               class={selectField}
             >
-              <option value="auto">Auto HTTPS</option>
-              <option value="off">HTTP only</option>
-              <option value="custom">Custom certificate</option>
+              <option value="auto">{tr('Auto HTTPS')}</option>
+              <option value="off">{tr('HTTP only')}</option>
+              <option value="custom">{tr('Custom certificate')}</option>
             </select>
           </label>
 
           <label class="inline-flex items-center gap-2 cursor-pointer">
             <input type="checkbox" class={checkbox} bind:checked={wsEnabled} />
-            WebSocket upgrades
+            {tr('WebSocket upgrades')}
           </label>
 
           <label class="inline-flex items-center gap-2 cursor-pointer">
             <input type="checkbox" class={checkbox} bind:checked={sseEnabled} />
-            SSE unbuffered streaming
+            {tr('SSE unbuffered streaming')}
           </label>
         </div>
 
@@ -502,7 +503,7 @@
           disabled={submitting}
           class={btn('primary')}
         >
-          {submitting ? 'Provisioning...' : 'Attach domain'}
+          {submitting ? tr('Provisioning...') : tr('Attach domain')}
         </button>
       </div>
     </form>
@@ -510,24 +511,24 @@
     <!-- Domains table -->
     <section class="{card} overflow-hidden">
       <div class="px-5 py-3.5 border-b border-default flex items-center justify-between">
-        <h2>Managed domains</h2>
-        <span class="text-sm text-body-subtle tabular-nums">{domains.length} total</span>
+        <h2>{tr('Managed domains')}</h2>
+        <span class="text-sm text-body-subtle tabular-nums">{tr('{count} total', { count: domains.length })}</span>
       </div>
 
       {#if domains.length === 0}
         <div class="p-8 text-center text-sm text-body-subtle">
-          No domains attached yet. Configure a provider or attach your first domain above.
+          {tr('No domains attached yet. Configure a provider or attach your first domain above.')}
         </div>
       {:else}
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-default bg-neutral-secondary text-sm font-medium text-body">
-                <th class="px-5 py-2.5">Hostname</th>
-                <th class="px-4 py-2.5">Target &amp; upstream</th>
-                <th class="px-4 py-2.5">Provider</th>
-                <th class="px-4 py-2.5">Status</th>
-                <th class="px-5 py-2.5 text-right">Actions</th>
+                <th class="px-5 py-2.5">{tr('Hostname')}</th>
+                <th class="px-4 py-2.5">{tr('Target & upstream')}</th>
+                <th class="px-4 py-2.5">{tr('Provider')}</th>
+                <th class="px-4 py-2.5">{tr('Status')}</th>
+                <th class="px-5 py-2.5 text-right">{tr('Actions')}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-default text-sm">
@@ -567,7 +568,7 @@
                       onclick={() => void handlePreview(d)}
                       class={btn('secondary', 'xs')}
                     >
-                      Preview
+                      {tr('Preview')}
                     </button>
                     <button
                       type="button"
@@ -575,7 +576,7 @@
                       onclick={() => void handleSync(d)}
                       class={btn('brand-soft', 'xs')}
                     >
-                      Re-sync
+                      {tr('Re-sync')}
                     </button>
                     {#if forceDeleteId === d.id}
                       <button
@@ -584,7 +585,7 @@
                         onclick={() => void handleDelete(d, true)}
                         class={btn('danger', 'xs')}
                       >
-                        Force delete
+                        {tr('Force delete')}
                       </button>
                     {:else}
                       <button
@@ -593,7 +594,7 @@
                         onclick={() => void handleDelete(d, false)}
                         class={btn('danger-soft', 'xs')}
                       >
-                        Delete
+                        {tr('Delete')}
                       </button>
                     {/if}
                   </td>
@@ -611,46 +612,46 @@
       <section class="{card} p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2>Cloudflare Zero Trust Tunnel + DNS</h2>
+            <h2>{tr('Cloudflare Zero Trust Tunnel + DNS')}</h2>
             <p class="text-sm text-body">
-              Automatically updates cloudflared Tunnel ingress rules and creates proxied CNAME records.
+              {tr('Automatically updates cloudflared Tunnel ingress rules and creates proxied CNAME records.')}
             </p>
           </div>
           <label class="inline-flex items-center gap-2 text-sm font-medium text-heading cursor-pointer">
             <input type="checkbox" class={checkbox} bind:checked={cfEnabled} />
-            Enabled
+            {tr('Enabled')}
           </label>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="space-y-1.5">
             <span class="block text-sm font-medium text-heading">
-              API token {cfHasToken ? '(saved, leave empty to keep)' : ''}
+              {tr('API token')} {cfHasToken ? tr('(saved, leave empty to keep)') : ''}
             </span>
             <input
               type="password"
               bind:value={cfToken}
-              placeholder={cfHasToken ? 'Leave empty to keep stored token' : 'Cloudflare API Bearer token'}
+              placeholder={cfHasToken ? tr('Leave empty to keep stored token') : tr('Cloudflare API Bearer token')}
               class={inputCls}
             />
             {#if cfHasToken}
               <label class="inline-flex items-center gap-1.5 text-sm text-body">
                 <input type="checkbox" class={checkbox} bind:checked={cfClearToken} />
-                Clear stored API token
+                {tr('Clear stored API token')}
               </label>
             {/if}
           </div>
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Account ID</span>
-            <input type="text" bind:value={cfAccountId} placeholder="32-char Cloudflare Account ID" class="{inputCls} font-mono" />
+            <span class="block text-sm font-medium text-heading">{tr('Account ID')}</span>
+            <input type="text" bind:value={cfAccountId} placeholder={tr('32-char Cloudflare Account ID')} class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Tunnel ID</span>
-            <input type="text" bind:value={cfTunnelId} placeholder="UUID of cloudflared tunnel" class="{inputCls} font-mono" />
+            <span class="block text-sm font-medium text-heading">{tr('Tunnel ID')}</span>
+            <input type="text" bind:value={cfTunnelId} placeholder={tr('UUID of cloudflared tunnel')} class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">DNS Zone ID</span>
-            <input type="text" bind:value={cfZoneId} placeholder="32-char Zone ID for your domain" class="{inputCls} font-mono" />
+            <span class="block text-sm font-medium text-heading">{tr('DNS Zone ID')}</span>
+            <input type="text" bind:value={cfZoneId} placeholder={tr('32-char Zone ID for your domain')} class="{inputCls} font-mono" />
           </label>
         </div>
 
@@ -671,7 +672,7 @@
             onclick={() => void testProvider('cloudflare')}
             class={btn('secondary')}
           >
-            {testingProvider === 'cloudflare' ? 'Testing...' : 'Test connection'}
+            {testingProvider === 'cloudflare' ? tr('Testing...') : tr('Test connection')}
           </button>
           <button
             type="button"
@@ -679,7 +680,7 @@
             onclick={() => void saveProvider('cloudflare')}
             class={btn('primary')}
           >
-            {savingProvider === 'cloudflare' ? 'Saving...' : 'Save Cloudflare'}
+            {savingProvider === 'cloudflare' ? tr('Saving...') : tr('Save Cloudflare')}
           </button>
         </div>
       </section>
@@ -688,31 +689,31 @@
       <section class="{card} p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2>Caddy Reverse Proxy</h2>
+            <h2>{tr('Caddy Reverse Proxy')}</h2>
             <p class="text-sm text-body">
-              Generates Caddy site snippets with automatic Let's Encrypt HTTPS and SSE streaming support.
+              {tr("Generates Caddy site snippets with automatic Let's Encrypt HTTPS and SSE streaming support.")}
             </p>
           </div>
           <label class="inline-flex items-center gap-2 text-sm font-medium text-heading cursor-pointer">
             <input type="checkbox" class={checkbox} bind:checked={caddyEnabled} />
-            Enabled
+            {tr('Enabled')}
           </label>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Sites directory</span>
+            <span class="block text-sm font-medium text-heading">{tr('Sites directory')}</span>
             <input type="text" bind:value={caddySitesDir} placeholder="/etc/caddy/conf.d" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Reload command</span>
+            <span class="block text-sm font-medium text-heading">{tr('Reload command')}</span>
             <input type="text" bind:value={caddyReloadCmd} class="{inputCls} font-mono" />
           </label>
         </div>
 
         <label class="inline-flex items-center gap-2 text-sm text-heading cursor-pointer">
           <input type="checkbox" class={checkbox} bind:checked={caddyAutoReload} />
-          Run reload command automatically after writing config (rolls back on error)
+          {tr('Run reload command automatically after writing config (rolls back on error)')}
         </label>
 
         {#if testFeedback.caddy}
@@ -732,7 +733,7 @@
             onclick={() => void testProvider('caddy')}
             class={btn('secondary')}
           >
-            {testingProvider === 'caddy' ? 'Checking...' : 'Test directory'}
+            {testingProvider === 'caddy' ? tr('Checking...') : tr('Test directory')}
           </button>
           <button
             type="button"
@@ -740,7 +741,7 @@
             onclick={() => void saveProvider('caddy')}
             class={btn('primary')}
           >
-            {savingProvider === 'caddy' ? 'Saving...' : 'Save Caddy'}
+            {savingProvider === 'caddy' ? tr('Saving...') : tr('Save Caddy')}
           </button>
         </div>
       </section>
@@ -749,39 +750,39 @@
       <section class="{card} p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2>Nginx Reverse Proxy</h2>
+            <h2>{tr('Nginx Reverse Proxy')}</h2>
             <p class="text-sm text-body">
-              Generates Nginx server blocks with WebSocket Upgrade headers and SSE buffering disabled.
+              {tr('Generates Nginx server blocks with WebSocket Upgrade headers and SSE buffering disabled.')}
             </p>
           </div>
           <label class="inline-flex items-center gap-2 text-sm font-medium text-heading cursor-pointer">
             <input type="checkbox" class={checkbox} bind:checked={nginxEnabled} />
-            Enabled
+            {tr('Enabled')}
           </label>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Sites directory</span>
+            <span class="block text-sm font-medium text-heading">{tr('Sites directory')}</span>
             <input type="text" bind:value={nginxSitesDir} placeholder="/etc/nginx/conf.d" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Reload command</span>
+            <span class="block text-sm font-medium text-heading">{tr('Reload command')}</span>
             <input type="text" bind:value={nginxReloadCmd} class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Default SSL certificate (for Custom TLS)</span>
+            <span class="block text-sm font-medium text-heading">{tr('Default SSL certificate (for Custom TLS)')}</span>
             <input type="text" bind:value={nginxCert} placeholder="/etc/ssl/certs/fullchain.pem" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-sm font-medium text-heading">Default SSL key (for Custom TLS)</span>
+            <span class="block text-sm font-medium text-heading">{tr('Default SSL key (for Custom TLS)')}</span>
             <input type="text" bind:value={nginxKey} placeholder="/etc/ssl/private/privkey.pem" class="{inputCls} font-mono" />
           </label>
         </div>
 
         <label class="inline-flex items-center gap-2 text-sm text-heading cursor-pointer">
           <input type="checkbox" class={checkbox} bind:checked={nginxAutoReload} />
-          Run reload command automatically after writing config (rolls back on error)
+          {tr('Run reload command automatically after writing config (rolls back on error)')}
         </label>
 
         {#if testFeedback.nginx}
@@ -801,7 +802,7 @@
             onclick={() => void testProvider('nginx')}
             class={btn('secondary')}
           >
-            {testingProvider === 'nginx' ? 'Checking...' : 'Test directory'}
+            {testingProvider === 'nginx' ? tr('Checking...') : tr('Test directory')}
           </button>
           <button
             type="button"
@@ -809,7 +810,7 @@
             onclick={() => void saveProvider('nginx')}
             class={btn('primary')}
           >
-            {savingProvider === 'nginx' ? 'Saving...' : 'Save Nginx'}
+            {savingProvider === 'nginx' ? tr('Saving...') : tr('Save Nginx')}
           </button>
         </div>
       </section>
@@ -827,7 +828,7 @@
       <div class="{card} w-full max-w-2xl overflow-hidden">
         <div class="flex items-center justify-between gap-4 px-5 py-4 border-b border-default">
           <div class="min-w-0">
-            <h2 id="preview-modal-title">Generated {previewData.provider} config</h2>
+            <h2 id="preview-modal-title">{tr('Generated {provider} config', { provider: previewData.provider })}</h2>
             {#if previewData.target_path}
               <p class="font-mono text-sm text-body mt-0.5 break-all">{previewData.target_path}</p>
             {/if}
@@ -837,7 +838,7 @@
             onclick={() => (previewData = null)}
             class={btn('secondary', 'sm')}
           >
-            Close
+            {tr('Close')}
           </button>
         </div>
         <div class="p-5">
@@ -849,14 +850,14 @@
             onclick={() => void copyPreviewText()}
             class={btn('secondary')}
           >
-            {copiedPreview ? 'Copied' : 'Copy snippet'}
+            {copiedPreview ? tr('Copied') : tr('Copy snippet')}
           </button>
           <button
             type="button"
             onclick={() => (previewData = null)}
             class={btn('primary')}
           >
-            Done
+            {tr('Done')}
           </button>
         </div>
       </div>

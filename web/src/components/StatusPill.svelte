@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr, type MessageKey } from '../lib/i18n.svelte';
+
   interface Props {
     status: string;
   }
@@ -7,8 +9,27 @@
 
   let normalized = $derived((status || 'idle').trim().toLowerCase());
 
+  const labels: Record<string, MessageKey> = {
+    idle: 'Idle',
+    running: 'Running',
+    deploying: 'Deploying',
+    pending: 'Pending',
+    success: 'Success',
+    partial: 'Partial',
+    failed: 'Failed',
+    error: 'Error',
+    online: 'Online',
+    offline: 'Offline',
+    active: 'Active',
+    created: 'Created',
+    restarting: 'Restarting',
+    paused: 'Paused',
+    exited: 'Exited',
+    dead: 'Dead',
+  };
+
   let label = $derived(
-    normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : 'Idle',
+    labels[normalized] ? tr(labels[normalized]) : normalized.charAt(0).toUpperCase() + normalized.slice(1),
   );
 
   let tone = $derived.by(() => {

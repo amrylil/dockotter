@@ -46,6 +46,13 @@ func (l *LocalExecutor) ListContainers(ctx context.Context, projectSlug string) 
 	return l.docker.ListProjectContainers(ctx, projectSlug)
 }
 
+func (l *LocalExecutor) ListActiveContainers(ctx context.Context) ([]docker.ContainerInfo, error) {
+	if l.docker == nil {
+		return nil, ErrDockerUnavailable
+	}
+	return l.docker.ListActiveContainers(ctx)
+}
+
 func (l *LocalExecutor) ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error {
 	return docker.RunProjectAction(ctx, composeSpecFromProject(project, nil), action, onLine)
 }

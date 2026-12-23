@@ -327,6 +327,10 @@ func (c *Client) handleRPC(
 		containers, err := c.cfg.Exec.ListContainers(ctx, p.ProjectSlug)
 		replyUnary(containers, err)
 
+	case MethodListActive:
+		containers, err := c.cfg.Exec.ListActiveContainers(ctx)
+		replyUnary(containers, err)
+
 	case MethodWriteEnvFile:
 		var p WriteEnvFileParams
 		if err := unmarshalParams(req.Params, &p); err != nil {

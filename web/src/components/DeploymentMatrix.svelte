@@ -1,7 +1,8 @@
 <script lang="ts">
   import { formatDateTime, formatDuration } from '../lib/format';
+  import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
-  import { columnLabel, stepColumns, stepInColumn, stepLabel, stepStatusLabels } from '../lib/steps';
+  import { columnLabel, stepColumns, stepInColumn, stepLabel, stepStatusLabel } from '../lib/steps';
   import type { Deployment, Release } from '../lib/types';
   import StatusPill from './StatusPill.svelte';
   import StepIcon from './StepIcon.svelte';
@@ -38,9 +39,9 @@
   }
 
   function rowName(d: Deployment): string {
-    if (d.kind === 'build') return 'Build';
-    const target = d.target_name ?? 'Deleted target';
-    return d.kind === 'migrate' ? `Migration, ${target}` : target;
+    if (d.kind === 'build') return tr('Build');
+    const target = d.target_name ?? tr('Deleted target');
+    return d.kind === 'migrate' ? `${tr('Migration')}, ${target}` : target;
   }
 
   function emptyText(d: Deployment, release: Release): string {
@@ -48,10 +49,10 @@
       const building = release.deployments.some(
         (x) => x.kind === 'build' && x.id < d.id && (x.status === 'pending' || x.status === 'running'),
       );
-      return building ? 'Waiting for the build' : 'Waiting in queue';
+      return building ? tr('Waiting for the build') : tr('Waiting in queue');
     }
-    if (d.status === 'running') return 'Preparing steps';
-    return d.status === 'failed' && release.id ? 'Not started' : 'No step details';
+    if (d.status === 'running') return tr('Preparing steps');
+    return d.status === 'failed' && release.id ? tr('Not started') : tr('No step details');
   }
 
   function logPath(d: Deployment): string {
@@ -89,7 +90,7 @@
 {#snippet retryButton(release: Release)}
   {#if release.retry_count > 0}
     <button type="button" disabled={busy} onclick={() => onRetry(release)} class={buttonCls}>
-      {release.retry_count > 1 ? `Retry ${release.retry_count} failed` : 'Retry failed'}
+      {release.retry_count > 1 ? tr('Retry {count} failed', { count: release.retry_count }) : tr('Retry failed')}
     </button>
   {/if}
 {/snippet}
@@ -103,12 +104,12 @@
       {@const step = stepInColumn(d, column)}
       <td
         class="px-2 py-3 text-center"
-        title={step && `${stepLabel(step.name)}: ${step.error || stepStatusLabels[step.status]}`}
+        title={step && `${stepLabel(step.name)}: ${step.error || stepStatusLabel(step.status)}`}
       >
         {#if step}
           <div class="inline-flex flex-col items-center gap-0.5">
             <StepIcon status={step.status} small />
-            <span class="sr-only">{stepLabel(step.name)}: {stepStatusLabels[step.status]}</span>
+            <span class="sr-only">{stepLabel(step.name)}: {stepStatusLabel(step.status)}</span>
             {#if step.started_at}
               <span class="text-body tabular-nums whitespace-nowrap">
                 {formatDuration(step.started_at, step.finished_at)}
@@ -116,7 +117,7 @@
             {/if}
           </div>
         {:else}
-          <span class="text-body-subtle" aria-label="Not part of this deployment">–</span>
+          <span class="text-body-subtle" aria-label={tr('Not part of this deployment')}>–</span>
         {/if}
       </td>
     {/each}
@@ -131,18 +132,18 @@
 {/snippet}
 
 {#snippet rowActions(d: Deployment, release: Release)}
-  <a href={logPath(d)} onclick={(e) => openLog(e, d)} aria-label="Log of deployment #{d.id}" class={buttonCls}>Log</a>
+  <a href={logPath(d)} onclick={(e) => openLog(e, d)} aria-label={tr('Log of deployment #{id}', { id: d.id })} class={buttonCls}>{tr('Log')}</a>
   {#if d.status === 'success' && d.kind === 'deploy' && d.target_id}
     {@const unknown = versionUnknown(d, release)}
     <button
       type="button"
       disabled={busy || unknown}
-      title={unknown ? 'This deployment did not record an image tag, so its version is unknown' : undefined}
+      title={unknown ? tr('This deployment did not record an image tag, so its version is unknown') : undefined}
       onclick={() => onRollback(d)}
-      aria-label="Roll back to deployment #{d.id}"
+      aria-label={tr('Roll back to deployment #{id}', { id: d.id })}
       class={warnButtonCls}
     >
-      Rollback
+      {tr('Rollback')}
     </button>
   {/if}
 {/snippet}
@@ -152,13 +153,13 @@
   <table class="w-full text-left border-collapse text-sm">
     <thead>
       <tr class="border-b border-default bg-neutral-secondary-medium font-medium text-body">
-        <th class="px-5 py-2.5">Deployment</th>
-        <th class="px-3 py-2.5">Status</th>
+        <th class="px-5 py-2.5">{tr('Deployment')}</th>
+        <th class="px-3 py-2.5">{tr('Status')}</th>
         {#each columns as column (column)}
           <th class="px-2 py-2.5 text-center">{columnLabel(column)}</th>
         {/each}
-        <th class="px-3 py-2.5">Started</th>
-        <th class="px-5 py-2.5 text-right">Actions</th>
+        <th class="px-3 py-2.5">{tr('Started')}</th>
+        <th class="px-5 py-2.5 text-right">{tr('Actions')}</th>
       </tr>
     </thead>
     {#each releases as release (release.id || `old-${release.deployments[0].id}`)}
@@ -193,13 +194,13 @@
                   <span class="font-medium text-heading break-words">{release.commit_message}</span>
                 {/if}
                 <span class="text-body">
-                  {release.trigger_type}{release.branch ? ` on ${release.branch}` : ''}
+                  {release.trigger_type}{release.branch ? `, ${release.branch}` : ''}
                 </span>
                 <!-- Next to the text, so they stay in view when the table scrolls sideways. -->
                 {@render retryButton(release)}
                 {#if release.rollback_count > 1}
                   <button type="button" disabled={busy} onclick={() => onRollbackRelease(release)} class={warnButtonCls}>
-                    Rollback {release.rollback_count} targets
+                    {tr('Rollback {count} targets', { count: release.rollback_count })}
                   </button>
                 {/if}
               </div>
@@ -212,7 +213,7 @@
                 <div class="truncate font-medium text-heading" title={rowName(d)}>{rowName(d)}</div>
                 <div class="text-body-subtle">
                   {@render logLink(d)}
-                  {#if row.attempts > 1}attempt {row.attempts}{/if}
+                  {#if row.attempts > 1}{tr('attempt {count}', { count: row.attempts })}{/if}
                 </div>
               </td>
               {@render progress(d, release)}

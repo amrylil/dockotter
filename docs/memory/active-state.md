@@ -15,7 +15,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Sedang dikerjakan
 
-Tidak ada. Selesai tetapi belum dirilis: UI dipindah ke Flowbite v5 dengan halaman selebar layar, form Add project ditata ulang, dan kolom Git branch untuk mode `pull`. Terakhir masuk v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
+Tidak ada. Selesai tetapi belum dirilis: UI dipindah ke Flowbite v5 dengan halaman selebar layar, form Add project ditata ulang, kolom Git branch untuk mode `pull`, daftar container aktif di dashboard, pilihan bahasa Inggris/Indonesia, dan halaman login baru dengan animasi alur deploy. Agent di worker perlu diperbarui agar daftar container-nya tampil. Terakhir masuk v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
 
 ## Direncanakan
 

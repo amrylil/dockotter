@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, ApiError } from '../lib/api';
+  import { tr } from '../lib/i18n.svelte';
   import type { DirEntry } from '../lib/types';
   import { alert, btn, card, checkbox, inputField, iconBtn } from '../lib/ui';
 
@@ -70,11 +71,11 @@
       filter = '';
     } catch (err) {
       if (fallbackToBase && err instanceof ApiError && (err.status === 404 || err.status === 400)) {
-        notice = `Folder "${targetPath}" does not exist yet. Showing base directory.`;
+        notice = tr('Folder "{path}" does not exist yet. Showing base directory.', { path: targetPath ?? '' });
         await loadDir(undefined, false);
         return;
       }
-      error = err instanceof Error ? err.message : 'Failed to load directory';
+      error = err instanceof Error ? err.message : tr('Failed to load directory');
     } finally {
       loading = false;
     }
@@ -112,7 +113,7 @@
     e.preventDefault();
     const name = newFolderName.trim();
     if (!name) {
-      newFolderError = 'Folder name is required.';
+      newFolderError = tr('Folder name is required.');
       return;
     }
     creatingFolder = true;
@@ -123,7 +124,7 @@
       newFolderName = '';
       await loadDir(created.path, false);
     } catch (err) {
-      newFolderError = err instanceof Error ? err.message : 'Failed to create folder';
+      newFolderError = err instanceof Error ? err.message : tr('Failed to create folder');
     } finally {
       creatingFolder = false;
     }
@@ -145,7 +146,7 @@
 >
   <button
     type="button"
-    aria-label="Close directory picker"
+    aria-label={tr('Close directory picker')}
     onclick={onClose}
     class="fixed inset-0 cursor-default bg-transparent"
     tabindex="-1"
@@ -155,15 +156,15 @@
     <!-- Header -->
     <div class="flex items-center justify-between px-5 py-4 border-b border-default">
       <div>
-        <h2 id="dir-picker-title">Select work directory</h2>
+        <h2 id="dir-picker-title">{tr('Select work directory')}</h2>
         <p class="text-sm text-body mt-0.5">
-          Allowed base: <span class="font-mono text-heading">{baseDir || 'loading...'}</span>
+          {tr('Allowed base:')} <span class="font-mono text-heading">{baseDir || 'loading...'}</span>
         </p>
       </div>
       <button
         type="button"
         onclick={onClose}
-        aria-label="Close modal"
+        aria-label={tr('Close modal')}
         class={iconBtn}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -179,8 +180,8 @@
           type="button"
           disabled={!parentPath || loading}
           onclick={() => parentPath && loadDir(parentPath)}
-          title="Go to parent folder"
-          aria-label="Go to parent folder"
+          title={tr('Go to parent folder')}
+          aria-label={tr('Go to parent folder')}
           class="{iconBtn} shrink-0"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -189,7 +190,7 @@
         </button>
 
         <nav
-          aria-label="Breadcrumb"
+          aria-label={tr('Breadcrumb')}
           class="{card} flex items-center gap-1 min-w-0 overflow-x-auto px-2.5 py-1.5 text-sm font-mono flex-1"
         >
           {#each breadcrumbs as crumb, idx (crumb.path)}
@@ -212,8 +213,8 @@
           type="button"
           disabled={loading}
           onclick={() => loadDir(currentPath || undefined)}
-          title="Refresh"
-          aria-label="Refresh folder list"
+          title={tr('Refresh')}
+          aria-label={tr('Refresh folder list')}
           class="{iconBtn} shrink-0"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -227,7 +228,7 @@
         <input
           type="text"
           bind:value={filter}
-          placeholder="Filter folders..."
+          placeholder={tr('Filter folders...')}
           class="{inputField} min-w-[180px] flex-1"
         />
 
@@ -239,7 +240,7 @@
               onchange={handleToggleHidden}
               class={checkbox}
             />
-            Show hidden
+            {tr('Show hidden')}
           </label>
 
           <button
@@ -251,7 +252,7 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
-            New folder
+            {tr('New folder')}
           </button>
         </div>
       </div>
@@ -272,7 +273,7 @@
               disabled={creatingFolder}
               class="{btn('primary', 'sm')} shrink-0"
             >
-              {creatingFolder ? 'Creating...' : 'Create'}
+              {creatingFolder ? tr('Creating...') : tr('Create')}
             </button>
             <button
               type="button"
@@ -283,7 +284,7 @@
               }}
               class="{btn('secondary', 'sm')} shrink-0"
             >
-              Cancel
+              {tr('Cancel')}
             </button>
           </div>
           {#if newFolderError}
@@ -307,26 +308,26 @@
         </div>
       {:else if loading}
         <div class="flex items-center justify-center py-14 text-sm text-body">
-          Loading folders...
+          {tr('Loading folders...')}
         </div>
       {:else if filteredEntries.length === 0}
         <div class="flex flex-col items-center justify-center gap-1.5 py-14 px-6 text-center">
           <div class="text-sm font-medium text-heading">
             {#if !dirExists}
-              Base directory does not exist yet
+              {tr('Base directory does not exist yet')}
             {:else if filter.trim()}
-              No folders match "{filter.trim()}"
+              {tr('No folders match "{filter}"', { filter: filter.trim() })}
             {:else}
-              No subfolders here
+              {tr('No subfolders here')}
             {/if}
           </div>
           <p class="text-sm text-body">
             {#if !dirExists}
-              Click "New folder" to create it automatically, or select this path anyway.
+              {tr('Click "New folder" to create it automatically, or select this path anyway.')}
             {:else if filter.trim()}
-              Clear the filter to see all subfolders.
+              {tr('Clear the filter to see all subfolders.')}
             {:else}
-              You can select this directory or create a new subfolder above.
+              {tr('You can select this directory or create a new subfolder above.')}
             {/if}
           </p>
         </div>
@@ -379,14 +380,14 @@
     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-default bg-neutral-secondary">
       <div class="min-w-0 flex-1 space-y-0.5">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="text-sm text-body shrink-0">Selected:</span>
+          <span class="text-sm text-body shrink-0">{tr('Selected:')}</span>
           <span class="font-mono text-sm font-medium text-heading truncate">
             {currentPath || '-'}
           </span>
         </div>
         {#if currentComposeFile}
           <div class="text-sm text-fg-success-strong">
-            Detected <span class="font-mono">{currentComposeFile}</span> (auto-fills Compose file)
+            {tr('Detected')} <span class="font-mono">{currentComposeFile}</span> {tr('(auto-fills Compose file)')}
           </div>
         {/if}
       </div>
@@ -397,7 +398,7 @@
           onclick={onClose}
           class={btn('secondary')}
         >
-          Cancel
+          {tr('Cancel')}
         </button>
         <button
           type="button"
@@ -405,7 +406,7 @@
           onclick={handleConfirm}
           class={btn('primary')}
         >
-          Select this folder
+          {tr('Select this folder')}
         </button>
       </div>
     </div>

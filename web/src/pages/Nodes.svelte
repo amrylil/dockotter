@@ -2,6 +2,7 @@
   import StatusPill from '../components/StatusPill.svelte';
   import { api } from '../lib/api';
   import { formatBytes, formatDateTime, formatUptime } from '../lib/format';
+  import { tr } from '../lib/i18n.svelte';
   import type { CreateNodeResult, HostMetrics, NodeInfo } from '../lib/types';
   import { alert, btn, card, inputField } from '../lib/ui';
 
@@ -38,7 +39,7 @@
       }
       metricsByNode = next;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load nodes';
+      error = err instanceof Error ? err.message : tr('Failed to load nodes');
     } finally {
       loading = false;
     }
@@ -63,7 +64,7 @@
       newName = '';
       await loadNodesAndMetrics();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to create node';
+      error = err instanceof Error ? err.message : tr('Failed to create node');
     } finally {
       creating = false;
     }
@@ -77,7 +78,7 @@
       issuedCreds = res;
       await loadNodesAndMetrics();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to rotate token';
+      error = err instanceof Error ? err.message : tr('Failed to rotate token');
     } finally {
       busyNodeId = null;
     }
@@ -93,7 +94,7 @@
       }
       await loadNodesAndMetrics();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to delete node';
+      error = err instanceof Error ? err.message : tr('Failed to delete node');
     } finally {
       busyNodeId = null;
     }
@@ -109,9 +110,9 @@
 <div class="space-y-8">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-1">
-      <h1>Cluster nodes</h1>
+      <h1>{tr('Cluster nodes')}</h1>
       <p class="text-sm text-body">
-        Monitor the controller host and connect outbound WebSocket worker agents.
+        {tr('Monitor the controller host and connect outbound WebSocket worker agents.')}
       </p>
     </div>
     <button
@@ -119,7 +120,7 @@
       onclick={() => void loadNodesAndMetrics()}
       class={btn('secondary')}
     >
-      Refresh telemetry
+      {tr('Refresh telemetry')}
     </button>
   </div>
 
@@ -136,7 +137,7 @@
   >
     <label class="flex-1 min-w-[220px] space-y-1.5">
       <span class="block text-sm font-medium text-heading">
-        Register worker node
+        {tr('Register worker node')}
       </span>
       <input
         type="text"
@@ -151,7 +152,7 @@
       disabled={creating}
       class={btn('primary')}
     >
-      {creating ? 'Registering...' : 'Add worker node'}
+      {creating ? tr('Registering...') : tr('Add worker node')}
     </button>
   </form>
 
@@ -160,9 +161,9 @@
     <div class="{alert('success')} p-5 space-y-3">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h2 class="text-fg-success-strong">Credentials for {issuedCreds.node.name}</h2>
+          <h2 class="text-fg-success-strong">{tr('Credentials for {name}', { name: issuedCreds.node.name })}</h2>
           <p class="text-sm text-fg-success-strong mt-0.5">
-            Copy this token and launch command now. Only the SHA-256 hash is stored on the controller.
+            {tr('Copy this token and launch command now. Only the SHA-256 hash is stored on the controller.')}
           </p>
         </div>
         <button
@@ -170,12 +171,12 @@
           onclick={() => (issuedCreds = null)}
           class="text-sm font-medium text-fg-success-strong hover:underline"
         >
-          Dismiss
+          {tr('Dismiss')}
         </button>
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-sm font-medium text-fg-success-strong">Agent token</div>
+        <div class="text-sm font-medium text-fg-success-strong">{tr('Agent token')}</div>
         <div class="flex items-center gap-2">
           <code class="flex-1 truncate rounded-base border border-success-subtle bg-neutral-primary-soft px-3 py-2 font-mono text-sm text-heading">
             {issuedCreds.agent_token}
@@ -185,13 +186,13 @@
             onclick={() => issuedCreds && void copyValue('token', issuedCreds.agent_token)}
             class={btn('success-soft', 'sm')}
           >
-            {copiedKey === 'token' ? 'Copied' : 'Copy'}
+            {copiedKey === 'token' ? tr('Copied') : tr('Copy')}
           </button>
         </div>
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-sm font-medium text-fg-success-strong">Worker run command</div>
+        <div class="text-sm font-medium text-fg-success-strong">{tr('Worker run command')}</div>
         <div class="flex items-center gap-2">
           <code class="flex-1 truncate rounded-base border border-success-subtle bg-neutral-primary-soft px-3 py-2 font-mono text-sm text-heading">
             {issuedCreds.install_command}
@@ -201,7 +202,7 @@
             onclick={() => issuedCreds && void copyValue('cmd', issuedCreds.install_command)}
             class={btn('success-soft', 'sm')}
           >
-            {copiedKey === 'cmd' ? 'Copied' : 'Copy'}
+            {copiedKey === 'cmd' ? tr('Copied') : tr('Copy')}
           </button>
         </div>
       </div>
@@ -209,15 +210,15 @@
   {/if}
 
   <!-- 2-column Host Cards Grid -->
-  <section aria-label="Registered hosts" class="space-y-4">
+  <section aria-label={tr('Registered hosts')} class="space-y-4">
     <div class="flex items-center justify-between">
-      <h2>Registered hosts</h2>
-      <span class="text-sm text-body-subtle tabular-nums">{nodes.length} total</span>
+      <h2>{tr('Registered hosts')}</h2>
+      <span class="text-sm text-body-subtle tabular-nums">{tr('{count} total', { count: nodes.length })}</span>
     </div>
 
     {#if loading}
       <div class="{card} p-8 text-center text-sm text-body">
-        Loading nodes...
+        {tr('Loading nodes...')}
       </div>
     {:else}
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -239,33 +240,33 @@
               {#if snap}
                 <div class="grid grid-cols-3 gap-4 pt-2 text-sm tabular-nums">
                   <div>
-                    <div class="text-body-subtle">CPU ({snap.cpu_cores}c)</div>
+                    <div class="text-body-subtle">{tr('CPU ({count} cores)', { count: snap.cpu_cores })}</div>
                     <div class="text-base font-semibold text-heading">{snap.cpu_percent.toFixed(1)}%</div>
                   </div>
                   <div>
-                    <div class="text-body-subtle">Memory</div>
+                    <div class="text-body-subtle">{tr('Memory')}</div>
                     <div class="text-base font-semibold text-heading">{snap.memory.used_percent.toFixed(1)}%</div>
                     <div class="text-body">
                       {formatBytes(snap.memory.used_bytes)} / {formatBytes(snap.memory.total_bytes)}
                     </div>
                   </div>
                   <div>
-                    <div class="text-body-subtle">Disk / Uptime</div>
+                    <div class="text-body-subtle">{tr('Disk / Uptime')}</div>
                     <div class="text-base font-semibold text-heading">{snap.disk_root.used_percent.toFixed(1)}%</div>
-                    <div class="text-body">up {formatUptime(snap.uptime_seconds)}</div>
+                    <div class="text-body">{tr('up {uptime}', { uptime: formatUptime(snap.uptime_seconds) })}</div>
                   </div>
                 </div>
               {:else}
                 <div class="pt-1 text-sm text-body-subtle">
                   {node.status === 'online'
-                    ? 'Collecting host telemetry...'
-                    : 'Offline. Waiting for outbound agent connection.'}
+                    ? tr('Collecting host telemetry...')
+                    : tr('Offline. Waiting for outbound agent connection.')}
                 </div>
               {/if}
             </div>
 
             <div class="px-5 py-3 bg-neutral-secondary/60 flex flex-wrap items-center justify-between gap-2 text-sm text-body tabular-nums">
-              <span>Last seen: {node.last_seen_at ? formatDateTime(node.last_seen_at) : 'Never'}</span>
+              <span>{tr('Last seen:')} {node.last_seen_at ? formatDateTime(node.last_seen_at) : tr('Never')}</span>
               {#if !node.is_local}
                 <div class="flex items-center gap-2">
                   <button
@@ -274,7 +275,7 @@
                     onclick={() => void handleRotate(node)}
                     class={btn('secondary', 'xs')}
                   >
-                    Rotate token
+                    {tr('Rotate token')}
                   </button>
                   <button
                     type="button"
@@ -282,7 +283,7 @@
                     onclick={() => void handleDelete(node)}
                     class={btn('danger-soft', 'xs')}
                   >
-                    Delete
+                    {tr('Delete')}
                   </button>
                 </div>
               {/if}
