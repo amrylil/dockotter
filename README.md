@@ -83,10 +83,10 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 
 Image resmi ada di Docker Hub: [`ulilamry/dockotter`](https://hub.docker.com/r/ulilamry/dockotter) (`amd64` dan `arm64`). Tidak perlu clone repository. Yang dibutuhkan hanya Linux dengan **Docker Engine** dan **plugin Docker Compose**.
 
-> **Image tersedia mulai `v2.3.0-rc1`.** Perintah di bawah baru jalan apa adanya setelah `v2.3.0` stabil dirilis. Untuk mencoba pra-rilis, sebutkan versinya, karena `v2` dan `latest` hanya berisi rilis stabil:
+> **Image tersedia mulai `v2.3.0-rc1`.** Perintah di bawah baru jalan apa adanya setelah `v2.3.0` stabil dirilis, karena `v2` dan `latest` hanya berisi rilis stabil. Untuk mencoba pra-rilis, sebutkan versinya. Khusus versi ini, **tanpa huruf `v`**:
 >
 > ```bash
-> curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | PANEL_VERSION=v2.3.0-rc1 bash
+> curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | PANEL_VERSION=2.3.0-rc1 bash
 > ```
 
 ### Cara cepat
@@ -95,7 +95,41 @@ Image resmi ada di Docker Hub: [`ulilamry/dockotter`](https://hub.docker.com/r/u
 curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | bash
 ```
 
-Skrip ini membuat folder `~/dockotter` (ubah dengan `DOCKOTTER_DIR`), mengisi `.env` dengan master key dan password admin acak, lalu menjalankan panel. Password tampil sekali di terminal dan tersimpan di `.env`. File yang sudah ada tidak ditimpa.
+Installer menanyakan cara membuka panel:
+
+| Pilihan | Cocok untuk | Yang dilakukan installer |
+| --- | --- | --- |
+| **1. Tanpa domain** | Mencoba dulu, atau akses lewat SSH | Panel hanya bisa dibuka dari server itu |
+| **2. Cloudflare Tunnel** | Server di belakang NAT atau tanpa IP publik | Meminta token tunnel, lalu menjalankan `cloudflared` |
+| **3. Caddy** | Server dengan IP publik, port 80 dan 443 kosong | Meminta domain, lalu menjalankan Caddy dengan HTTPS otomatis |
+| **4. Nginx atau Apache** | Server yang sudah memakai salah satunya | Membuat `nginx.conf` atau `apache.conf` dan menampilkan cara memasangnya. Config web server Anda tidak disentuh |
+
+* **Cloudflare Tunnel:** setelah terpasang, tambahkan **Public Hostname** di Cloudflare Zero Trust dengan tipe `HTTP` dan URL `panel:8080`, bukan `localhost:8080`.
+* **Ganti pilihan:** jalankan perintah yang sama lagi. Database, password, dan master key tidak berubah.
+* Panel dipasang di `~/dockotter`. Password admin tampil sekali di terminal dan tersimpan di `.env`. Jika port 8080 sudah dipakai, installer menawarkan port lain.
+
+> **Backup `.env`.** Tanpa `PANEL_MASTER_KEY`, secret yang tersimpan di database tidak bisa dibuka lagi.
+
+<details>
+<summary>Instalasi tanpa tanya jawab, misalnya dari skrip</summary>
+
+Isi variabel ini sebelum `bash`. Tanpa terminal dan tanpa `DOCKOTTER_ACCESS`, instalasi baru memakai `local`.
+
+| Variabel | Isi |
+| --- | --- |
+| `DOCKOTTER_ACCESS` | `local`, `cloudflare`, `caddy`, `nginx`, atau `apache` |
+| `DOCKOTTER_DOMAIN` | Domain panel, untuk `caddy`, `nginx`, dan `apache` |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Token tunnel, untuk `cloudflare` |
+| `PANEL_HOST_PORT` | Port di `127.0.0.1` (default `8080`) |
+| `PANEL_VERSION` | Tag image |
+| `DOCKOTTER_DIR` | Folder instalasi (default `~/dockotter`) |
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh \
+  | DOCKOTTER_ACCESS=caddy DOCKOTTER_DOMAIN=panel.example.com bash
+```
+
+</details>
 
 ### Manual dengan Docker Compose
 
@@ -107,14 +141,7 @@ curl -fsSLO https://raw.githubusercontent.com/amrylil/dockotter/main/docker-comp
 docker compose up -d
 ```
 
-> **Backup `.env`.** Tanpa `PANEL_MASTER_KEY`, secret yang tersimpan di database tidak bisa dibuka lagi.
-
-Panel listen di `127.0.0.1:8080`. Untuk akses dari luar, pakai reverse proxy HTTPS atau Cloudflare Tunnel, dan set `PANEL_COOKIE_SECURE=true` di `.env`.
-
-Untuk menjalankan **Cloudflare Tunnel (`cloudflared`)** dalam stack yang sama:
-1. Isi `CLOUDFLARE_TUNNEL_TOKEN` di `.env`.
-2. Di **Cloudflare Zero Trust → Public Hostname**, arahkan Service Type **`HTTP`** ke **`panel:8080`** (jangan pakai `localhost:8080`).
-3. Jalankan `docker compose --profile tunnel up -d`.
+Panel listen di `127.0.0.1:8080`. Untuk akses dari luar, pakai proxy HTTPS atau Cloudflare Tunnel, dan set `PANEL_COOKIE_SECURE=true` di `.env`. Untuk menjalankan `cloudflared` dalam stack yang sama, isi juga `CLOUDFLARE_TUNNEL_TOKEN` dan `COMPOSE_PROFILES=tunnel`, lalu jalankan lagi `docker compose up -d`.
 
 ### Update
 
@@ -292,6 +319,7 @@ Cek metadata build pada binary hasil compile:
 | Variable | Default | Wajib | Keterangan |
 | --- | --- | --- | --- |
 | `PANEL_PORT` | `8080` | Tidak | Port HTTP server control panel |
+| `PANEL_HOST_PORT` | `8080` | Tidak | Hanya di `docker-compose.yml`: port panel di `127.0.0.1` server |
 | `PANEL_DB_PATH` | `./data/panel.db` | Tidak | Lokasi file database SQLite |
 | `PANEL_DATA_DIR` | `./data` | Tidak | Direktori penyimpanan runtime (`logs/`, `uploads/`) |
 | `PANEL_MASTER_KEY` | — | **Ya** | Kunci enkripsi AES-256-GCM 32-byte (64-char hex, base64, atau raw 32-byte) |

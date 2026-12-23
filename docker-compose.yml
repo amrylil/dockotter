@@ -6,7 +6,7 @@ services:
     container_name: dockpilot-panel
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:8080" # Expose via Cloudflare Tunnel or reverse proxy
+      - "127.0.0.1:${PANEL_HOST_PORT:-8080}:8080" # Expose via Cloudflare Tunnel or reverse proxy
     environment:
       - PANEL_PORT=8080
       - PANEL_DB_PATH=/data/panel.db
@@ -23,7 +23,7 @@ services:
       - /var/www:/var/www
       - ./data:/data
 
-  # Optional Cloudflare Tunnel sidecar (run with: docker compose --profile tunnel up -d)
+  # Optional Cloudflare Tunnel. Set COMPOSE_PROFILES=tunnel and CLOUDFLARE_TUNNEL_TOKEN in .env.
   # In Cloudflare Zero Trust -> Public Hostname, set Service Type: HTTP, URL: panel:8080
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -31,6 +31,30 @@ services:
     profiles:
       - tunnel
     restart: unless-stopped
-    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
       - panel
+
+  # Optional HTTPS with automatic certificates. Set COMPOSE_PROFILES=caddy in .env; install.sh writes caddy/Caddyfile.
+  caddy:
+    image: caddy:2-alpine
+    container_name: dockotter-caddy
+    profiles:
+      - caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - panel
+
+volumes:
+  caddy_data:
+  caddy_config:

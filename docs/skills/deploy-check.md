@@ -64,8 +64,7 @@ Khusus instalasi baru:
 
 ```bash
 docker compose pull
-docker compose up -d                    # panel saja
-docker compose --profile tunnel up -d   # dengan cloudflared
+docker compose up -d   # cloudflared atau Caddy ikut jalan jika COMPOSE_PROFILES diisi di .env
 ```
 
 ## 7. Setelah deploy

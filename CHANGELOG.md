@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `install.sh` asks how the panel will be opened: without a domain, through Cloudflare Tunnel, through Caddy with automatic HTTPS, or behind an existing Nginx or Apache, for which it writes a config file to install. Run it again to change the choice; the database, password, and master key are kept. Environment variables replace the questions in scripts.
+- Optional `caddy` service and `PANEL_HOST_PORT` in `docker-compose.yml`. The installer offers another port when 8080 is taken.
+
+### Changed
+- `docker-compose.yml` passes the Cloudflare Tunnel token as an environment variable instead of a command argument. Setting `COMPOSE_PROFILES=tunnel` in `.env` replaces `--profile tunnel`, which still works.
+
+### Fixed
+- A failed `install.sh`, for example with a version that does not exist, no longer leaves a half-finished installation with that version saved.
+- Prerelease images are published with the `v` prefix, as documented. `v2.3.0-rc1` was published as `2.3.0-rc1`.
+
 ## [2.3.0-rc1] - 2026-12-23
 
 Back up `panel.db` before upgrading: the database is migrated on first start and cannot be migrated back.

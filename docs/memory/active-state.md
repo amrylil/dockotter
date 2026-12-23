@@ -11,7 +11,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - Pemeriksaan 2026-12-22: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki di v2.3.0-rc1. **Agent di semua worker harus ikut diperbarui.**
-- Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh` sudah disiapkan. Image pertama adalah v2.3.0-rc1; tag `v2` dan `latest` baru ada setelah v2.3.0 stabil.
+- Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Image pertama adalah v2.3.0-rc1, terbit sebagai `2.3.0-rc1` tanpa `v`; tag `v2` dan `latest` baru ada setelah v2.3.0 stabil.
 
 ## Sedang dikerjakan
 
