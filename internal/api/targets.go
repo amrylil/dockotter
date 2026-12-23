@@ -10,6 +10,8 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/domains"
+	"github.com/amrylil/dockpilot/internal/httpx"
+	"github.com/amrylil/dockpilot/internal/validate"
 )
 
 var (
@@ -68,83 +70,54 @@ func toTargetResponse(t *db.Target) targetResponse {
 	}
 }
 
+var targetErrors = []httpx.Case{
+	httpx.NotFound("target"),
+	httpx.On(db.ErrConflict, http.StatusConflict, "target with the same name already exists in this project"),
+	httpx.On(db.ErrComposeNameInUse, http.StatusConflict, ""),
+	httpx.On(db.ErrWorkDirInUse, http.StatusConflict, ""),
+	httpx.On(db.ErrPrimaryTargetProtected, http.StatusConflict, ""),
+	httpx.On(db.ErrTargetHasDomains, http.StatusConflict, ""),
+}
+
 // loadTarget resolves the {id} parameter, writing the error response itself when it fails.
 func (s *Server) loadTarget(w http.ResponseWriter, r *http.Request) (*db.Target, bool) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid target id")
+	id, ok := httpx.ReadID(w, r, "target")
+	if !ok {
 		return nil, false
 	}
 	target, err := db.GetTargetByID(r.Context(), s.db, id)
 	if err != nil {
-		s.writeTargetError(w, err, "failed to load target")
+		s.fail(w, r, err, "failed to load target", targetErrors...)
 		return nil, false
 	}
 	return target, true
 }
 
-func (s *Server) writeTargetError(w http.ResponseWriter, err error, fallback string) {
-	switch {
-	case errors.Is(err, db.ErrNotFound):
-		writeError(w, http.StatusNotFound, "target not found")
-	case errors.Is(err, db.ErrConflict):
-		writeError(w, http.StatusConflict, "target with the same name already exists in this project")
-	case errors.Is(err, db.ErrComposeNameInUse), errors.Is(err, db.ErrWorkDirInUse), errors.Is(err, db.ErrPrimaryTargetProtected), errors.Is(err, db.ErrTargetHasDomains):
-		writeError(w, http.StatusConflict, err.Error())
-	default:
-		if s.logger != nil {
-			s.logger.Error(fallback, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, fallback)
-	}
-}
-
 func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
-		return
-	}
-	exists, err := db.ProjectExists(r.Context(), s.db, projectID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to verify project")
-		return
-	}
-	if !exists {
-		writeError(w, http.StatusNotFound, "project not found")
+	projectID, ok := s.requireProject(w, r)
+	if !ok {
 		return
 	}
 	targets, err := db.ListTargets(r.Context(), s.db, projectID)
 	if err != nil {
-		s.writeTargetError(w, err, "failed to list targets")
+		s.fail(w, r, err, "failed to list targets", targetErrors...)
 		return
 	}
 	resp := make([]targetResponse, 0, len(targets))
 	for i := range targets {
 		resp = append(resp, toTargetResponse(&targets[i]))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"targets": resp})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"targets": resp})
 }
 
 func (s *Server) handleCreateTarget(w http.ResponseWriter, r *http.Request) {
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
-		return
-	}
-	project, err := db.GetProjectByID(r.Context(), s.db, projectID)
-	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "project not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load project")
+	project, ok := s.loadProject(w, r)
+	if !ok {
 		return
 	}
 
 	var req targetPayload
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 	// Omitted fields start from the project's settings.
@@ -158,16 +131,16 @@ func (s *Server) handleCreateTarget(w http.ResponseWriter, r *http.Request) {
 		MigrateMode: db.MigrateOff,
 	})
 	if errMsg != "" {
-		writeError(w, status, errMsg)
+		httpx.WriteError(w, status, errMsg)
 		return
 	}
 
 	created, err := db.CreateTarget(r.Context(), s.db, target)
 	if err != nil {
-		s.writeTargetError(w, err, "failed to create target")
+		s.fail(w, r, err, "failed to create target", targetErrors...)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"target": toTargetResponse(created)})
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"target": toTargetResponse(created)})
 }
 
 func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
@@ -176,13 +149,12 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req targetPayload
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 	target, status, errMsg := s.applyTargetPayload(r.Context(), &req, *existing)
 	if errMsg != "" {
-		writeError(w, status, errMsg)
+		httpx.WriteError(w, status, errMsg)
 		return
 	}
 	if existing.IsPrimary {
@@ -190,30 +162,29 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 		allowed.Name, allowed.MigrateMode = target.Name, target.MigrateMode
 		allowed.TunnelID, allowed.ZoneID = target.TunnelID, target.ZoneID
 		if *target != allowed {
-			writeError(w, http.StatusBadRequest, "primary target follows the project settings; only its name, migrate_mode, tunnel_id, and zone_id can be changed here")
+			httpx.WriteError(w, http.StatusBadRequest, "primary target follows the project settings; only its name, migrate_mode, tunnel_id, and zone_id can be changed here")
 			return
 		}
 	}
 
 	updated, err := db.UpdateTarget(r.Context(), s.db, target)
 	if err != nil {
-		s.writeTargetError(w, err, "failed to update target")
+		s.fail(w, r, err, "failed to update target", targetErrors...)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"target": toTargetResponse(updated)})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"target": toTargetResponse(updated)})
 }
 
 func (s *Server) handleDeleteTarget(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid target id")
+	id, ok := httpx.ReadID(w, r, "target")
+	if !ok {
 		return
 	}
 	if err := db.DeleteTarget(r.Context(), s.db, id); err != nil {
-		s.writeTargetError(w, err, "failed to delete target")
+		s.fail(w, r, err, "failed to delete target", targetErrors...)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
 // applyTargetPayload validates req on top of base; omitted fields keep the value from base.
@@ -243,21 +214,21 @@ func (s *Server) applyTargetPayload(ctx context.Context, req *targetPayload, bas
 	}
 
 	if strings.TrimSpace(req.WorkDir) != "" {
-		workDir, err := validateAllowedPath(s.cfg.AllowedBaseDir, req.WorkDir)
+		workDir, err := validate.AllowedPath(s.cfg.AllowedBaseDir, req.WorkDir)
 		if err != nil {
 			return nil, http.StatusBadRequest, "invalid work_dir: " + err.Error()
 		}
 		t.WorkDir = workDir
 	}
 
-	composeFile, err := validateComposeFile(defaultStr(strings.TrimSpace(req.ComposeFile), base.ComposeFile))
+	composeFile, err := validate.ComposeFile(defaultStr(strings.TrimSpace(req.ComposeFile), base.ComposeFile))
 	if err != nil {
 		return nil, http.StatusBadRequest, err.Error()
 	}
 	t.ComposeFile = composeFile
 
 	t.ComposeName = defaultStr(strings.TrimSpace(req.ComposeName), base.ComposeName)
-	if !validSlug(t.ComposeName) {
+	if !validate.Slug(t.ComposeName) {
 		return nil, http.StatusBadRequest, "compose_name must match ^[a-z0-9][a-z0-9-]{0,62}$"
 	}
 
@@ -301,10 +272,10 @@ func (s *Server) handleTestTargetTunnel(w http.ResponseWriter, r *http.Request) 
 	}
 	message, err := s.domains.TestTargetTunnel(r.Context(), target.ID)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": message})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "message": message})
 }
 
 func defaultStr(val, fallback string) string {

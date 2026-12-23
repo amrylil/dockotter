@@ -1,6 +1,6 @@
 # Kontrak API
 
-Semua rute didaftarkan di `internal/api/server.go`. Daftar endpoint per fitur ada di [docs/prd/features/](../prd/features/).
+Semua rute didaftarkan di `internal/api/routes.go`, dikelompokkan per fitur. Daftar endpoint per fitur ada di [docs/prd/features/](../prd/features/).
 
 ## Autentikasi
 

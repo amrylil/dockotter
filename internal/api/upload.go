@@ -14,7 +14,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/crypto"
+	"github.com/amrylil/dockpilot/internal/httpx"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
 
@@ -71,39 +72,28 @@ type initChunkUploadRequest struct {
 
 func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 	if s.runner == nil {
-		writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
 		return
 	}
 
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
-		return
-	}
-
-	project, err := db.GetProjectByID(r.Context(), s.db, projectID)
-	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "project not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load project")
+	project, ok := s.loadProject(w, r)
+	if !ok {
 		return
 	}
 	if project.DeployMode != "upload" {
-		writeError(w, http.StatusBadRequest, "upload-image requires project deploy_mode=upload")
+		httpx.WriteError(w, http.StatusBadRequest, "upload-image requires project deploy_mode=upload")
 		return
 	}
 
 	uploadsDir := filepath.Join(s.cfg.DataDir, "uploads")
 	if err := os.MkdirAll(uploadsDir, 0o750); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to prepare uploads directory")
+		s.fail(w, r, err, "failed to prepare uploads directory")
 		return
 	}
 
-	randID, err := generateRandomHex(12)
+	randID, err := crypto.RandomHex(12)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to generate upload identifier")
+		s.fail(w, r, err, "failed to generate upload identifier")
 		return
 	}
 
@@ -114,7 +104,7 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		mr, err := r.MultipartReader()
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid multipart upload stream")
+			httpx.WriteError(w, http.StatusBadRequest, "invalid multipart upload stream")
 			return
 		}
 		var found bool
@@ -124,14 +114,14 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			if partErr != nil {
-				writeError(w, http.StatusBadRequest, "failed reading multipart stream")
+				httpx.WriteError(w, http.StatusBadRequest, "failed reading multipart stream")
 				return
 			}
 			if part.FormName() == "file" || part.FileName() != "" {
 				ext, ok := tarExtension(part.FileName())
 				if !ok {
 					_ = part.Close()
-					writeError(w, http.StatusBadRequest, "uploaded file must have .tar or .tar.gz extension")
+					httpx.WriteError(w, http.StatusBadRequest, "uploaded file must have .tar or .tar.gz extension")
 					return
 				}
 				tarPath = filepath.Join(uploadsDir, fmt.Sprintf("upload-%d-%s%s", project.ID, randID, ext))
@@ -139,7 +129,7 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 				_ = part.Close()
 				if copyErr != nil {
 					_ = os.Remove(tarPath)
-					writeError(w, http.StatusInternalServerError, "failed writing uploaded tarball")
+					s.fail(w, r, copyErr, "failed writing uploaded tarball")
 					return
 				}
 				bytesWritten = n
@@ -149,7 +139,7 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 			_ = part.Close()
 		}
 		if !found {
-			writeError(w, http.StatusBadRequest, "multipart field 'file' is required")
+			httpx.WriteError(w, http.StatusBadRequest, "multipart field 'file' is required")
 			return
 		}
 	} else {
@@ -161,7 +151,7 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 		if filename != "" {
 			parsedExt, ok := tarExtension(filename)
 			if !ok {
-				writeError(w, http.StatusBadRequest, "uploaded file must have .tar or .tar.gz extension")
+				httpx.WriteError(w, http.StatusBadRequest, "uploaded file must have .tar or .tar.gz extension")
 				return
 			}
 			ext = parsedExt
@@ -170,7 +160,7 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 		n, copyErr := streamReaderToFile(r.Body, tarPath)
 		if copyErr != nil {
 			_ = os.Remove(tarPath)
-			writeError(w, http.StatusInternalServerError, "failed writing uploaded tarball")
+			s.fail(w, r, copyErr, "failed writing uploaded tarball")
 			return
 		}
 		bytesWritten = n
@@ -178,7 +168,7 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 
 	if bytesWritten == 0 {
 		_ = os.Remove(tarPath)
-		writeError(w, http.StatusBadRequest, "uploaded file is empty")
+		httpx.WriteError(w, http.StatusBadRequest, "uploaded file is empty")
 		return
 	}
 
@@ -189,70 +179,58 @@ func (s *Server) handleUploadImage(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		_ = os.Remove(tarPath)
-		writeError(w, http.StatusInternalServerError, "failed to enqueue upload deployment")
+		s.fail(w, r, err, "failed to enqueue upload deployment")
 		return
 	}
 
-	writeJSON(w, http.StatusAccepted, map[string]any{
+	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{
 		"deployment": dep,
 	})
 }
 
 func (s *Server) handleUploadImageInit(w http.ResponseWriter, r *http.Request) {
 	if s.runner == nil {
-		writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
 		return
 	}
 
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
-		return
-	}
-
-	project, err := db.GetProjectByID(r.Context(), s.db, projectID)
-	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "project not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load project")
+	project, ok := s.loadProject(w, r)
+	if !ok {
 		return
 	}
 	if project.DeployMode != "upload" {
-		writeError(w, http.StatusBadRequest, "chunked upload requires project deploy_mode=upload")
+		httpx.WriteError(w, http.StatusBadRequest, "chunked upload requires project deploy_mode=upload")
 		return
 	}
 
 	var req initChunkUploadRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 
 	ext, ok := tarExtension(req.Filename)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "filename must end with .tar or .tar.gz")
+		httpx.WriteError(w, http.StatusBadRequest, "filename must end with .tar or .tar.gz")
 		return
 	}
 	if req.TotalChunks < 1 || req.TotalChunks > 1000 {
-		writeError(w, http.StatusBadRequest, "total_chunks must be between 1 and 1000")
+		httpx.WriteError(w, http.StatusBadRequest, "total_chunks must be between 1 and 1000")
 		return
 	}
 	if req.TotalSize < 0 {
-		writeError(w, http.StatusBadRequest, "total_size cannot be negative")
+		httpx.WriteError(w, http.StatusBadRequest, "total_size cannot be negative")
 		return
 	}
 
-	uploadID, err := generateRandomHex(16)
+	uploadID, err := crypto.RandomHex(16)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to generate upload_id")
+		s.fail(w, r, err, "failed to generate upload_id")
 		return
 	}
 
 	chunkDir := filepath.Join(s.cfg.DataDir, "uploads", "chunks", uploadID)
 	if err := os.MkdirAll(chunkDir, 0o750); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create chunk staging directory")
+		s.fail(w, r, err, "failed to create chunk staging directory")
 		return
 	}
 
@@ -269,29 +247,28 @@ func (s *Server) handleUploadImageInit(w http.ResponseWriter, r *http.Request) {
 	}
 	s.uploads.put(sess)
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
 		"upload_id":    uploadID,
 		"total_chunks": req.TotalChunks,
 	})
 }
 
 func (s *Server) handleUploadImageChunk(w http.ResponseWriter, r *http.Request) {
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
+	projectID, ok := httpx.ReadID(w, r, "project")
+	if !ok {
 		return
 	}
 
 	uploadID := chi.URLParam(r, "uploadId")
 	sess, ok := s.uploads.get(uploadID)
 	if !ok || sess.ProjectID != projectID {
-		writeError(w, http.StatusNotFound, "upload session not found")
+		httpx.WriteError(w, http.StatusNotFound, "upload session not found")
 		return
 	}
 
 	index, err := strconv.Atoi(chi.URLParam(r, "index"))
 	if err != nil || index < 0 || index >= sess.TotalChunks {
-		writeError(w, http.StatusBadRequest, "invalid chunk index")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid chunk index")
 		return
 	}
 
@@ -300,12 +277,12 @@ func (s *Server) handleUploadImageChunk(w http.ResponseWriter, r *http.Request) 
 	n, err := streamReaderToFile(r.Body, chunkPath)
 	if err != nil {
 		_ = os.Remove(chunkPath)
-		writeError(w, http.StatusBadRequest, "failed to read chunk: "+err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, "failed to read chunk: "+err.Error())
 		return
 	}
 	if n == 0 {
 		_ = os.Remove(chunkPath)
-		writeError(w, http.StatusBadRequest, "chunk body cannot be empty")
+		httpx.WriteError(w, http.StatusBadRequest, "chunk body cannot be empty")
 		return
 	}
 
@@ -314,7 +291,7 @@ func (s *Server) handleUploadImageChunk(w http.ResponseWriter, r *http.Request) 
 	receivedCount := len(sess.Received)
 	sess.mu.Unlock()
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"upload_id":       uploadID,
 		"index":           index,
 		"received_chunks": receivedCount,
@@ -324,20 +301,19 @@ func (s *Server) handleUploadImageChunk(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleUploadImageComplete(w http.ResponseWriter, r *http.Request) {
 	if s.runner == nil {
-		writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
 		return
 	}
 
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
+	projectID, ok := httpx.ReadID(w, r, "project")
+	if !ok {
 		return
 	}
 
 	uploadID := chi.URLParam(r, "uploadId")
 	sess, ok := s.uploads.get(uploadID)
 	if !ok || sess.ProjectID != projectID {
-		writeError(w, http.StatusNotFound, "upload session not found")
+		httpx.WriteError(w, http.StatusNotFound, "upload session not found")
 		return
 	}
 
@@ -351,7 +327,7 @@ func (s *Server) handleUploadImageComplete(w http.ResponseWriter, r *http.Reques
 	sess.mu.Unlock()
 
 	if len(missing) > 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
 			"error":          "missing chunks",
 			"missing_chunks": missing,
 		})
@@ -361,7 +337,7 @@ func (s *Server) handleUploadImageComplete(w http.ResponseWriter, r *http.Reques
 	tarPath := filepath.Join(s.cfg.DataDir, "uploads", fmt.Sprintf("upload-%d-%s%s", projectID, uploadID, sess.Ext))
 	outFile, err := os.OpenFile(tarPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o640)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create assembled tarball")
+		s.fail(w, r, err, "failed to create assembled tarball")
 		return
 	}
 
@@ -386,13 +362,13 @@ func (s *Server) handleUploadImageComplete(w http.ResponseWriter, r *http.Reques
 	}()
 	if assembleErr != nil {
 		_ = os.Remove(tarPath)
-		writeError(w, http.StatusInternalServerError, "failed to assemble chunks: "+assembleErr.Error())
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to assemble chunks: "+assembleErr.Error())
 		return
 	}
 
 	if sess.TotalSize > 0 && assembledSize != sess.TotalSize {
 		_ = os.Remove(tarPath)
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("assembled size %d does not match expected total_size %d", assembledSize, sess.TotalSize))
+		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("assembled size %d does not match expected total_size %d", assembledSize, sess.TotalSize))
 		return
 	}
 
@@ -406,11 +382,11 @@ func (s *Server) handleUploadImageComplete(w http.ResponseWriter, r *http.Reques
 	})
 	if err != nil {
 		_ = os.Remove(tarPath)
-		writeError(w, http.StatusInternalServerError, "failed to enqueue chunked upload deployment")
+		s.fail(w, r, err, "failed to enqueue chunked upload deployment")
 		return
 	}
 
-	writeJSON(w, http.StatusAccepted, map[string]any{
+	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{
 		"deployment": dep,
 	})
 }

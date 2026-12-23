@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/amrylil/dockpilot/internal/httpx"
 	"github.com/amrylil/dockpilot/web"
 )
 
@@ -13,19 +14,19 @@ func newSPAHandler() http.Handler {
 	distFS, err := fs.Sub(web.DistFS, "dist")
 	if err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeError(w, http.StatusNotFound, "frontend assets unavailable")
+			httpx.WriteError(w, http.StatusNotFound, "frontend assets unavailable")
 		})
 	}
 	fileServer := http.FileServer(http.FS(distFS))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
-			writeError(w, http.StatusNotFound, "not found")
+			httpx.WriteError(w, http.StatusNotFound, "not found")
 			return
 		}
 
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			httpx.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 
@@ -42,7 +43,7 @@ func newSPAHandler() http.Handler {
 
 		indexBytes, readErr := fs.ReadFile(distFS, "index.html")
 		if readErr != nil {
-			writeError(w, http.StatusNotFound, "frontend not built (run npm run build in web/)")
+			httpx.WriteError(w, http.StatusNotFound, "frontend not built (run npm run build in web/)")
 			return
 		}
 

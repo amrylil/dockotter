@@ -5,12 +5,16 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/amrylil/dockpilot/internal/crypto"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/httpx"
 )
+
+var envKeyRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 type envVarItem struct {
 	Key       string    `json:"key"`
@@ -43,8 +47,7 @@ func (s *Server) envItems(records []db.EnvVar, reveal bool) ([]envVarItem, error
 // It writes the error response itself and reports whether the caller may continue.
 func (s *Server) readEnvPayload(w http.ResponseWriter, r *http.Request) ([]db.EnvVar, bool) {
 	var req putEnvVarsRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return nil, false
 	}
 
@@ -52,19 +55,19 @@ func (s *Server) readEnvPayload(w http.ResponseWriter, r *http.Request) ([]db.En
 	records := make([]db.EnvVar, 0, len(req.EnvVars))
 	for _, item := range req.EnvVars {
 		key := strings.TrimSpace(item.Key)
-		if !validEnvKey(key) {
-			writeError(w, http.StatusBadRequest, "invalid environment variable key: "+item.Key)
+		if !envKeyRegexp.MatchString(key) {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid environment variable key: "+item.Key)
 			return nil, false
 		}
 		if _, dup := seen[key]; dup {
-			writeError(w, http.StatusBadRequest, "duplicate environment variable key: "+key)
+			httpx.WriteError(w, http.StatusBadRequest, "duplicate environment variable key: "+key)
 			return nil, false
 		}
 		seen[key] = struct{}{}
 
 		encVal, err := crypto.Encrypt(item.Value, s.cfg.MasterKey)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to encrypt environment variable")
+			s.fail(w, r, err, "failed to encrypt environment variable")
 			return nil, false
 		}
 		records = append(records, db.EnvVar{Key: key, ValueEnc: encVal, IsSecret: item.IsSecret})
@@ -81,18 +84,8 @@ type envOwner struct {
 }
 
 func (s *Server) projectEnvOwner(w http.ResponseWriter, r *http.Request) (envOwner, bool) {
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
-		return envOwner{}, false
-	}
-	exists, err := db.ProjectExists(r.Context(), s.db, projectID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to verify project")
-		return envOwner{}, false
-	}
-	if !exists {
-		writeError(w, http.StatusNotFound, "project not found")
+	projectID, ok := s.requireProject(w, r)
+	if !ok {
 		return envOwner{}, false
 	}
 	return envOwner{"project", projectID, db.ListEnvVars, db.ReplaceEnvVars}, true
@@ -133,21 +126,15 @@ func (s *Server) handlePutTargetEnv(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getEnv(w http.ResponseWriter, r *http.Request, owner envOwner) {
 	records, err := owner.list(r.Context(), s.db, owner.id)
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Error("list env vars failed", "error", err, "owner", owner.kind, "id", owner.id)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to list environment variables")
+		s.fail(w, r, err, "failed to list environment variables")
 		return
 	}
 	items, err := s.envItems(records, r.URL.Query().Get("reveal") == "true")
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Error("read env vars failed", "error", err, "owner", owner.kind, "id", owner.id)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to decrypt environment variables")
+		s.fail(w, r, err, "failed to decrypt environment variables")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"env_vars": items})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"env_vars": items})
 }
 
 func (s *Server) putEnv(w http.ResponseWriter, r *http.Request, owner envOwner) {
@@ -156,24 +143,21 @@ func (s *Server) putEnv(w http.ResponseWriter, r *http.Request, owner envOwner) 
 		return
 	}
 	if err := owner.replace(r.Context(), s.db, owner.id, records); err != nil {
-		if s.logger != nil {
-			s.logger.Error("replace env vars failed", "error", err, "owner", owner.kind, "id", owner.id)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to save environment variables")
+		s.fail(w, r, err, "failed to save environment variables")
 		return
 	}
 
 	saved, err := owner.list(r.Context(), s.db, owner.id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to reload environment variables")
+		s.fail(w, r, err, "failed to reload environment variables")
 		return
 	}
 	items, err := s.envItems(saved, false)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to decrypt saved environment variables")
+		s.fail(w, r, err, "failed to decrypt saved environment variables")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"count":    len(items),
 		"env_vars": items,
 	})

@@ -2,6 +2,8 @@ package api
 
 import (
 	"errors"
+	"github.com/amrylil/dockpilot/internal/httpx"
+	"github.com/amrylil/dockpilot/internal/validate"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -63,7 +65,7 @@ func (s *Server) cleanBaseDir() (string, error) {
 func (s *Server) handleListDirs(w http.ResponseWriter, r *http.Request) {
 	baseDir, err := s.cleanBaseDir()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to resolve base directory")
+		s.fail(w, r, err, "failed to resolve base directory")
 		return
 	}
 
@@ -72,9 +74,9 @@ func (s *Server) handleListDirs(w http.ResponseWriter, r *http.Request) {
 		reqPath = baseDir
 	}
 
-	currentPath, err := validateAllowedPath(baseDir, reqPath)
+	currentPath, err := validate.AllowedPath(baseDir, reqPath)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid path: "+err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, "invalid path: "+err.Error())
 		return
 	}
 
@@ -84,7 +86,7 @@ func (s *Server) handleListDirs(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if os.IsNotExist(err) {
 			if currentPath == baseDir {
-				writeJSON(w, http.StatusOK, listDirsResponse{
+				httpx.WriteJSON(w, http.StatusOK, listDirsResponse{
 					BaseDir:     baseDir,
 					CurrentPath: currentPath,
 					Exists:      false,
@@ -92,20 +94,20 @@ func (s *Server) handleListDirs(w http.ResponseWriter, r *http.Request) {
 				})
 				return
 			}
-			writeError(w, http.StatusNotFound, "directory does not exist")
+			httpx.WriteError(w, http.StatusNotFound, "directory does not exist")
 			return
 		}
-		writeError(w, http.StatusBadRequest, "unable to access directory")
+		httpx.WriteError(w, http.StatusBadRequest, "unable to access directory")
 		return
 	}
 	if !info.IsDir() {
-		writeError(w, http.StatusBadRequest, "path is not a directory")
+		httpx.WriteError(w, http.StatusBadRequest, "path is not a directory")
 		return
 	}
 
 	rawEntries, err := os.ReadDir(currentPath)
 	if err != nil {
-		writeError(w, http.StatusForbidden, "failed to read directory")
+		httpx.WriteError(w, http.StatusForbidden, "failed to read directory")
 		return
 	}
 
@@ -120,7 +122,7 @@ func (s *Server) handleListDirs(w http.ResponseWriter, r *http.Request) {
 		isDir := entry.IsDir()
 		if entry.Type()&os.ModeSymlink != 0 {
 			// Only expose symlinks that resolve to a directory inside the allowed base dir.
-			if _, vErr := validateAllowedPath(baseDir, fullPath); vErr != nil {
+			if _, vErr := validate.AllowedPath(baseDir, fullPath); vErr != nil {
 				continue
 			}
 			targetInfo, sErr := os.Stat(fullPath)
@@ -154,12 +156,12 @@ func (s *Server) handleListDirs(w http.ResponseWriter, r *http.Request) {
 	parentPath := ""
 	if currentPath != baseDir {
 		candidate := filepath.Dir(currentPath)
-		if validated, pErr := validateAllowedPath(baseDir, candidate); pErr == nil {
+		if validated, pErr := validate.AllowedPath(baseDir, candidate); pErr == nil {
 			parentPath = validated
 		}
 	}
 
-	writeJSON(w, http.StatusOK, listDirsResponse{
+	httpx.WriteJSON(w, http.StatusOK, listDirsResponse{
 		BaseDir:     baseDir,
 		CurrentPath: currentPath,
 		ParentPath:  parentPath,
@@ -190,20 +192,20 @@ func validateDirName(name string) error {
 
 func (s *Server) handleCreateDir(w http.ResponseWriter, r *http.Request) {
 	var req createDirRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	baseDir, err := s.cleanBaseDir()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to resolve base directory")
+		s.fail(w, r, err, "failed to resolve base directory")
 		return
 	}
 
 	name := strings.TrimSpace(req.Name)
 	if err := validateDirName(name); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -211,45 +213,45 @@ func (s *Server) handleCreateDir(w http.ResponseWriter, r *http.Request) {
 	if parentInput == "" {
 		parentInput = baseDir
 	}
-	parentPath, err := validateAllowedPath(baseDir, parentInput)
+	parentPath, err := validate.AllowedPath(baseDir, parentInput)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid parent_path: "+err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, "invalid parent_path: "+err.Error())
 		return
 	}
 
-	targetPath, err := validateAllowedPath(baseDir, filepath.Join(parentPath, name))
+	targetPath, err := validate.AllowedPath(baseDir, filepath.Join(parentPath, name))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid folder path: "+err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, "invalid folder path: "+err.Error())
 		return
 	}
 
 	if _, err := os.Stat(targetPath); err == nil {
-		writeError(w, http.StatusConflict, "folder already exists")
+		httpx.WriteError(w, http.StatusConflict, "folder already exists")
 		return
 	}
 
 	if _, err := os.Stat(parentPath); err != nil {
 		if os.IsNotExist(err) && parentPath == baseDir {
 			if mkErr := os.MkdirAll(baseDir, 0o755); mkErr != nil {
-				writeError(w, http.StatusInternalServerError, "failed to create base directory")
+				s.fail(w, r, mkErr, "failed to create base directory")
 				return
 			}
 		} else {
-			writeError(w, http.StatusNotFound, "parent directory does not exist")
+			httpx.WriteError(w, http.StatusNotFound, "parent directory does not exist")
 			return
 		}
 	}
 
 	if err := os.Mkdir(targetPath, 0o755); err != nil {
 		if os.IsExist(err) {
-			writeError(w, http.StatusConflict, "folder already exists")
+			httpx.WriteError(w, http.StatusConflict, "folder already exists")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "failed to create folder")
+		s.fail(w, r, err, "failed to create folder")
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, createDirResponse{
+	httpx.WriteJSON(w, http.StatusCreated, createDirResponse{
 		Name: name,
 		Path: targetPath,
 	})

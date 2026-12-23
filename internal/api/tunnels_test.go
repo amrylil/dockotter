@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 )
 
 const (
@@ -219,7 +220,7 @@ func newTunnelEnv(t *testing.T) *tunnelEnv {
 		"enabled": true, "api_token": "tok", "account_id": "acc", "tunnel_id": tunnelPanel, "zone_id": zonePanel, "api_base_url": srv.URL,
 	}, 200, nil)
 	var proj struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	e.call("POST", "/api/projects", map[string]any{"name": "App", "slug": "app", "deploy_mode": "pull", "work_dir": filepath.Join(env.allowedBase, "app")}, 201, &proj)
 	e.project = proj.Project.ID
@@ -321,7 +322,7 @@ func TestTunnelBelongsToOneServer(t *testing.T) {
 	}
 	// Another project on the same server shares its tunnel.
 	var other struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	a, err := db.GetTargetByID(t.Context(), e.db, e.targets["A"])
 	if err != nil {

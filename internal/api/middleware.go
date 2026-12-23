@@ -2,14 +2,14 @@ package api
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
-	"errors"
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/amrylil/dockpilot/internal/crypto"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/httpx"
 )
 
 const sessionCookieName = "dockpilot_session"
@@ -22,21 +22,15 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(sessionCookieName)
 		if err != nil || cookie.Value == "" {
-			writeError(w, http.StatusUnauthorized, "authentication required")
+			httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
 
-		tokenHash := hashToken(cookie.Value)
+		tokenHash := crypto.HashToken(cookie.Value)
 		user, err := db.GetUserBySessionTokenHash(r.Context(), s.db, tokenHash, time.Now().UTC())
 		if err != nil {
-			if errors.Is(err, db.ErrNotFound) {
-				writeError(w, http.StatusUnauthorized, "invalid or expired session")
-				return
-			}
-			if s.logger != nil {
-				s.logger.Error("session lookup failed", "error", err)
-			}
-			writeError(w, http.StatusInternalServerError, "internal server error")
+			s.fail(w, r, err, "internal server error",
+				httpx.On(db.ErrNotFound, http.StatusUnauthorized, "invalid or expired session"))
 			return
 		}
 
@@ -50,15 +44,20 @@ func userFromContext(ctx context.Context) (*db.User, bool) {
 	return u, ok && u != nil
 }
 
-func hashToken(raw string) string {
-	sum := sha256.Sum256([]byte(raw))
-	return hex.EncodeToString(sum[:])
+// clientIPMiddleware resolves the client IP from X-Forwarded-For only when the TCP peer is a trusted proxy.
+// Any other peer is identified by its own address, so forwarding headers it sends are ignored.
+func clientIPMiddleware(trustedProxies []string) func(http.Handler) http.Handler {
+	if len(trustedProxies) == 0 {
+		return middleware.ClientIPFromRemoteAddr
+	}
+	return middleware.ClientIPFromXFF(trustedProxies...)
 }
 
-func generateRandomHex(numBytes int) (string, error) {
-	buf := make([]byte, numBytes)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(buf), nil
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
+	})
 }

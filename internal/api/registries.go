@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/crypto"
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/httpx"
 )
 
 const registryTestTimeout = 45 * time.Second
@@ -62,32 +62,21 @@ func toRegistryResponse(r *db.Registry) registryResponse {
 	}
 }
 
-func (s *Server) writeRegistryError(w http.ResponseWriter, err error, fallback string) {
-	switch {
-	case errors.Is(err, db.ErrNotFound):
-		writeError(w, http.StatusNotFound, "registry not found")
-	case errors.Is(err, db.ErrConflict):
-		writeError(w, http.StatusConflict, "registry with the same name already exists")
-	case errors.Is(err, db.ErrRegistryInUse):
-		writeError(w, http.StatusConflict, "registry is still used by projects; choose another registry for them first")
-	default:
-		if s.logger != nil {
-			s.logger.Error(fallback, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, fallback)
-	}
+var registryErrors = []httpx.Case{
+	httpx.NotFound("registry"),
+	httpx.On(db.ErrConflict, http.StatusConflict, "registry with the same name already exists"),
+	httpx.On(db.ErrRegistryInUse, http.StatusConflict, "registry is still used by projects; choose another registry for them first"),
 }
 
 // loadRegistry resolves the {id} parameter, writing the error response itself when it fails.
 func (s *Server) loadRegistry(w http.ResponseWriter, r *http.Request) (*db.Registry, bool) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid registry id")
+	id, ok := httpx.ReadID(w, r, "registry")
+	if !ok {
 		return nil, false
 	}
 	reg, err := db.GetRegistryByID(r.Context(), s.db, id)
 	if err != nil {
-		s.writeRegistryError(w, err, "failed to load registry")
+		s.fail(w, r, err, "failed to load registry", registryErrors...)
 		return nil, false
 	}
 	return reg, true
@@ -96,14 +85,14 @@ func (s *Server) loadRegistry(w http.ResponseWriter, r *http.Request) (*db.Regis
 func (s *Server) handleListRegistries(w http.ResponseWriter, r *http.Request) {
 	registries, err := db.ListRegistries(r.Context(), s.db)
 	if err != nil {
-		s.writeRegistryError(w, err, "failed to list registries")
+		s.fail(w, r, err, "failed to list registries", registryErrors...)
 		return
 	}
 	resp := make([]registryResponse, 0, len(registries))
 	for i := range registries {
 		resp = append(resp, toRegistryResponse(&registries[i]))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"registries": resp})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"registries": resp})
 }
 
 func (s *Server) handleCreateRegistry(w http.ResponseWriter, r *http.Request) {
@@ -113,10 +102,10 @@ func (s *Server) handleCreateRegistry(w http.ResponseWriter, r *http.Request) {
 	}
 	created, err := db.CreateRegistry(r.Context(), s.db, reg)
 	if err != nil {
-		s.writeRegistryError(w, err, "failed to create registry")
+		s.fail(w, r, err, "failed to create registry", registryErrors...)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"registry": toRegistryResponse(created)})
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"registry": toRegistryResponse(created)})
 }
 
 func (s *Server) handleUpdateRegistry(w http.ResponseWriter, r *http.Request) {
@@ -129,28 +118,27 @@ func (s *Server) handleUpdateRegistry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if reg.Host != existing.Host && existing.ProjectCount > 0 {
-		writeError(w, http.StatusConflict, "host cannot be changed while projects use this registry; add a new registry instead")
+		httpx.WriteError(w, http.StatusConflict, "host cannot be changed while projects use this registry; add a new registry instead")
 		return
 	}
 	updated, err := db.UpdateRegistry(r.Context(), s.db, reg)
 	if err != nil {
-		s.writeRegistryError(w, err, "failed to update registry")
+		s.fail(w, r, err, "failed to update registry", registryErrors...)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"registry": toRegistryResponse(updated)})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"registry": toRegistryResponse(updated)})
 }
 
 func (s *Server) handleDeleteRegistry(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid registry id")
+	id, ok := httpx.ReadID(w, r, "registry")
+	if !ok {
 		return
 	}
 	if err := db.DeleteRegistry(r.Context(), s.db, id); err != nil {
-		s.writeRegistryError(w, err, "failed to delete registry")
+		s.fail(w, r, err, "failed to delete registry", registryErrors...)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
 // handleTestRegistry tries the stored logins. The pull login runs on the requested node;
@@ -161,27 +149,22 @@ func (s *Server) handleTestRegistry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req registryTestRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 	if req.NodeID <= 0 {
 		req.NodeID = 1
 	}
 	if _, err := db.GetNodeByID(r.Context(), s.db, req.NodeID); err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusBadRequest, "selected node does not exist")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to verify node")
+		s.fail(w, r, err, "failed to verify node", unknownNode)
 		return
 	}
 	if s.exec == nil {
-		writeError(w, http.StatusServiceUnavailable, "docker is unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "docker is unavailable")
 		return
 	}
 	if req.NodeID > 1 && reg.PullTokenEnc == "" {
-		writeError(w, http.StatusBadRequest, "registry has no pull login to test on a worker")
+		httpx.WriteError(w, http.StatusBadRequest, "registry has no pull login to test on a worker")
 		return
 	}
 
@@ -207,18 +190,18 @@ func (s *Server) handleTestRegistry(w http.ResponseWriter, r *http.Request) {
 	if reg.PullTokenEnc != "" {
 		try("pull", req.NodeID, reg.PullUser, reg.PullTokenEnc)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
 // readRegistryPayload validates the request body on top of base, encrypting new tokens.
 // It writes the error response itself and reports whether the caller may continue.
 func (s *Server) readRegistryPayload(w http.ResponseWriter, r *http.Request, base db.Registry) (*db.Registry, bool) {
 	fail := func(status int, msg string) (*db.Registry, bool) {
-		writeError(w, status, msg)
+		httpx.WriteError(w, status, msg)
 		return nil, false
 	}
 	var req registryPayload
-	if err := decodeJSON(w, r, &req); err != nil {
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
 		return fail(http.StatusBadRequest, "invalid request payload")
 	}
 
@@ -265,27 +248,4 @@ func (s *Server) readRegistryPayload(w http.ResponseWriter, r *http.Request, bas
 		return fail(http.StatusBadRequest, "a push or pull login is required")
 	}
 	return &reg, true
-}
-
-// checkProjectRegistry verifies the registry chosen for a project and that its image lives there.
-// On failure it returns the HTTP status and message to send.
-func (s *Server) checkProjectRegistry(ctx context.Context, p *db.Project) (int, string) {
-	if p.RegistryID <= 0 {
-		return 0, ""
-	}
-	reg, err := db.GetRegistryByID(ctx, s.db, p.RegistryID)
-	if errors.Is(err, db.ErrNotFound) {
-		return http.StatusBadRequest, "selected registry does not exist"
-	}
-	if err != nil {
-		return http.StatusInternalServerError, "failed to verify registry"
-	}
-	if p.DeployMode == "build" && p.ImageRef == "" {
-		return http.StatusBadRequest, "image_ref is required to push builds to the selected registry"
-	}
-	// In upload mode image_ref names a local image.
-	if p.DeployMode != "upload" && p.ImageRef != "" && docker.ImageHost(p.ImageRef) != reg.Host {
-		return http.StatusBadRequest, "image_ref must point to the selected registry (" + reg.Host + ")"
-	}
-	return 0, ""
 }

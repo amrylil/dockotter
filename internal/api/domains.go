@@ -11,6 +11,7 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/domains"
+	"github.com/amrylil/dockpilot/internal/httpx"
 )
 
 type domainResponse struct {
@@ -74,16 +75,29 @@ func toDomainResponse(d *db.Domain) domainResponse {
 	}
 }
 
+var hostnameTaken = httpx.On(db.ErrConflict, http.StatusConflict, "domain hostname already exists")
+
+// loadDomain resolves the {id} parameter, writing the error response itself when it fails.
+func (s *Server) loadDomain(w http.ResponseWriter, r *http.Request) (*db.Domain, bool) {
+	id, ok := httpx.ReadID(w, r, "domain")
+	if !ok {
+		return nil, false
+	}
+	d, err := db.GetDomainByID(r.Context(), s.db, id)
+	if err != nil {
+		s.fail(w, r, err, "failed to load domain", httpx.NotFound("domain"))
+		return nil, false
+	}
+	return d, true
+}
+
 func (s *Server) handleListDomainProviders(w http.ResponseWriter, r *http.Request) {
 	list, err := s.domains.GetProvidersSummary(r.Context())
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Error("list domain providers failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load domain providers")
+		s.fail(w, r, err, "failed to load domain providers")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"providers": list,
 	})
 }
@@ -91,31 +105,27 @@ func (s *Server) handleListDomainProviders(w http.ResponseWriter, r *http.Reques
 func (s *Server) handleSaveDomainProvider(w http.ResponseWriter, r *http.Request) {
 	provider := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "provider")))
 	if !domains.ValidProvider(provider) {
-		writeError(w, http.StatusBadRequest, "provider must be one of: cloudflare, caddy, nginx")
+		httpx.WriteError(w, http.StatusBadRequest, "provider must be one of: cloudflare, caddy, nginx")
 		return
 	}
 
 	var input domains.SaveProviderInput
-	if err := decodeJSON(w, r, &input); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid provider configuration payload")
+	if err := httpx.DecodeJSON(w, r, &input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid provider configuration payload")
 		return
 	}
 
 	summary, err := s.domains.SaveProvider(r.Context(), provider, input)
 	if err != nil {
-		if errors.Is(err, domains.ErrUnsupportedProvider) {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
 		if errors.Is(err, domains.ErrTunnelInUse) {
-			writeError(w, http.StatusConflict, err.Error())
+			httpx.WriteError(w, http.StatusConflict, err.Error())
 			return
 		}
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"provider": summary,
 	})
 }
@@ -123,19 +133,19 @@ func (s *Server) handleSaveDomainProvider(w http.ResponseWriter, r *http.Request
 func (s *Server) handleTestDomainProvider(w http.ResponseWriter, r *http.Request) {
 	provider := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "provider")))
 	if !domains.ValidProvider(provider) {
-		writeError(w, http.StatusBadRequest, "provider must be one of: cloudflare, caddy, nginx")
+		httpx.WriteError(w, http.StatusBadRequest, "provider must be one of: cloudflare, caddy, nginx")
 		return
 	}
 
 	msg, err := s.domains.TestProvider(r.Context(), provider)
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]any{
+		httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{
 			"ok":      false,
 			"message": err.Error(),
 		})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"message": msg,
 	})
@@ -146,7 +156,7 @@ func (s *Server) handleListDomains(w http.ResponseWriter, r *http.Request) {
 	if raw := strings.TrimSpace(r.URL.Query().Get("project_id")); raw != "" {
 		parsed, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || parsed <= 0 {
-			writeError(w, http.StatusBadRequest, "invalid project_id")
+			httpx.WriteError(w, http.StatusBadRequest, "invalid project_id")
 			return
 		}
 		projectID = &parsed
@@ -154,10 +164,7 @@ func (s *Server) handleListDomains(w http.ResponseWriter, r *http.Request) {
 
 	list, err := db.ListDomains(r.Context(), s.db, projectID)
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Error("list domains failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to list domains")
+		s.fail(w, r, err, "failed to list domains")
 		return
 	}
 
@@ -165,7 +172,7 @@ func (s *Server) handleListDomains(w http.ResponseWriter, r *http.Request) {
 	for _, d := range list {
 		resp = append(resp, toDomainResponse(d))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"domains": resp,
 	})
 }
@@ -242,27 +249,19 @@ func (s *Server) validateDomainPayload(r *http.Request, req *domainPayload) (*db
 
 func (s *Server) handleCreateDomain(w http.ResponseWriter, r *http.Request) {
 	var req domainPayload
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 
 	model, errMsg := s.validateDomainPayload(r, &req)
 	if errMsg != "" {
-		writeError(w, http.StatusBadRequest, errMsg)
+		httpx.WriteError(w, http.StatusBadRequest, errMsg)
 		return
 	}
 
 	created, err := db.CreateDomain(r.Context(), s.db, model)
 	if err != nil {
-		if errors.Is(err, db.ErrConflict) {
-			writeError(w, http.StatusConflict, "domain hostname already exists")
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("create domain failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to create domain")
+		s.fail(w, r, err, "failed to create domain", hostnameTaken)
 		return
 	}
 
@@ -273,46 +272,30 @@ func (s *Server) handleCreateDomain(w http.ResponseWriter, r *http.Request) {
 	if syncErr != nil {
 		payload["sync_error"] = syncErr.Error()
 	}
-	writeJSON(w, http.StatusCreated, payload)
+	httpx.WriteJSON(w, http.StatusCreated, payload)
 }
 
 func (s *Server) handleUpdateDomain(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid domain id")
-		return
-	}
-
-	existing, err := db.GetDomainByID(r.Context(), s.db, id)
-	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "domain not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load domain")
+	existing, ok := s.loadDomain(w, r)
+	if !ok {
 		return
 	}
 
 	var req domainPayload
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 
 	model, errMsg := s.validateDomainPayload(r, &req)
 	if errMsg != "" {
-		writeError(w, http.StatusBadRequest, errMsg)
+		httpx.WriteError(w, http.StatusBadRequest, errMsg)
 		return
 	}
 	model.ID = existing.ID
 
 	updated, err := db.UpdateDomain(r.Context(), s.db, model)
 	if err != nil {
-		if errors.Is(err, db.ErrConflict) {
-			writeError(w, http.StatusConflict, "domain hostname already exists")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to update domain")
+		s.fail(w, r, err, "failed to update domain", hostnameTaken)
 		return
 	}
 
@@ -329,23 +312,12 @@ func (s *Server) handleUpdateDomain(w http.ResponseWriter, r *http.Request) {
 	if syncErr != nil {
 		payload["sync_error"] = syncErr.Error()
 	}
-	writeJSON(w, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 func (s *Server) handleSyncDomain(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid domain id")
-		return
-	}
-
-	d, err := db.GetDomainByID(r.Context(), s.db, id)
-	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "domain not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load domain")
+	d, ok := s.loadDomain(w, r)
+	if !ok {
 		return
 	}
 
@@ -356,68 +328,40 @@ func (s *Server) handleSyncDomain(w http.ResponseWriter, r *http.Request) {
 	if syncErr != nil {
 		payload["sync_error"] = syncErr.Error()
 	}
-	writeJSON(w, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 func (s *Server) handlePreviewDomain(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid domain id")
-		return
-	}
-
-	d, err := db.GetDomainByID(r.Context(), s.db, id)
-	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "domain not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load domain")
+	d, ok := s.loadDomain(w, r)
+	if !ok {
 		return
 	}
 
 	preview, err := s.domains.PreviewDomain(r.Context(), d)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, preview)
+	httpx.WriteJSON(w, http.StatusOK, preview)
 }
 
 func (s *Server) handleDeleteDomain(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid domain id")
-		return
-	}
-
-	d, err := db.GetDomainByID(r.Context(), s.db, id)
-	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "domain not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load domain")
+	d, ok := s.loadDomain(w, r)
+	if !ok {
 		return
 	}
 
 	force := strings.EqualFold(r.URL.Query().Get("force"), "true") || r.URL.Query().Get("force") == "1"
 	if rmErr := s.domains.RemoveDomain(r.Context(), d); rmErr != nil && !force {
-		if s.logger != nil {
-			s.logger.Warn("remove external domain rule failed", "domain_id", d.ID, "hostname", d.Hostname, "error", rmErr)
-		}
-		writeError(w, http.StatusBadGateway, "failed to remove domain from "+d.Provider+": "+rmErr.Error()+" (retry with ?force=true to remove locally)")
+		s.logger.Warn("remove external domain rule failed", "domain_id", d.ID, "hostname", d.Hostname, "error", rmErr)
+		httpx.WriteError(w, http.StatusBadGateway, "failed to remove domain from "+d.Provider+": "+rmErr.Error()+" (retry with ?force=true to remove locally)")
 		return
 	}
 
-	if err := db.DeleteDomain(r.Context(), s.db, id); err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "domain not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to delete domain")
+	if err := db.DeleteDomain(r.Context(), s.db, d.ID); err != nil {
+		s.fail(w, r, err, "failed to delete domain", httpx.NotFound("domain"))
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }

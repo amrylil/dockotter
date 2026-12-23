@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 )
 
 func TestDomainsProvidersCRUDAndPreview(t *testing.T) {
@@ -124,7 +126,7 @@ func TestDomainsProvidersCRUDAndPreview(t *testing.T) {
 		t.Fatalf("POST project = %d", projRec.Code)
 	}
 	var projResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(projRec.Body.Bytes(), &projResp)
 

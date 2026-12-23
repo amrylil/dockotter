@@ -2,11 +2,11 @@
 
 Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di git dan CHANGELOG.
 
-**Terakhir diperbarui:** 2026-12-23
+**Terakhir diperbarui:** 2026-12-24
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.3.0**, disiapkan 2026-12-23. Terbit setelah tag `v2.3.0` di-push. Sebelumnya v2.2.0, v2.3.0-rc1, dan v2.3.0-rc2.
+- Rilis stabil terakhir: **v2.3.0**, terbit 2026-12-23 di Docker Hub sebagai `v2.3.0`, `v2`, dan `latest`. Sebelumnya v2.2.0, v2.3.0-rc1, dan v2.3.0-rc2.
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-23: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -15,11 +15,18 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Sedang dikerjakan
 
-Tidak ada. Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) belum pernah berjalan di GitHub Actions.
+**Merapikan backend**, disetujui pemilik repo: satu folder per fitur di `internal/modules/`, dengan arah `handler → service → db/runner/docker`. Port (interface) hanya untuk Docker (`Executor`, sudah ada) dan provider domain. URL, JSON, teks error, database, dan protokol agent tidak berubah. Setiap langkah dibandingkan dengan jawaban v2.3.0 untuk request yang sama.
+
+- [x] Rute di `routes.go`, `releases.go` dipisah dari `deployments.go` (dulu `deploy.go`), fondasi `httpx`, `apperr`, dan `validate`.
+- [x] `modules/projects` sebagai contoh. Menunggu penilaian pemilik repo sebelum fitur lain mengikuti.
+- [ ] `targets` (dengan env), `registries`, `nodes`, `auth`, `files`.
+- [ ] `domains` dengan port provider; Cloudflare, Caddy, dan Nginx menjadi adapter.
+- [ ] `deployments` (deploy, rilis, upload, webhook, log), lalu `handleRPC` di agent dipecah per perintah.
+
+Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) belum pernah berjalan di GitHub Actions.
 
 ## Direncanakan
 
-- [ ] Berikutnya, setelah v2.3.0 terbit: merapikan backend. `internal/api` hanya mengurus HTTP, dan aturan bisnis pindah ke paket per fitur (`projects`, `registries`, `nodes`, `uploads`). Bertahap: (1) rute ke `routes.go` dan satu penanganan error, (2) project, target, env, (3) registry, node, upload, (4) pecah `handleRPC` di agent. URL, JSON, teks error, database, dan protokol agent tidak berubah.
 - [ ] Diusulkan, menunggu persetujuan pemilik repo: file Compose diambil dari repo Git dan dikirim ke semua target saat deploy, sebagai pilihan per project.
 - [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai dan masuk v2.3.0-rc1: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
 
@@ -31,7 +38,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 - [ ] **Chunk upload yang ditinggalkan tidak pernah dibersihkan** dari `data/uploads/chunks/`. (`internal/api/upload.go`)
 - [ ] **Alasan gagal tes provider tidak tampil di UI.** Backend mengirim `message` tanpa `error` **[terbukti]**, sedangkan `apiFetch` membaca `error`, jadi yang muncul hanya "Request failed with status 502". (`internal/api/domains.go`, `web/src/lib/api.ts`)
-- [ ] **Hapus project meninggalkan container, image snapshot, folder `data/builds/project-<id>`, dan file log** tanpa peringatan dari API. (`internal/api/projects.go`)
+- [ ] **Hapus project meninggalkan container, image snapshot, folder `data/builds/project-<id>`, dan file log** tanpa peringatan dari API. (`internal/modules/projects/service.go`)
 
 ### Prioritas rendah
 

@@ -10,6 +10,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/httpx"
 )
 
 type activeContainer struct {
@@ -21,20 +22,16 @@ type activeContainer struct {
 // handleListContainers lists every container that is up on a node, not only those of projects.
 func (s *Server) handleListContainers(w http.ResponseWriter, r *http.Request) {
 	if s.exec == nil {
-		writeError(w, http.StatusServiceUnavailable, "executor unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "executor unavailable")
 		return
 	}
 	nodeID, err := parseOptionalNodeID(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if _, err := db.GetNodeByID(r.Context(), s.db, nodeID); err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "node not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to lookup node")
+		s.fail(w, r, err, "failed to lookup node", httpx.NotFound("node"))
 		return
 	}
 
@@ -43,25 +40,22 @@ func (s *Server) handleListContainers(w http.ResponseWriter, r *http.Request) {
 	containers, err := s.execForNode(nodeID).ListActiveContainers(ctx)
 	switch {
 	case errors.Is(err, agent.ErrAgentOffline):
-		writeError(w, http.StatusServiceUnavailable, "remote node agent is offline")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "remote node agent is offline")
 		return
 	case errors.Is(err, agent.ErrAgentOutdated):
-		writeError(w, http.StatusServiceUnavailable, agent.ErrAgentOutdated.Error())
+		httpx.WriteError(w, http.StatusServiceUnavailable, agent.ErrAgentOutdated.Error())
 		return
 	case err != nil:
-		if s.logger != nil && !errors.Is(err, executor.ErrDockerUnavailable) {
+		if !errors.Is(err, executor.ErrDockerUnavailable) {
 			s.logger.Warn("list active containers failed", "node_id", nodeID, "error", err)
 		}
-		writeError(w, http.StatusServiceUnavailable, "docker is not available on this node")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "docker is not available on this node")
 		return
 	}
 
 	owners, err := db.StackOwners(r.Context(), s.db, nodeID)
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Error("list stack owners failed", "node_id", nodeID, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to list containers")
+		s.fail(w, r, err, "failed to list containers")
 		return
 	}
 	out := make([]activeContainer, 0, len(containers))
@@ -72,5 +66,5 @@ func (s *Server) handleListContainers(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, item)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"containers": out})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"containers": out})
 }

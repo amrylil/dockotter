@@ -88,13 +88,7 @@ func NewManager(database *sql.DB, cfg *config.Config, exec executor.Executor, lo
 }
 
 func (m *Manager) execForNode(nodeID int64) executor.Executor {
-	if nodeID <= 1 {
-		return m.exec
-	}
-	if resolver, ok := m.exec.(executor.NodeResolver); ok {
-		return resolver.ForNode(nodeID)
-	}
-	return m.exec
+	return executor.ForNode(m.exec, nodeID)
 }
 
 // Broker returns the live deployment log pub/sub broker.

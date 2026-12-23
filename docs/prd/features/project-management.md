@@ -1,7 +1,7 @@
 # Manajemen Project
 
 **Tujuan:** mendaftarkan stack Compose, melihat kondisinya, dan mengontrolnya.
-**Kode:** `internal/api/projects.go`, `actions.go`, `fs.go`, `validate.go`, `internal/db/projects.go`, `web/src/pages/{Overview,ProjectForm,ProjectDetail,Settings}.svelte`, `web/src/components/DirectoryPickerModal.svelte`
+**Kode:** `internal/modules/projects/`, `internal/validate/`, `internal/api/fs.go`, `internal/db/projects.go`, `web/src/pages/{Overview,ProjectForm,ProjectDetail,Settings}.svelte`, `web/src/components/DirectoryPickerModal.svelte`
 
 ## Endpoint
 

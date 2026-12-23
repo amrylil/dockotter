@@ -20,6 +20,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
 
@@ -75,7 +76,7 @@ func TestReleasesAPI(t *testing.T) {
 		}
 	}
 	var created struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	call("POST", "/api/projects", map[string]any{
 		"name": "App", "slug": "app", "deploy_mode": "pull", "work_dir": filepath.Join(env.allowedBase, "app"), "git_branch": "staging", "image_ref": "org/app",

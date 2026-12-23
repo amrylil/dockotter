@@ -1,18 +1,19 @@
 package api
 
 import (
+	"github.com/amrylil/dockpilot/internal/httpx"
 	"net/http"
 )
 
 func (s *Server) handleHostMetrics(w http.ResponseWriter, r *http.Request) {
 	if s.exec == nil {
-		writeError(w, http.StatusServiceUnavailable, "executor unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "executor unavailable")
 		return
 	}
 
 	nodeID, err := parseOptionalNodeID(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if nodeID > 1 {
@@ -22,12 +23,9 @@ func (s *Server) handleHostMetrics(w http.ResponseWriter, r *http.Request) {
 
 	snap, err := s.exec.HostMetrics(r.Context())
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Error("collect host metrics failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to collect host metrics")
+		s.fail(w, r, err, "failed to collect host metrics")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, snap)
+	httpx.WriteJSON(w, http.StatusOK, snap)
 }

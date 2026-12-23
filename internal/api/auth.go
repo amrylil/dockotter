@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"net"
 	"net/http"
 	"strconv"
@@ -11,7 +10,9 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/amrylil/dockpilot/internal/crypto"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/httpx"
 )
 
 type loginRequest struct {
@@ -38,55 +39,45 @@ func toUserResponse(u *db.User) userResponse {
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if allowed, retryAfter := s.loginLimiter.Allow(loginRateLimitKey(r)); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
-		writeError(w, http.StatusTooManyRequests, "too many login attempts, please try again later")
+		httpx.WriteError(w, http.StatusTooManyRequests, "too many login attempts, please try again later")
 		return
 	}
 
 	var req loginRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 
 	req.Username = strings.TrimSpace(req.Username)
 	if req.Username == "" || req.Password == "" {
-		writeError(w, http.StatusBadRequest, "username and password are required")
+		httpx.WriteError(w, http.StatusBadRequest, "username and password are required")
 		return
 	}
 
 	user, err := db.GetUserByUsername(r.Context(), s.db, req.Username)
 	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusUnauthorized, "invalid username or password")
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("lookup user failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "internal server error")
+		s.fail(w, r, err, "internal server error",
+			httpx.On(db.ErrNotFound, http.StatusUnauthorized, "invalid username or password"))
 		return
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid username or password")
+		httpx.WriteError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
 
 	now := time.Now().UTC()
 	_ = db.DeleteExpiredSessions(r.Context(), s.db, now)
 
-	rawToken, err := generateRandomHex(32)
+	rawToken, err := crypto.RandomHex(32)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create session")
+		s.fail(w, r, err, "failed to create session")
 		return
 	}
 
 	expiresAt := now.Add(s.cfg.SessionTTL)
-	if err := db.CreateSession(r.Context(), s.db, user.ID, hashToken(rawToken), expiresAt); err != nil {
-		if s.logger != nil {
-			s.logger.Error("create session failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to create session")
+	if err := db.CreateSession(r.Context(), s.db, user.ID, crypto.HashToken(rawToken), expiresAt); err != nil {
+		s.fail(w, r, err, "failed to create session")
 		return
 	}
 
@@ -101,14 +92,14 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"user": toUserResponse(user),
 	})
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && cookie.Value != "" {
-		_ = db.DeleteSessionByTokenHash(r.Context(), s.db, hashToken(cookie.Value))
+		_ = db.DeleteSessionByTokenHash(r.Context(), s.db, crypto.HashToken(cookie.Value))
 	}
 
 	http.SetCookie(w, &http.Cookie{
@@ -122,16 +113,16 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	user, ok := userFromContext(r.Context())
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "authentication required")
+		httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"user": toUserResponse(user),
 	})
 }

@@ -1,7 +1,7 @@
 # Deployment & Rollback
 
 **Tujuan:** menjalankan versi baru project secara berurutan, tercatat, dan bisa dikembalikan.
-**Kode:** `internal/runner/`, `internal/gitrepo/`, `internal/api/deploy.go`, `upload.go`, `internal/db/deployments.go`, `web/src/components/UploadModal.svelte`
+**Kode:** `internal/runner/`, `internal/gitrepo/`, `internal/api/deployments.go`, `upload.go`, `internal/db/deployments.go`, `web/src/components/UploadModal.svelte`
 
 ## Endpoint
 

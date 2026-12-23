@@ -12,7 +12,9 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/amrylil/dockpilot/internal/agent"
+	"github.com/amrylil/dockpilot/internal/crypto"
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/httpx"
 	"github.com/amrylil/dockpilot/internal/version"
 )
 
@@ -107,13 +109,13 @@ func buildAgentInstallHint(r *http.Request, baseDir, name, token string) string 
 	)
 }
 
+// unknownNode answers a request that refers to a node that does not exist.
+var unknownNode = httpx.On(db.ErrNotFound, http.StatusBadRequest, "selected node does not exist")
+
 func (s *Server) handleListNodes(w http.ResponseWriter, r *http.Request) {
 	nodes, err := db.ListNodes(r.Context(), s.db)
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Error("list nodes failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to list nodes")
+		s.fail(w, r, err, "failed to list nodes")
 		return
 	}
 
@@ -121,49 +123,42 @@ func (s *Server) handleListNodes(w http.ResponseWriter, r *http.Request) {
 	for _, n := range nodes {
 		resp = append(resp, s.toNodeResponse(n))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"nodes": resp,
 	})
 }
 
 func (s *Server) handleCreateNode(w http.ResponseWriter, r *http.Request) {
 	var req createNodeRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request payload")
+	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
 
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		writeError(w, http.StatusBadRequest, "node name is required")
+		httpx.WriteError(w, http.StatusBadRequest, "node name is required")
 		return
 	}
 	if len(name) > 64 {
-		writeError(w, http.StatusBadRequest, "node name must be 64 characters or fewer")
+		httpx.WriteError(w, http.StatusBadRequest, "node name must be 64 characters or fewer")
 		return
 	}
 
-	rawToken, err := generateRandomHex(32)
+	rawToken, err := crypto.RandomHex(32)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to generate agent token")
+		s.fail(w, r, err, "failed to generate agent token")
 		return
 	}
-	tokenHash := hashToken(rawToken)
+	tokenHash := crypto.HashToken(rawToken)
 
 	node, err := db.CreateNode(r.Context(), s.db, name, tokenHash)
 	if err != nil {
-		if errors.Is(err, db.ErrConflict) {
-			writeError(w, http.StatusConflict, "node with the same name already exists")
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("create node failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to create node")
+		s.fail(w, r, err, "failed to create node",
+			httpx.On(db.ErrConflict, http.StatusConflict, "node with the same name already exists"))
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
 		"node":            s.toNodeResponse(node),
 		"agent_token":     rawToken,
 		"install_command": buildAgentInstallHint(r, s.cfg.AllowedBaseDir, node.Name, rawToken),
@@ -171,32 +166,22 @@ func (s *Server) handleCreateNode(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRotateNodeToken(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid node id")
+	id, ok := httpx.ReadID(w, r, "node")
+	if !ok {
 		return
 	}
 
-	rawToken, err := generateRandomHex(32)
+	rawToken, err := crypto.RandomHex(32)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to generate agent token")
+		s.fail(w, r, err, "failed to generate agent token")
 		return
 	}
-	tokenHash := hashToken(rawToken)
+	tokenHash := crypto.HashToken(rawToken)
 
 	if err := db.RotateNodeTokenHash(r.Context(), s.db, id, tokenHash); err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "node not found")
-			return
-		}
-		if errors.Is(err, db.ErrLocalNodeProtected) {
-			writeError(w, http.StatusBadRequest, "local node does not use an agent token")
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("rotate node token failed", "node_id", id, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to rotate agent token")
+		s.fail(w, r, err, "failed to rotate agent token",
+			httpx.NotFound("node"),
+			httpx.On(db.ErrLocalNodeProtected, http.StatusBadRequest, "local node does not use an agent token"))
 		return
 	}
 
@@ -206,11 +191,11 @@ func (s *Server) handleRotateNodeToken(w http.ResponseWriter, r *http.Request) {
 
 	node, err := db.GetNodeByID(r.Context(), s.db, id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to reload node")
+		s.fail(w, r, err, "failed to reload node")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"node":            s.toNodeResponse(node),
 		"agent_token":     rawToken,
 		"install_command": buildAgentInstallHint(r, s.cfg.AllowedBaseDir, node.Name, rawToken),
@@ -218,26 +203,16 @@ func (s *Server) handleRotateNodeToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid node id")
+	id, ok := httpx.ReadID(w, r, "node")
+	if !ok {
 		return
 	}
 
 	if err := db.DeleteNode(r.Context(), s.db, id); err != nil {
-		switch {
-		case errors.Is(err, db.ErrNotFound):
-			writeError(w, http.StatusNotFound, "node not found")
-		case errors.Is(err, db.ErrLocalNodeProtected):
-			writeError(w, http.StatusBadRequest, "local node cannot be deleted")
-		case errors.Is(err, db.ErrNodeInUse):
-			writeError(w, http.StatusConflict, "node still has assigned projects or targets; reassign or delete them first")
-		default:
-			if s.logger != nil {
-				s.logger.Error("delete node failed", "node_id", id, "error", err)
-			}
-			writeError(w, http.StatusInternalServerError, "failed to delete node")
-		}
+		s.fail(w, r, err, "failed to delete node",
+			httpx.NotFound("node"),
+			httpx.On(db.ErrLocalNodeProtected, http.StatusBadRequest, "local node cannot be deleted"),
+			httpx.On(db.ErrNodeInUse, http.StatusConflict, "node still has assigned projects or targets; reassign or delete them first"))
 		return
 	}
 
@@ -245,13 +220,12 @@ func (s *Server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 		s.hub.Disconnect(id)
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
 func (s *Server) handleNodeMetrics(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid node id")
+	id, ok := httpx.ReadID(w, r, "node")
+	if !ok {
 		return
 	}
 	s.respondNodeMetrics(w, r, id)
@@ -259,92 +233,72 @@ func (s *Server) handleNodeMetrics(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) respondNodeMetrics(w http.ResponseWriter, r *http.Request, nodeID int64) {
 	if s.exec == nil {
-		writeError(w, http.StatusServiceUnavailable, "metrics collector unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "metrics collector unavailable")
 		return
 	}
 
 	node, err := db.GetNodeByID(r.Context(), s.db, nodeID)
 	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "node not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to lookup node")
+		s.fail(w, r, err, "failed to lookup node", httpx.NotFound("node"))
 		return
 	}
 
 	if !node.IsLocal && node.ID > 1 {
 		if s.hub == nil || !s.hub.IsOnline(node.ID) {
-			writeError(w, http.StatusServiceUnavailable, "remote node agent is offline")
+			httpx.WriteError(w, http.StatusServiceUnavailable, "remote node agent is offline")
 			return
 		}
 	}
 
 	snap, err := s.execForNode(node.ID).HostMetrics(r.Context())
 	if err != nil {
-		if errors.Is(err, agent.ErrAgentOffline) {
-			writeError(w, http.StatusServiceUnavailable, "remote node agent is offline")
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("collect host metrics failed", "node_id", node.ID, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to collect host metrics")
+		s.fail(w, r, err, "failed to collect host metrics",
+			httpx.On(agent.ErrAgentOffline, http.StatusServiceUnavailable, "remote node agent is offline"))
 		return
 	}
 
-	writeJSON(w, http.StatusOK, snap)
+	httpx.WriteJSON(w, http.StatusOK, snap)
 }
 
 func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	if s.hub == nil {
-		writeError(w, http.StatusServiceUnavailable, "agent hub is disabled")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "agent hub is disabled")
 		return
 	}
 
 	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		writeError(w, http.StatusUnauthorized, "missing bearer agent token")
+		httpx.WriteError(w, http.StatusUnauthorized, "missing bearer agent token")
 		return
 	}
 	rawToken := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
 	if rawToken == "" {
-		writeError(w, http.StatusUnauthorized, "empty agent token")
+		httpx.WriteError(w, http.StatusUnauthorized, "empty agent token")
 		return
 	}
 
-	node, err := db.GetNodeByTokenHash(r.Context(), s.db, hashToken(rawToken))
+	node, err := db.GetNodeByTokenHash(r.Context(), s.db, crypto.HashToken(rawToken))
 	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusUnauthorized, "invalid agent token")
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("authenticate agent failed", "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to authenticate agent")
+		s.fail(w, r, err, "failed to authenticate agent",
+			httpx.On(db.ErrNotFound, http.StatusUnauthorized, "invalid agent token"))
 		return
 	}
 
 	agentVer := strings.TrimSpace(r.Header.Get("X-Dockpilot-Version"))
 	if !version.CompatibleMajor(version.Version, agentVer) {
-		if s.logger != nil {
-			s.logger.Warn("rejected agent due to incompatible SemVer major version",
-				"node_id", node.ID,
-				"node_name", node.Name,
-				"server_version", version.Version,
-				"agent_version", agentVer,
-			)
-		}
-		writeError(w, http.StatusUpgradeRequired, fmt.Sprintf("incompatible agent version %q (server %q)", agentVer, version.Version))
+		s.logger.Warn("rejected agent due to incompatible SemVer major version",
+			"node_id", node.ID,
+			"node_name", node.Name,
+			"server_version", version.Version,
+			"agent_version", agentVer,
+		)
+		httpx.WriteError(w, http.StatusUpgradeRequired, fmt.Sprintf("incompatible agent version %q (server %q)", agentVer, version.Version))
 		return
 	}
 
 	conn, err := agentWSUpgrader.Upgrade(w, r, nil)
 	if err != nil {
-		if s.logger != nil {
-			s.logger.Warn("agent websocket upgrade failed", "node_id", node.ID, "error", err)
-		}
+		s.logger.Warn("agent websocket upgrade failed", "node_id", node.ID, "error", err)
 		return
 	}
 

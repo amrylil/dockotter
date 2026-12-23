@@ -25,6 +25,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
 
@@ -248,7 +249,7 @@ func TestProjectsCRUDAndPathSecurity(t *testing.T) {
 	}
 
 	var createResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
 		t.Fatalf("decode create response: %v", err)
@@ -298,7 +299,7 @@ func TestProjectsCRUDAndPathSecurity(t *testing.T) {
 		t.Fatalf("update project failed: %d %s", updateRec.Code, updateRec.Body.String())
 	}
 	var updateResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(updateRec.Body.Bytes(), &updateResp)
 	if !updateResp.Project.HasGitToken || !updateResp.Project.HasRegistryPass {
@@ -380,7 +381,7 @@ func TestEncryptedEnvVarsVault(t *testing.T) {
 		t.Fatalf("create project failed: %d %s", createRec.Code, createRec.Body.String())
 	}
 	var createResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
 	projectID := createResp.Project.ID
@@ -508,7 +509,7 @@ func TestProjectActionsValidationAndMockExecutor(t *testing.T) {
 		t.Fatalf("create project: %d %s", createRec.Code, createRec.Body.String())
 	}
 	var createResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
 	pid := createResp.Project.ID
@@ -630,7 +631,7 @@ func TestWebhooksDeployHistoryAndRollbackAPI(t *testing.T) {
 		t.Fatalf("create project: %d %s", createRec.Code, createRec.Body.String())
 	}
 	var createResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
 	proj := createResp.Project
@@ -802,7 +803,7 @@ func TestUploadSingleAndChunkedAPI(t *testing.T) {
 		t.Fatalf("create project: %d %s", createRec.Code, createRec.Body.String())
 	}
 	var createResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
 	pid := createResp.Project.ID
@@ -940,7 +941,7 @@ func TestProjectActionsAndLiveContainersWithDocker(t *testing.T) {
 		t.Fatalf("create project failed: %d %s", createRec.Code, createRec.Body.String())
 	}
 	var createResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(createRec.Body.Bytes(), &createResp)
 	pid := createResp.Project.ID
@@ -955,7 +956,7 @@ func TestProjectActionsAndLiveContainersWithDocker(t *testing.T) {
 		t.Fatalf("GET project failed: %d %s", getRec.Code, getRec.Body.String())
 	}
 	var getResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(getRec.Body.Bytes(), &getResp)
 	if getResp.Project.ContainerSummary.Total != 1 || getResp.Project.ContainerSummary.Running != 1 {

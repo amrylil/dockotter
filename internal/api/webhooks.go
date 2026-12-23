@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/httpx"
 	"github.com/amrylil/dockpilot/internal/runner"
 	"github.com/amrylil/dockpilot/internal/webhook"
 )
@@ -30,7 +31,7 @@ func (s *Server) readGitHubWebhook(w http.ResponseWriter, r *http.Request) (*db.
 		return nil, nil, false
 	}
 	if !webhook.VerifyGitHubSignature(project.WebhookSecret, body, r.Header.Get("X-Hub-Signature-256")) {
-		writeError(w, http.StatusUnauthorized, "invalid webhook signature")
+		httpx.WriteError(w, http.StatusUnauthorized, "invalid webhook signature")
 		return nil, nil, false
 	}
 	return project, body, true
@@ -42,7 +43,7 @@ func (s *Server) readGitLabWebhook(w http.ResponseWriter, r *http.Request) (*db.
 		return nil, nil, false
 	}
 	if !webhook.VerifyGitLabToken(project.WebhookSecret, r.Header.Get("X-Gitlab-Token")) {
-		writeError(w, http.StatusUnauthorized, "invalid gitlab webhook token")
+		httpx.WriteError(w, http.StatusUnauthorized, "invalid gitlab webhook token")
 		return nil, nil, false
 	}
 	body, ok := readWebhookBody(w, r)
@@ -51,12 +52,8 @@ func (s *Server) readGitLabWebhook(w http.ResponseWriter, r *http.Request) (*db.
 
 func (s *Server) webhookProject(w http.ResponseWriter, r *http.Request) (*db.Project, bool) {
 	project, err := db.GetProjectBySlug(r.Context(), s.db, strings.TrimSpace(chi.URLParam(r, "slug")))
-	if errors.Is(err, db.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "project not found")
-		return nil, false
-	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to load project")
+		s.fail(w, r, err, "failed to load project", httpx.NotFound("project"))
 		return nil, false
 	}
 	return project, true
@@ -65,7 +62,7 @@ func (s *Server) webhookProject(w http.ResponseWriter, r *http.Request) (*db.Pro
 func readWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxWebhookBodyBytes))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "failed to read webhook body")
+		httpx.WriteError(w, http.StatusBadRequest, "failed to read webhook body")
 		return nil, false
 	}
 	return body, true
@@ -73,7 +70,7 @@ func readWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 
 func (s *Server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 	if s.runner == nil {
-		writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
 		return
 	}
 	project, body, ok := s.readGitHubWebhook(w, r)
@@ -83,17 +80,17 @@ func (s *Server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 
 	event := strings.ToLower(strings.TrimSpace(r.Header.Get("X-GitHub-Event")))
 	if event == "ping" {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "pong"})
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "pong"})
 		return
 	}
 	if event != "" && event != "push" {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ignored", "reason": "unsupported event"})
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ignored", "reason": "unsupported event"})
 		return
 	}
 
 	push, err := webhook.ParseGitHubPush(body)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid github push payload")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid github push payload")
 		return
 	}
 	s.deployPush(w, r, "github", push.Ref, runner.DeployRequest{
@@ -103,7 +100,7 @@ func (s *Server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGitLabWebhook(w http.ResponseWriter, r *http.Request) {
 	if s.runner == nil {
-		writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
 		return
 	}
 	project, body, ok := s.readGitLabWebhook(w, r)
@@ -113,7 +110,7 @@ func (s *Server) handleGitLabWebhook(w http.ResponseWriter, r *http.Request) {
 
 	push, err := webhook.ParseGitLabPush(body)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid gitlab push payload")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid gitlab push payload")
 		return
 	}
 	s.deployPush(w, r, "gitlab", push.Ref, runner.DeployRequest{
@@ -125,7 +122,7 @@ func (s *Server) handleGitLabWebhook(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deployPush(w http.ResponseWriter, r *http.Request, provider, ref string, req runner.DeployRequest) {
 	branch := strings.TrimPrefix(strings.TrimSpace(ref), "refs/heads/")
 	ignore := func(reason string) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ignored", "reason": reason})
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ignored", "reason": reason})
 	}
 	switch {
 	case branch == "" || strings.HasPrefix(branch, "refs/"):
@@ -142,7 +139,7 @@ func (s *Server) deployPush(w http.ResponseWriter, r *http.Request, provider, re
 		ignore("branch mismatch")
 		return
 	}
-	s.writeDeployments(w, deployments, err, "failed to enqueue "+provider+" webhook deployment")
+	s.writeDeployments(w, r, deployments, err, "failed to enqueue "+provider+" webhook deployment")
 }
 
 // releaseTargetStatus is what a CI job learns about one part of a release. CI logs may be public, so
@@ -164,22 +161,22 @@ func (s *Server) handleWebhookStatus(read webhookReader) http.HandlerFunc {
 			ReleaseID int64 `json:"release_id"`
 		}
 		if err := json.Unmarshal(body, &req); err != nil || req.ReleaseID <= 0 {
-			writeError(w, http.StatusBadRequest, "release_id is required")
+			httpx.WriteError(w, http.StatusBadRequest, "release_id is required")
 			return
 		}
 		release, err := db.GetReleaseByID(r.Context(), s.db, req.ReleaseID)
 		if errors.Is(err, db.ErrNotFound) || (err == nil && release.ProjectID != project.ID) {
-			writeError(w, http.StatusNotFound, "release not found")
+			httpx.WriteError(w, http.StatusNotFound, "release not found")
 			return
 		}
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to load release")
+			s.fail(w, r, err, "failed to load release")
 			return
 		}
 
 		latest := latestAttempts(release.Deployments)
 		if err := s.loadSteps(r.Context(), latest); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to load release")
+			s.fail(w, r, err, "failed to load release")
 			return
 		}
 		status := "success"
@@ -205,7 +202,7 @@ func (s *Server) handleWebhookStatus(read webhookReader) http.HandlerFunc {
 			}
 			targets = append(targets, t)
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"status": status, "targets": targets})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"status": status, "targets": targets})
 	}
 }
 

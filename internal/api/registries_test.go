@@ -12,6 +12,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 )
 
 // loginExec records registry logins as "node:user" and accepts only tokens starting with "good".
@@ -135,7 +136,7 @@ func TestRegistriesAPI(t *testing.T) {
 		t.Errorf("wrong image host message = %s", msg)
 	}
 	var proj struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	call("POST", "/api/projects", project, 201, &proj)
 	projURL := fmt.Sprintf("/api/projects/%d", proj.Project.ID)

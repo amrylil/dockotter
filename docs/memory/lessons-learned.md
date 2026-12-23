@@ -48,7 +48,7 @@ Pola berikut sengaja dibuat. Jangan dihapus saat refactor.
 | Proxy menahan atau memutus SSE yang sepi | `X-Accel-Buffering: no` dan heartbeat 15 detik | `internal/api/sse.go` |
 | Log container non-TTY berisi header biner | Dipisah dengan `stdcopy.StdCopy` | `internal/logtail/container.go` |
 | Logrotate mengganti inode atau memotong file | Bandingkan inode dan ukuran, lalu buka ulang | `internal/logtail/file.go` |
-| Symlink bisa menembus pemeriksaan path | Resolve symlink pada induk terdekat yang ada | `internal/api/validate.go` |
+| Symlink bisa menembus pemeriksaan path | Resolve symlink pada induk terdekat yang ada | `internal/validate/validate.go` |
 | Login registry bersamaan saling menimpa `~/.docker/config.json` | `DOCKER_CONFIG` sementara per job | `internal/runner/mode_pull.go` |
 | Menyimpan env var hasil masking menimpa secret asli | Editor selalu memuat dengan `reveal=true` | `web/src/pages/EnvEditor.svelte` |
 | Reload proxy gagal meninggalkan config rusak | Kembalikan isi file sebelumnya | `internal/domains/proxy.go` |

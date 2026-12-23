@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 )
 
 func TestTargetsAPI(t *testing.T) {
@@ -36,7 +37,7 @@ func TestTargetsAPI(t *testing.T) {
 
 	appDir := filepath.Join(env.allowedBase, "app")
 	var proj struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	projectBody := map[string]any{"name": "App", "slug": "app", "deploy_mode": "build", "work_dir": appDir, "git_branch": "staging"}
 	call("POST", "/api/projects", projectBody, 201, &proj)

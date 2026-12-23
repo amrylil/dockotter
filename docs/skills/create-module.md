@@ -1,6 +1,6 @@
 # SOP: Menambah Modul atau Fitur
 
-Contoh acuan yang lengkap dari database sampai UI: fitur **domains**.
+Contoh acuan backend: `internal/modules/projects`. Contoh acuan UI: `web/src/pages/Domains.svelte`.
 
 ## Sebelum mulai
 
@@ -15,7 +15,8 @@ Contoh acuan yang lengkap dari database sampai UI: fitur **domains**.
 - [ ] Kembalikan `ErrNotFound` untuk `sql.ErrNoRows` atau nol baris terdampak, dan `ErrConflict` untuk pelanggaran UNIQUE.
 
 **2. Logika bisnis**
-- [ ] Logika yang lebih dari sekadar CRUD masuk paket sendiri di `internal/<nama>/`.
+- [ ] Buat `internal/modules/<nama>/service.go` untuk alurnya dan `rules.go` untuk validasi. Keduanya tidak mengenal HTTP; error yang boleh dilihat pengguna memakai `internal/apperr`.
+- [ ] Tulis unit test untuk `rules.go`.
 - [ ] Enkripsi secret dengan `crypto.Encrypt(value, cfg.MasterKey)`.
 
 **3. Operasi host** (jika perlu)
@@ -26,31 +27,23 @@ Contoh acuan yang lengkap dari database sampai UI: fitur **domains**.
 - [ ] Perbarui executor tiruan di test.
 
 **4. HTTP**
-- [ ] Buat `internal/api/<nama>.go` dengan struct payload, struct response, dan fungsi `toXxxResponse`.
-- [ ] Urutan handler: baca ID → decode JSON → validasi → panggil db/service → petakan error → `writeJSON`.
-- [ ] Daftarkan rute di dalam grup `requireAuth` pada `server.go`.
+- [ ] Buat `internal/modules/<nama>/handler.go` dengan struct response dan method `Routes`.
+- [ ] Urutan handler: baca ID → baca JSON → panggil service → `httpx.Fail` atau `httpx.WriteJSON`.
+- [ ] Panggil `Routes` di dalam grup `requireAuth` pada `internal/api/routes.go`. `TestOnlyKnownRoutesArePublic` gagal jika rute baru bisa dibuka tanpa login.
 - [ ] Dependensi baru untuk `Server` diinisialisasi di `NewServer`.
 
 ```go
-func (s *Server) handleGetWidget(w http.ResponseWriter, r *http.Request) {
-	id, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid widget id")
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.ReadID(w, r, "widget")
+	if !ok {
 		return
 	}
-	item, err := db.GetWidgetByID(r.Context(), s.db, id)
+	widget, err := h.svc.Get(r.Context(), id)
 	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "widget not found")
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("get widget failed", "widget_id", id, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load widget")
+		httpx.Fail(h.logger, w, r, err, "failed to load widget")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"widget": toWidgetResponse(item)})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"widget": toResponse(widget)})
 }
 ```
 

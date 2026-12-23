@@ -41,12 +41,14 @@ Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon ata
 - Secret (token Git, password registry, env var, config provider domain) harus lewat `crypto.Encrypt` sebelum masuk DB. Token session dan agent hanya disimpan sebagai hash SHA-256.
 - Jangan kirim secret tersimpan di response API. Pakai flag `has_*`. Pengecualian yang disengaja: `webhook_secret` pada project, dan env var dengan `?reveal=true`.
 - Jangan tulis secret ke log, argumen command, atau `.git/config`.
-- Setiap path dari user harus lewat `validateAllowedPath`; `compose_file` lewat `validateComposeFile`.
+- Setiap path dari user harus lewat `validate.AllowedPath`; `compose_file` lewat `validate.ComposeFile`.
 - Hostname dan target URL domain harus lewat validator di `internal/domains/types.go`, karena nilainya masuk ke file config proxy.
-- Endpoint baru masuk grup `requireAuth` di `internal/api/server.go`, kecuali punya verifikasi sendiri seperti webhook.
+- Endpoint baru, termasuk `Routes` milik modul, masuk grup `requireAuth` di `internal/api/routes.go`, kecuali punya verifikasi sendiri seperti webhook.
 
 **Arsitektur**
-- Operasi host atau Docker untuk sebuah project dipanggil lewat `execForNode(project.NodeID)`, bukan langsung ke `internal/docker`. Jika terpaksa langsung, batasi dengan `NodeID <= 1`.
+- Fitur baru dibuat di `internal/modules/<fitur>/`: `handler.go` untuk HTTP, `service.go` untuk alur, `rules.go` untuk validasi. Service dan rules tidak boleh mengimpor `net/http` atau `httpx`. Contoh: `internal/modules/projects`.
+- Interface dibuat hanya jika ada lebih dari satu implementasi, seperti `Executor`. Service memanggil `internal/db` langsung.
+- Operasi host atau Docker untuk sebuah project dipanggil lewat `executor.ForNode(exec, project.NodeID)` (atau `execForNode` di `api` dan `runner`), bukan langsung ke `internal/docker`. Jika terpaksa langsung, batasi dengan `NodeID <= 1`.
 - Method baru di interface `Executor` harus diimplementasikan di `LocalExecutor`, `Resolver`, dan `RemoteExecutor`, ditambah RPC di `protocol.go` dan `client.go`.
 - SQL hanya di `internal/db`, selalu pakai placeholder `?`.
 - Jangan ubah file migrasi yang sudah dirilis. Buat file bernomor berikutnya.

@@ -14,7 +14,9 @@ import (
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/executor"
+	"github.com/amrylil/dockpilot/internal/httpx"
 	"github.com/amrylil/dockpilot/internal/logtail"
+	"github.com/amrylil/dockpilot/internal/validate"
 )
 
 func parseLogOptions(r *http.Request, defaultTail int) (logtail.Options, error) {
@@ -57,25 +59,20 @@ func parseLogOptions(r *http.Request, defaultTail int) (logtail.Options, error) 
 }
 
 func (s *Server) handleDeploymentLogStream(w http.ResponseWriter, r *http.Request) {
-	depID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid deployment id")
+	depID, ok := httpx.ReadID(w, r, "deployment")
+	if !ok {
 		return
 	}
 
 	opts, err := parseLogOptions(r, 5000)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	dep, err := db.GetDeploymentByID(r.Context(), s.db, depID)
 	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "deployment not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load deployment")
+		s.fail(w, r, err, "failed to load deployment", httpx.NotFound("deployment"))
 		return
 	}
 
@@ -86,7 +83,7 @@ func (s *Server) handleDeploymentLogStream(w http.ResponseWriter, r *http.Reques
 	)
 	if dep.Status == "pending" || dep.Status == "running" {
 		if s.runner == nil {
-			writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
+			httpx.WriteError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
 			return
 		}
 		subCh, unsub = s.runner.Broker().Subscribe(dep.ID)
@@ -95,7 +92,7 @@ func (s *Server) handleDeploymentLogStream(w http.ResponseWriter, r *http.Reques
 
 	sw, err := newSSEWriter(w)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		httpx.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	stopPing := sw.StartHeartbeat(r.Context(), defaultSSEHeartbeat)
@@ -189,46 +186,38 @@ func (s *Server) handleDeploymentLogStream(w http.ResponseWriter, r *http.Reques
 
 func (s *Server) handleContainerLogStream(w http.ResponseWriter, r *http.Request) {
 	if s.exec == nil {
-		writeError(w, http.StatusServiceUnavailable, "executor unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "executor unavailable")
 		return
 	}
 
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
+	projectID, ok := httpx.ReadID(w, r, "project")
+	if !ok {
 		return
 	}
 
 	containerID := strings.TrimSpace(chi.URLParam(r, "containerId"))
 	if containerID == "" {
-		writeError(w, http.StatusBadRequest, "containerId is required")
+		httpx.WriteError(w, http.StatusBadRequest, "containerId is required")
 		return
 	}
 
 	opts, err := parseLogOptions(r, 200)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	project, err := db.GetProjectByID(r.Context(), s.db, projectID)
 	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "project not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load project")
+		s.fail(w, r, err, "failed to load project", httpx.NotFound("project"))
 		return
 	}
 
 	exec := s.execForNode(project.NodeID)
 	containers, err := exec.ListContainers(r.Context(), project.Slug)
 	if err != nil {
-		if errors.Is(err, executor.ErrDockerUnavailable) {
-			writeError(w, http.StatusServiceUnavailable, "docker engine unavailable")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to list project containers")
+		s.fail(w, r, err, "failed to list project containers",
+			httpx.On(executor.ErrDockerUnavailable, http.StatusServiceUnavailable, "docker engine unavailable"))
 		return
 	}
 
@@ -240,13 +229,13 @@ func (s *Server) handleContainerLogStream(w http.ResponseWriter, r *http.Request
 		}
 	}
 	if resolvedID == "" {
-		writeError(w, http.StatusNotFound, "container not found for this project")
+		httpx.WriteError(w, http.StatusNotFound, "container not found for this project")
 		return
 	}
 
 	sw, err := newSSEWriter(w)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		httpx.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	stopPing := sw.StartHeartbeat(r.Context(), defaultSSEHeartbeat)
@@ -266,46 +255,41 @@ func (s *Server) handleContainerLogStream(w http.ResponseWriter, r *http.Request
 
 func (s *Server) handleAppLogStream(w http.ResponseWriter, r *http.Request) {
 	if s.exec == nil {
-		writeError(w, http.StatusServiceUnavailable, "executor unavailable")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "executor unavailable")
 		return
 	}
 
-	projectID, err := parseIDParam(r, "id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid project id")
+	projectID, ok := httpx.ReadID(w, r, "project")
+	if !ok {
 		return
 	}
 
 	opts, err := parseLogOptions(r, 100)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	project, err := db.GetProjectByID(r.Context(), s.db, projectID)
 	if err != nil {
-		if errors.Is(err, db.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "project not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "failed to load project")
+		s.fail(w, r, err, "failed to load project", httpx.NotFound("project"))
 		return
 	}
 
 	if strings.TrimSpace(project.CustomLogPath) == "" {
-		writeError(w, http.StatusBadRequest, "custom_log_path is not configured for this project")
+		httpx.WriteError(w, http.StatusBadRequest, "custom_log_path is not configured for this project")
 		return
 	}
 
-	validLogPath, err := validateAllowedPath(s.cfg.AllowedBaseDir, project.CustomLogPath)
+	validLogPath, err := validate.AllowedPath(s.cfg.AllowedBaseDir, project.CustomLogPath)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid custom_log_path: "+err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, "invalid custom_log_path: "+err.Error())
 		return
 	}
 
 	sw, err := newSSEWriter(w)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		httpx.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	stopPing := sw.StartHeartbeat(r.Context(), defaultSSEHeartbeat)

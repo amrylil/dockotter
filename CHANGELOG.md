@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Every internal error of the API is now logged with its cause and the method and path of the request. Many were answered with status 500 without a trace in the log.
+
 ## [2.3.0] - 2026-12-23
 
 This release also contains everything listed under `2.3.0-rc1` and `2.3.0-rc2` below. The image tags `v2` and `latest` now exist and point to it.

@@ -15,6 +15,17 @@ type NodeResolver interface {
 	ForNode(nodeID int64) Executor
 }
 
+// ForNode returns the executor of a node, or exec itself when exec knows only one host.
+func ForNode(exec Executor, nodeID int64) Executor {
+	if nodeID <= 1 {
+		return exec
+	}
+	if resolver, ok := exec.(NodeResolver); ok {
+		return resolver.ForNode(nodeID)
+	}
+	return exec
+}
+
 // Resolver routes node 1 to the local executor and remote node IDs via a pluggable factory.
 // It also implements Executor directly by delegating to the local executor so existing callers keep working.
 type Resolver struct {

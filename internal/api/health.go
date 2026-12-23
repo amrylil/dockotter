@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/amrylil/dockpilot/internal/httpx"
 	"github.com/amrylil/dockpilot/internal/version"
 )
 
@@ -32,19 +33,17 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if s.db == nil {
 		resp.Status = "degraded"
 		resp.Database = "unavailable"
-		writeJSON(w, http.StatusServiceUnavailable, resp)
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, resp)
 		return
 	}
 
 	if err := s.db.PingContext(ctx); err != nil {
-		if s.logger != nil {
-			s.logger.Error("healthcheck database ping failed", "error", err)
-		}
+		s.logger.Error("healthcheck database ping failed", "error", err)
 		resp.Status = "degraded"
 		resp.Database = "error"
-		writeJSON(w, http.StatusServiceUnavailable, resp)
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, resp)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }

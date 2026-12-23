@@ -25,6 +25,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/gitrepo"
 	"github.com/amrylil/dockpilot/internal/logtail"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/runner"
 	"github.com/amrylil/dockpilot/internal/version"
 )
@@ -341,7 +342,7 @@ func TestNodesCRUDAndWebSocketAgentLifecycle(t *testing.T) {
 		t.Fatalf("POST /api/projects on remote node = %d (%s)", projRec.Code, projRec.Body.String())
 	}
 	var projResp struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	_ = json.Unmarshal(projRec.Body.Bytes(), &projResp)
 

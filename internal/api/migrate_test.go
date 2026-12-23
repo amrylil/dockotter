@@ -17,6 +17,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/runner"
 )
 
@@ -79,7 +80,7 @@ func TestMigrationAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	var proj struct {
-		Project projectResponse `json:"project"`
+		Project projects.Response `json:"project"`
 	}
 	call("POST", "/api/projects", with(nil), 201, &proj)
 	projectURL := fmt.Sprintf("/api/projects/%d", proj.Project.ID)

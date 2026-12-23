@@ -1,4 +1,5 @@
-package api
+// Package validate checks values that several features accept: slugs, paths, and Compose file names.
+package validate
 
 import (
 	"errors"
@@ -12,10 +13,10 @@ import (
 var (
 	slugRegexp    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 	nonSlugRegexp = regexp.MustCompile(`[^a-z0-9]+`)
-	envKeyRegexp  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
-func slugify(name string) string {
+// Slugify derives a slug from a name. The result can be empty.
+func Slugify(name string) string {
 	s := strings.ToLower(strings.TrimSpace(name))
 	s = nonSlugRegexp.ReplaceAllString(s, "-")
 	s = strings.Trim(s, "-")
@@ -25,33 +26,14 @@ func slugify(name string) string {
 	return s
 }
 
-func validSlug(slug string) bool {
+// Slug reports whether slug can be used in container, image, and webhook names.
+func Slug(slug string) bool {
 	return slugRegexp.MatchString(slug)
 }
 
-func validDeployMode(mode string) bool {
-	switch mode {
-	case "build", "pull", "upload":
-		return true
-	default:
-		return false
-	}
-}
-
-func validLogParserType(parserType string) bool {
-	switch parserType {
-	case "plain", "laravel", "json":
-		return true
-	default:
-		return false
-	}
-}
-
-func validEnvKey(key string) bool {
-	return envKeyRegexp.MatchString(key)
-}
-
-func validateComposeFile(raw string) (string, error) {
+// ComposeFile returns the cleaned file name, which must stay inside the work directory. Empty means
+// docker-compose.yml.
+func ComposeFile(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return "docker-compose.yml", nil
@@ -66,9 +48,9 @@ func validateComposeFile(raw string) (string, error) {
 	return cleaned, nil
 }
 
-// validateAllowedPath verifies targetPath is absolute and contained within baseDir
+// AllowedPath verifies targetPath is absolute and contained within baseDir
 // after resolving symlinks on the deepest existing ancestor directory.
-func validateAllowedPath(baseDir, targetPath string) (string, error) {
+func AllowedPath(baseDir, targetPath string) (string, error) {
 	trimmedTarget := strings.TrimSpace(targetPath)
 	if trimmedTarget == "" {
 		return "", errors.New("path is required")
