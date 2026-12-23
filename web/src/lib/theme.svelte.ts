@@ -21,7 +21,7 @@ class ThemeState {
   set(mode: ThemeMode) {
     this.current = mode;
     if (typeof document !== 'undefined') {
-      document.documentElement.setAttribute('data-theme', mode);
+      document.documentElement.classList.toggle('dark', mode === 'dark');
     }
     if (typeof window !== 'undefined') {
       try {

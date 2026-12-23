@@ -5,6 +5,7 @@
   import { router } from '../lib/router.svelte';
   import { SSEStream } from '../lib/sse.svelte';
   import type { Deployment, LogEvent, Project } from '../lib/types';
+  import { alert, card, selectField, tab as tabCls } from '../lib/ui';
 
   type LogTab = 'build' | 'container' | 'applog';
 
@@ -160,21 +161,19 @@
 <div class="space-y-5">
   <div class="space-y-1">
     <h1>{project ? `Logs: ${project.name}` : 'Unified logs'}</h1>
-    <p class="text-[14px] text-[var(--ink-secondary)]">
+    <p class="text-sm text-body">
       Real-time Server-Sent Events stream for builds, containers, and application files.
     </p>
   </div>
 
   <!-- Cloudflare-style underline tab bar -->
-  <div class="border-b border-[var(--border)] flex items-center gap-6" role="tablist" aria-label="Log source tabs">
+  <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label="Log source tabs">
     <button
       type="button"
       role="tab"
       aria-selected={tab === 'build'}
       onclick={() => switchTab('build')}
-      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {tab === 'build'
-        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
-        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+      class={tabCls(tab === 'build')}
     >
       Build logs
     </button>
@@ -183,9 +182,7 @@
       role="tab"
       aria-selected={tab === 'container'}
       onclick={() => switchTab('container')}
-      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {tab === 'container'
-        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
-        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+      class={tabCls(tab === 'container')}
     >
       Container logs
     </button>
@@ -194,35 +191,34 @@
       role="tab"
       aria-selected={tab === 'applog'}
       onclick={() => switchTab('applog')}
-      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {tab === 'applog'
-        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
-        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+      class={tabCls(tab === 'applog')}
     >
       App logs
     </button>
   </div>
 
   {#if loadError}
-    <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+    <div class="{alert('danger')} px-4 py-2.5">
       {loadError}
     </div>
   {/if}
 
   <!-- Target selector strip -->
-  <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-[13px]">
+  <div class="{card} flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
     {#if tab === 'build'}
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="font-medium text-[var(--ink-secondary)]">Deployment</span>
+      <div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+        <span class="font-medium text-body">Deployment</span>
         {#if deployments.length === 0}
-          <span class="text-[var(--ink-muted)]">No deployments recorded yet.</span>
+          <span class="text-body-subtle">No deployments recorded yet.</span>
         {:else}
           <select
+            aria-label="Deployment"
             value={selectedDepId}
             onchange={(e) => {
               selectedDepId = e.currentTarget.value;
               router.setQuery({ deployment: selectedDepId }, true);
             }}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 font-mono text-[13px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+            class="{selectField} min-w-0 max-w-full font-mono"
           >
             {#each deployments as d (d.id)}
               <option value={String(d.id)}>
@@ -233,18 +229,19 @@
         {/if}
       </div>
     {:else if tab === 'container'}
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="font-medium text-[var(--ink-secondary)]">Container target</span>
+      <div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+        <span class="font-medium text-body">Container target</span>
         {#if !project?.containers || project.containers.length === 0}
-          <span class="text-[var(--ink-muted)]">No containers found for this project.</span>
+          <span class="text-body-subtle">No containers found for this project.</span>
         {:else}
           <select
+            aria-label="Container target"
             value={selectedContainerId}
             onchange={(e) => {
               selectedContainerId = e.currentTarget.value;
               router.setQuery({ container: selectedContainerId }, true);
             }}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 font-mono text-[13px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+            class="{selectField} min-w-0 max-w-full font-mono"
           >
             {#each project.containers as c (c.id)}
               <option value={c.short_id}>
@@ -255,17 +252,17 @@
         {/if}
       </div>
     {:else}
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="font-medium text-[var(--ink-secondary)]">Application log path</span>
+      <div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+        <span class="font-medium text-body">Application log path</span>
         {#if project?.custom_log_path}
-          <code class="font-mono text-[13px] text-[var(--ink-primary)]">{project.custom_log_path}</code>
-          <span class="text-[13px] text-[var(--ink-secondary)]">
-            Parser: <strong class="font-mono text-[var(--ink-primary)]">{project.log_parser_type}</strong>
+          <code class="font-mono text-sm text-heading">{project.custom_log_path}</code>
+          <span class="text-sm text-body">
+            Parser: <strong class="font-mono text-heading">{project.log_parser_type}</strong>
           </span>
         {:else}
-          <span class="text-[var(--status-warn-fg)]">
+          <span class="text-fg-warning">
             Custom log path is not configured.
-            <a href="/projects/{projectId}/settings" onclick={goSettings} class="underline font-medium hover:text-[var(--ink-primary)]">
+            <a href="/projects/{projectId}/settings" onclick={goSettings} class="underline font-medium hover:text-heading">
               Configure in Settings
             </a>
           </span>

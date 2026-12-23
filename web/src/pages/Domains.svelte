@@ -12,6 +12,7 @@
     SaveDomainProviderPayload,
     Target,
   } from '../lib/types';
+  import { alert, btn, card, checkbox, inputField, selectField, tab } from '../lib/ui';
 
   type DomainsView = 'domains' | 'providers';
 
@@ -323,20 +324,19 @@
     return `${d.tls_mode === 'off' ? 'http' : 'https'}://${d.hostname}`;
   }
 
-  const inputCls =
-    'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none';
+  const inputCls = `${inputField} w-full`;
 </script>
 
 <div class="space-y-6">
   <div class="space-y-1">
     <h1>Domains and SSL</h1>
-    <p class="text-[14px] text-[var(--ink-secondary)]">
+    <p class="text-sm text-body">
       Attach custom domains to Dockotter Panel or deployed apps using Cloudflare Tunnel, Caddy, or Nginx.
     </p>
   </div>
 
   <!-- Cloudflare-style full-width underline tabs -->
-  <div class="border-b border-[var(--border)] flex items-center gap-6" role="tablist" aria-label="Domain sections">
+  <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label="Domain sections">
     <button
       type="button"
       role="tab"
@@ -345,9 +345,7 @@
         activeView = 'domains';
         router.setQuery({ view: null }, true);
       }}
-      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {activeView === 'domains'
-        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
-        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+      class={tab(activeView === 'domains')}
     >
       Attached domains
     </button>
@@ -359,34 +357,32 @@
         activeView = 'providers';
         router.setQuery({ view: 'providers' }, true);
       }}
-      class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {activeView === 'providers'
-        ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
-        : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+      class={tab(activeView === 'providers')}
     >
       Provider settings
     </button>
   </div>
 
   {#if notice}
-    <div class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-4 py-2.5 text-[13px] text-[var(--status-ok-fg)]">
+    <div class="{alert('success')} px-4 py-2.5">
       {notice}
     </div>
   {/if}
   {#if error}
-    <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+    <div class="{alert('danger')} px-4 py-2.5">
       {error}
     </div>
   {/if}
 
   {#if loading}
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-[14px] text-[var(--ink-secondary)]">
+    <div class="{card} p-8 text-center text-sm text-body">
       Loading domain configuration...
     </div>
   {:else if activeView === 'domains'}
     <!-- Attach domain form -->
     <form
       onsubmit={handleAttachDomain}
-      class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-5"
+      class="{card} p-6 space-y-5"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2>Attach new domain</h2>
@@ -394,7 +390,7 @@
           <button
             type="button"
             onclick={() => (activeView = 'providers')}
-            class="text-[13px] font-medium text-[var(--status-warn-fg)] underline hover:opacity-80"
+            class="text-sm font-medium text-fg-warning underline hover:opacity-80"
           >
             Provider "{selectedProvider}" is currently disabled. Configure provider settings.
           </button>
@@ -403,11 +399,11 @@
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Target application</span>
+          <span class="block text-sm font-medium text-heading">Target application</span>
           <select
             value={targetProjectId}
             onchange={(e) => handleTargetChange(e.currentTarget.value)}
-            class={inputCls}
+            class="{selectField} w-full"
           >
             <option value="">Dockotter Panel (control plane)</option>
             {#each projects as proj (proj.id)}
@@ -417,7 +413,7 @@
         </label>
 
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Hostname *</span>
+          <span class="block text-sm font-medium text-heading">Hostname *</span>
           <input
             type="text"
             required
@@ -428,7 +424,7 @@
         </label>
 
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Upstream target URL *</span>
+          <span class="block text-sm font-medium text-heading">Upstream target URL *</span>
           <input
             type="text"
             required
@@ -443,8 +439,8 @@
         </label>
 
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Provider</span>
-          <select bind:value={selectedProvider} class={inputCls}>
+          <span class="block text-sm font-medium text-heading">Provider</span>
+          <select bind:value={selectedProvider} class="{selectField} w-full">
             <option value="cloudflare">Cloudflare Tunnel + DNS</option>
             <option value="caddy">Caddy Reverse Proxy</option>
             <option value="nginx">Nginx Reverse Proxy</option>
@@ -453,15 +449,15 @@
 
         {#if selectedProvider === 'cloudflare' && targets.length > 0}
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Tunnel</span>
-            <select bind:value={serverId} class={inputCls}>
+            <span class="block text-sm font-medium text-heading">Tunnel</span>
+            <select bind:value={serverId} class="{selectField} w-full">
               {#each targets as t (t.id)}
                 <option value={t.id} disabled={!canServe(t)}>{t.name}{canServe(t) ? '' : ' (no tunnel ID set)'}</option>
               {/each}
               <option value={0}>Panel's own tunnel</option>
             </select>
           </label>
-          <p class="text-[13px] text-[var(--ink-secondary)] md:col-span-1 lg:col-span-3 self-end lg:pb-2">
+          <p class="text-sm text-body md:col-span-1 lg:col-span-3 self-end lg:pb-2">
             The upstream URL is opened by cloudflared on that server, so
             <code class="font-mono">127.0.0.1</code> means that server. Tunnel IDs are set per server in
             <a
@@ -470,19 +466,19 @@
                 e.preventDefault();
                 router.navigate(`/projects/${targetProjectId}/targets`);
               }}
-              class="font-medium text-[var(--accent)] hover:underline">Targets</a
+              class="font-medium text-fg-brand hover:underline">Targets</a
             >.
           </p>
         {/if}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[var(--border)]">
-        <div class="flex flex-wrap items-center gap-5 text-[13px] text-[var(--ink-primary)]">
+      <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-default">
+        <div class="flex flex-wrap items-center gap-5 text-sm text-heading">
           <label class="inline-flex items-center gap-2">
-            <span class="text-[var(--ink-secondary)]">TLS mode</span>
+            <span class="text-body">TLS mode</span>
             <select
               bind:value={tlsMode}
-              class="rounded-md border border-[var(--border)] bg-[var(--bg-page)] px-2.5 py-1 text-[13px] text-[var(--ink-primary)]"
+              class={selectField}
             >
               <option value="auto">Auto HTTPS</option>
               <option value="off">HTTP only</option>
@@ -491,12 +487,12 @@
           </label>
 
           <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" bind:checked={wsEnabled} />
+            <input type="checkbox" class={checkbox} bind:checked={wsEnabled} />
             WebSocket upgrades
           </label>
 
           <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" bind:checked={sseEnabled} />
+            <input type="checkbox" class={checkbox} bind:checked={sseEnabled} />
             SSE unbuffered streaming
           </label>
         </div>
@@ -504,7 +500,7 @@
         <button
           type="submit"
           disabled={submitting}
-          class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+          class={btn('primary')}
         >
           {submitting ? 'Provisioning...' : 'Attach domain'}
         </button>
@@ -512,21 +508,21 @@
     </form>
 
     <!-- Domains table -->
-    <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+    <section class="{card} overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-default flex items-center justify-between">
         <h2>Managed domains</h2>
-        <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{domains.length} total</span>
+        <span class="text-sm text-body-subtle tabular-nums">{domains.length} total</span>
       </div>
 
       {#if domains.length === 0}
-        <div class="p-8 text-center text-[14px] text-[var(--ink-muted)]">
+        <div class="p-8 text-center text-sm text-body-subtle">
           No domains attached yet. Configure a provider or attach your first domain above.
         </div>
       {:else}
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="border-b border-[var(--border)] bg-[var(--bg-page)] text-[13px] font-medium text-[var(--ink-secondary)]">
+              <tr class="border-b border-default bg-neutral-secondary text-sm font-medium text-body">
                 <th class="px-5 py-2.5">Hostname</th>
                 <th class="px-4 py-2.5">Target &amp; upstream</th>
                 <th class="px-4 py-2.5">Provider</th>
@@ -534,34 +530,34 @@
                 <th class="px-5 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[var(--border)] text-[13px]">
+            <tbody class="divide-y divide-default text-sm">
               {#each domains as d (d.id)}
                 {@const busy = busyDomainId === d.id}
-                <tr class="hover:bg-[var(--bg-page)]/70 transition-colors duration-150">
+                <tr class="hover:bg-neutral-secondary/70">
                   <td class="px-5 py-3.5">
                     <a
                       href={domainHref(d)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="font-mono text-[14px] font-semibold text-[var(--accent)] hover:underline"
+                      class="font-mono text-sm font-semibold text-fg-brand hover:underline"
                     >
                       {d.hostname}
                     </a>
-                    <div class="text-[13px] text-[var(--ink-secondary)]">
+                    <div class="text-sm text-body">
                       TLS: {d.tls_mode}{d.websocket_enabled ? ' · WS' : ''}{d.sse_enabled ? ' · SSE' : ''}
                     </div>
                   </td>
                   <td class="px-4 py-3.5">
-                    <div class="font-medium text-[var(--ink-primary)]">{d.target_label}{d.target_name ? `, ${d.target_name}` : ''}</div>
-                    <div class="font-mono text-[var(--ink-secondary)]">{d.target_url}</div>
+                    <div class="font-medium text-heading">{d.target_label}{d.target_name ? `, ${d.target_name}` : ''}</div>
+                    <div class="font-mono text-body">{d.target_url}</div>
                   </td>
-                  <td class="px-4 py-3.5 font-medium text-[var(--ink-primary)]">
+                  <td class="px-4 py-3.5 font-medium text-heading">
                     {d.provider}
                   </td>
                   <td class="px-4 py-3.5 max-w-xs">
                     <StatusPill status={d.status} />
                     {#if d.last_error}
-                      <div class="mt-1 text-[13px] text-[var(--status-err-fg)] break-words">{d.last_error}</div>
+                      <div class="mt-1 text-sm text-fg-danger-strong break-words">{d.last_error}</div>
                     {/if}
                   </td>
                   <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
@@ -569,7 +565,7 @@
                       type="button"
                       disabled={busy}
                       onclick={() => void handlePreview(d)}
-                      class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 transition-colors duration-150"
+                      class={btn('secondary', 'xs')}
                     >
                       Preview
                     </button>
@@ -577,7 +573,7 @@
                       type="button"
                       disabled={busy}
                       onclick={() => void handleSync(d)}
-                      class="rounded-md border border-[var(--accent)]/30 bg-[var(--accent-tint)] px-2.5 py-1 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-solid)] hover:text-white disabled:opacity-45 transition-colors duration-150"
+                      class={btn('brand-soft', 'xs')}
                     >
                       Re-sync
                     </button>
@@ -586,7 +582,7 @@
                         type="button"
                         disabled={busy}
                         onclick={() => void handleDelete(d, true)}
-                        class="rounded-md bg-[var(--status-err-solid)] px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-[var(--status-err-solid-hover)] disabled:opacity-45 transition-colors duration-150"
+                        class={btn('danger', 'xs')}
                       >
                         Force delete
                       </button>
@@ -595,7 +591,7 @@
                         type="button"
                         disabled={busy}
                         onclick={() => void handleDelete(d, false)}
-                        class="rounded-md border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-err-fg)] hover:opacity-85 disabled:opacity-45 transition-colors duration-150"
+                        class={btn('danger-soft', 'xs')}
                       >
                         Delete
                       </button>
@@ -610,25 +606,25 @@
     </section>
   {:else}
     <!-- Provider Settings View -->
-    <div class="space-y-6 max-w-4xl">
+    <div class="grid items-start gap-6 2xl:grid-cols-2">
       <!-- Cloudflare Tunnel API -->
-      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
+      <section class="{card} p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2>Cloudflare Zero Trust Tunnel + DNS</h2>
-            <p class="text-[13px] text-[var(--ink-secondary)]">
+            <p class="text-sm text-body">
               Automatically updates cloudflared Tunnel ingress rules and creates proxied CNAME records.
             </p>
           </div>
-          <label class="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--ink-primary)] cursor-pointer">
-            <input type="checkbox" bind:checked={cfEnabled} />
+          <label class="inline-flex items-center gap-2 text-sm font-medium text-heading cursor-pointer">
+            <input type="checkbox" class={checkbox} bind:checked={cfEnabled} />
             Enabled
           </label>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">
+            <span class="block text-sm font-medium text-heading">
               API token {cfHasToken ? '(saved, leave empty to keep)' : ''}
             </span>
             <input
@@ -638,31 +634,31 @@
               class={inputCls}
             />
             {#if cfHasToken}
-              <label class="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)]">
-                <input type="checkbox" bind:checked={cfClearToken} />
+              <label class="inline-flex items-center gap-1.5 text-sm text-body">
+                <input type="checkbox" class={checkbox} bind:checked={cfClearToken} />
                 Clear stored API token
               </label>
             {/if}
           </div>
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Account ID</span>
+            <span class="block text-sm font-medium text-heading">Account ID</span>
             <input type="text" bind:value={cfAccountId} placeholder="32-char Cloudflare Account ID" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Tunnel ID</span>
+            <span class="block text-sm font-medium text-heading">Tunnel ID</span>
             <input type="text" bind:value={cfTunnelId} placeholder="UUID of cloudflared tunnel" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">DNS Zone ID</span>
+            <span class="block text-sm font-medium text-heading">DNS Zone ID</span>
             <input type="text" bind:value={cfZoneId} placeholder="32-char Zone ID for your domain" class="{inputCls} font-mono" />
           </label>
         </div>
 
         {#if testFeedback.cloudflare}
           <div
-            class="rounded-lg border px-3.5 py-2 text-[13px] {testFeedback.cloudflare.ok
-              ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
-              : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
+            class="rounded-base border px-3.5 py-2 text-sm {testFeedback.cloudflare.ok
+              ? 'border-success-subtle bg-success-soft text-fg-success-strong'
+              : 'border-danger-subtle bg-danger-soft text-fg-danger-strong'}"
           >
             {testFeedback.cloudflare.message}
           </div>
@@ -673,7 +669,7 @@
             type="button"
             disabled={testingProvider === 'cloudflare'}
             onclick={() => void testProvider('cloudflare')}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 transition-colors duration-150"
+            class={btn('secondary')}
           >
             {testingProvider === 'cloudflare' ? 'Testing...' : 'Test connection'}
           </button>
@@ -681,7 +677,7 @@
             type="button"
             disabled={savingProvider === 'cloudflare'}
             onclick={() => void saveProvider('cloudflare')}
-            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+            class={btn('primary')}
           >
             {savingProvider === 'cloudflare' ? 'Saving...' : 'Save Cloudflare'}
           </button>
@@ -689,41 +685,41 @@
       </section>
 
       <!-- Caddy Reverse Proxy -->
-      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
+      <section class="{card} p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2>Caddy Reverse Proxy</h2>
-            <p class="text-[13px] text-[var(--ink-secondary)]">
+            <p class="text-sm text-body">
               Generates Caddy site snippets with automatic Let's Encrypt HTTPS and SSE streaming support.
             </p>
           </div>
-          <label class="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--ink-primary)] cursor-pointer">
-            <input type="checkbox" bind:checked={caddyEnabled} />
+          <label class="inline-flex items-center gap-2 text-sm font-medium text-heading cursor-pointer">
+            <input type="checkbox" class={checkbox} bind:checked={caddyEnabled} />
             Enabled
           </label>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Sites directory</span>
+            <span class="block text-sm font-medium text-heading">Sites directory</span>
             <input type="text" bind:value={caddySitesDir} placeholder="/etc/caddy/conf.d" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Reload command</span>
+            <span class="block text-sm font-medium text-heading">Reload command</span>
             <input type="text" bind:value={caddyReloadCmd} class="{inputCls} font-mono" />
           </label>
         </div>
 
-        <label class="inline-flex items-center gap-2 text-[13px] text-[var(--ink-primary)] cursor-pointer">
-          <input type="checkbox" bind:checked={caddyAutoReload} />
+        <label class="inline-flex items-center gap-2 text-sm text-heading cursor-pointer">
+          <input type="checkbox" class={checkbox} bind:checked={caddyAutoReload} />
           Run reload command automatically after writing config (rolls back on error)
         </label>
 
         {#if testFeedback.caddy}
           <div
-            class="rounded-lg border px-3.5 py-2 text-[13px] {testFeedback.caddy.ok
-              ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
-              : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
+            class="rounded-base border px-3.5 py-2 text-sm {testFeedback.caddy.ok
+              ? 'border-success-subtle bg-success-soft text-fg-success-strong'
+              : 'border-danger-subtle bg-danger-soft text-fg-danger-strong'}"
           >
             {testFeedback.caddy.message}
           </div>
@@ -734,7 +730,7 @@
             type="button"
             disabled={testingProvider === 'caddy'}
             onclick={() => void testProvider('caddy')}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 transition-colors duration-150"
+            class={btn('secondary')}
           >
             {testingProvider === 'caddy' ? 'Checking...' : 'Test directory'}
           </button>
@@ -742,7 +738,7 @@
             type="button"
             disabled={savingProvider === 'caddy'}
             onclick={() => void saveProvider('caddy')}
-            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+            class={btn('primary')}
           >
             {savingProvider === 'caddy' ? 'Saving...' : 'Save Caddy'}
           </button>
@@ -750,49 +746,49 @@
       </section>
 
       <!-- Nginx Reverse Proxy -->
-      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4">
+      <section class="{card} p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2>Nginx Reverse Proxy</h2>
-            <p class="text-[13px] text-[var(--ink-secondary)]">
+            <p class="text-sm text-body">
               Generates Nginx server blocks with WebSocket Upgrade headers and SSE buffering disabled.
             </p>
           </div>
-          <label class="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--ink-primary)] cursor-pointer">
-            <input type="checkbox" bind:checked={nginxEnabled} />
+          <label class="inline-flex items-center gap-2 text-sm font-medium text-heading cursor-pointer">
+            <input type="checkbox" class={checkbox} bind:checked={nginxEnabled} />
             Enabled
           </label>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Sites directory</span>
+            <span class="block text-sm font-medium text-heading">Sites directory</span>
             <input type="text" bind:value={nginxSitesDir} placeholder="/etc/nginx/conf.d" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Reload command</span>
+            <span class="block text-sm font-medium text-heading">Reload command</span>
             <input type="text" bind:value={nginxReloadCmd} class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Default SSL certificate (for Custom TLS)</span>
+            <span class="block text-sm font-medium text-heading">Default SSL certificate (for Custom TLS)</span>
             <input type="text" bind:value={nginxCert} placeholder="/etc/ssl/certs/fullchain.pem" class="{inputCls} font-mono" />
           </label>
           <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Default SSL key (for Custom TLS)</span>
+            <span class="block text-sm font-medium text-heading">Default SSL key (for Custom TLS)</span>
             <input type="text" bind:value={nginxKey} placeholder="/etc/ssl/private/privkey.pem" class="{inputCls} font-mono" />
           </label>
         </div>
 
-        <label class="inline-flex items-center gap-2 text-[13px] text-[var(--ink-primary)] cursor-pointer">
-          <input type="checkbox" bind:checked={nginxAutoReload} />
+        <label class="inline-flex items-center gap-2 text-sm text-heading cursor-pointer">
+          <input type="checkbox" class={checkbox} bind:checked={nginxAutoReload} />
           Run reload command automatically after writing config (rolls back on error)
         </label>
 
         {#if testFeedback.nginx}
           <div
-            class="rounded-lg border px-3.5 py-2 text-[13px] {testFeedback.nginx.ok
-              ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
-              : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
+            class="rounded-base border px-3.5 py-2 text-sm {testFeedback.nginx.ok
+              ? 'border-success-subtle bg-success-soft text-fg-success-strong'
+              : 'border-danger-subtle bg-danger-soft text-fg-danger-strong'}"
           >
             {testFeedback.nginx.message}
           </div>
@@ -803,7 +799,7 @@
             type="button"
             disabled={testingProvider === 'nginx'}
             onclick={() => void testProvider('nginx')}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 transition-colors duration-150"
+            class={btn('secondary')}
           >
             {testingProvider === 'nginx' ? 'Checking...' : 'Test directory'}
           </button>
@@ -811,7 +807,7 @@
             type="button"
             disabled={savingProvider === 'nginx'}
             onclick={() => void saveProvider('nginx')}
-            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+            class={btn('primary')}
           >
             {savingProvider === 'nginx' ? 'Saving...' : 'Save Nginx'}
           </button>
@@ -823,42 +819,42 @@
   <!-- Preview config modal -->
   {#if previewData}
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-dark-backdrop/70 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="preview-modal-title"
     >
-      <div class="w-full max-w-2xl rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-xl overflow-hidden">
-        <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
-          <div>
+      <div class="{card} w-full max-w-2xl overflow-hidden">
+        <div class="flex items-center justify-between gap-4 px-5 py-4 border-b border-default">
+          <div class="min-w-0">
             <h2 id="preview-modal-title">Generated {previewData.provider} config</h2>
             {#if previewData.target_path}
-              <p class="font-mono text-[13px] text-[var(--ink-secondary)] mt-0.5">{previewData.target_path}</p>
+              <p class="font-mono text-sm text-body mt-0.5 break-all">{previewData.target_path}</p>
             {/if}
           </div>
           <button
             type="button"
             onclick={() => (previewData = null)}
-            class="rounded-md px-2.5 py-1 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+            class={btn('secondary', 'sm')}
           >
             Close
           </button>
         </div>
         <div class="p-5">
-          <pre class="overflow-x-auto rounded-lg bg-[var(--bg-terminal)] p-4 font-mono text-[13px] text-[#e2e8f0] leading-relaxed">{previewData.config_text}</pre>
+          <pre class="overflow-x-auto rounded-base bg-terminal p-4 font-mono text-sm text-[#e2e8f0] leading-relaxed">{previewData.config_text}</pre>
         </div>
-        <div class="flex justify-end gap-2.5 px-5 py-3.5 border-t border-[var(--border)] bg-[var(--bg-page)]">
+        <div class="flex justify-end gap-2.5 px-5 py-3.5 border-t border-default bg-neutral-secondary">
           <button
             type="button"
             onclick={() => void copyPreviewText()}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+            class={btn('secondary')}
           >
             {copiedPreview ? 'Copied' : 'Copy snippet'}
           </button>
           <button
             type="button"
             onclick={() => (previewData = null)}
-            class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] transition-colors duration-150"
+            class={btn('primary')}
           >
             Done
           </button>

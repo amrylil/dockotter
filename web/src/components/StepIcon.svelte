@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { stepToneStyle } from '../lib/steps';
+  import { stepToneClass } from '../lib/steps';
   import type { DeploymentStepStatus } from '../lib/types';
 
   interface Props {
@@ -11,8 +11,7 @@
 </script>
 
 <span
-  class="inline-flex shrink-0 items-center justify-center rounded-full {small ? 'h-5 w-5' : 'h-7 w-7'}"
-  style={stepToneStyle(status)}
+  class="inline-flex shrink-0 items-center justify-center rounded-full {small ? 'h-5 w-5' : 'h-7 w-7'} {stepToneClass(status)}"
   aria-hidden="true"
 >
   <svg

@@ -16,6 +16,7 @@ Sumber kebenaran: `go.mod` dan `web/package.json`.
 | Frontend | Svelte 5 (runes), tanpa SvelteKit | ^5.28 |
 | Build UI | Vite, TypeScript | ^6.3, ~5.8 |
 | Styling | Tailwind CSS v4 lewat plugin Vite | ^4.1 |
+| Komponen UI | Flowbite v5, tema "modern". Kelas ditulis langsung; `flowbite-svelte` tidak dipakai karena masih memakai Flowbite v3 | ^5.0 |
 | Image | `node:22-alpine` → `golang:1.27-alpine` → `alpine:3.21` | — |
 
 ## Struktur
@@ -41,7 +42,7 @@ web/
   embed.go            Meng-embed web/dist ke binary
   src/pages/          Satu file per halaman
   src/components/     Komponen bersama
-  src/lib/            API client, tipe, router, SSE, tema
+  src/lib/            API client, tipe, router, SSE, tema, kelas komponen (ui.ts)
 design/brand/         Logo dan panduan brand
 ```
 
@@ -71,7 +72,12 @@ Browser → chi middleware → requireAuth → handler (internal/api)
 - File yang memakai runes di luar komponen berakhiran `.svelte.ts`.
 - Semua request lewat objek `api` di `src/lib/api.ts`, dan tipenya di `src/lib/types.ts`.
 - Navigasi lewat `router.navigate()`. Rute didaftarkan di `App.svelte`.
-- Warna memakai CSS variable dari `src/app.css` (misalnya `var(--bg-surface)`), jangan hardcode, supaya mode gelap dan terang sama-sama benar.
+- Warna memakai token Flowbite (`bg-neutral-primary-soft`, `text-heading`, `border-default`, `text-fg-brand`), jangan hardcode, supaya mode gelap dan terang sama-sama benar. Kecuali isi terminal log, yang selalu gelap.
+- `data-theme="modern"` pada `<html>` adalah nama tema Flowbite. Mode gelap diatur kelas `.dark`, lewat `src/lib/theme.svelte.ts`.
+- Tombol, input, kartu, alert, dan tab memakai kelas dari `src/lib/ui.ts`. Ikon memakai `Icon.svelte`, dengan path dari Flowbite Icons.
+- Isi halaman selebar layar, tanpa `max-w-*`. Agar input tidak terlalu panjang, bagi isinya ke kolom (`xl:grid-cols-2` atau `xl:grid-cols-3`). `max-w-*` hanya untuk dialog, kartu login, dan sel tabel.
+- Teks biru di atas latar biru muda (`bg-brand-softer`) memakai `text-fg-brand-strong`; `text-fg-brand` kurang kontras di mode gelap.
+- Komponen interaktif Flowbite diimpor satu per satu (`flowbite/lib/esm/components/drawer`), dibuat di dalam `$effect`, dan dilepas di cleanup-nya.
 - Bersihkan timer dan `EventSource` pada fungsi cleanup `$effect`.
 
 ## Konfigurasi

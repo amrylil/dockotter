@@ -13,12 +13,7 @@
 
   let tone = $derived.by(() => {
     if (normalized === 'running' || normalized === 'success' || normalized === 'online') {
-      return {
-        bg: 'var(--status-ok-bg)',
-        fg: 'var(--status-ok-fg)',
-        dot: 'var(--status-ok-dot)',
-        pulse: false,
-      };
+      return { badge: 'bg-success-soft border-success-subtle text-fg-success-strong', dot: 'bg-success' };
     }
     if (
       normalized === 'deploying' ||
@@ -26,38 +21,18 @@
       normalized === 'restarting' ||
       normalized === 'partial'
     ) {
-      return {
-        bg: 'var(--status-warn-bg)',
-        fg: 'var(--status-warn-fg)',
-        dot: 'var(--status-warn-dot)',
-        pulse: true,
-      };
+      return { badge: 'bg-warning-soft border-warning-subtle text-fg-warning', dot: 'bg-warning animate-pulse' };
     }
     if (normalized === 'error' || normalized === 'failed' || normalized === 'dead') {
-      return {
-        bg: 'var(--status-err-bg)',
-        fg: 'var(--status-err-fg)',
-        dot: 'var(--status-err-dot)',
-        pulse: false,
-      };
+      return { badge: 'bg-danger-soft border-danger-subtle text-fg-danger-strong', dot: 'bg-danger' };
     }
-    return {
-      bg: 'var(--status-idle-bg)',
-      fg: 'var(--status-idle-fg)',
-      dot: 'var(--status-idle-dot)',
-      pulse: false,
-    };
+    return { badge: 'bg-neutral-secondary-medium border-default-medium text-heading', dot: 'bg-neutral-quaternary-medium' };
   });
 </script>
 
 <span
-  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap"
-  style="background-color: {tone.bg}; color: {tone.fg};"
+  class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap {tone.badge}"
 >
-  <span
-    class="h-1.5 w-1.5 rounded-full shrink-0"
-    class:animate-pulse={tone.pulse}
-    style="background-color: {tone.dot};"
-  ></span>
+  <span class="h-1.5 w-1.5 shrink-0 rounded-full {tone.dot}"></span>
   {label}
 </span>

@@ -3,6 +3,7 @@
   import { slugify } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import type { MigrateMode, NodeInfo, Project, Target } from '../lib/types';
+  import { alert, btn, card, inputField, selectField } from '../lib/ui';
 
   interface Props {
     projectId: string;
@@ -201,49 +202,47 @@
     router.navigate(path);
   }
 
-  const inputCls =
-    'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none';
-  const buttonCls =
-    'rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150';
+  const inputCls = `${inputField} w-full`;
+  const buttonCls = btn('secondary', 'sm');
 </script>
 
 {#snippet field(label: string, value: string)}
   <div class="min-w-0">
-    <dt class="text-[13px] text-[var(--ink-muted)]">{label}</dt>
-    <dd class="font-mono text-[13px] text-[var(--ink-primary)] break-all">{value}</dd>
+    <dt class="text-sm text-body-subtle">{label}</dt>
+    <dd class="font-mono text-sm text-heading break-all">{value}</dd>
   </div>
 {/snippet}
 
 {#snippet form()}
-  <form onsubmit={handleSubmit} class="p-5 space-y-4 bg-[var(--bg-page)]">
+  <form onsubmit={handleSubmit} class="p-5 space-y-4 bg-neutral-secondary">
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label class="block space-y-1.5">
-        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Name *</span>
+        <span class="block text-sm font-medium text-heading">Name *</span>
         <input type="text" required bind:value={name} oninput={suggestComposeName} placeholder="Server A" class={inputCls} />
       </label>
       {#if !editingPrimary}
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Node</span>
-          <select bind:value={nodeId} onchange={suggestComposeName} class={inputCls}>
+          <span class="block text-sm font-medium text-heading">Node</span>
+          <select bind:value={nodeId} onchange={suggestComposeName} class="{selectField} w-full">
             {#each nodes as n (n.id)}
               <option value={n.id}>{n.name} ({n.status})</option>
             {/each}
           </select>
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Branch</span>
+          <span class="block text-sm font-medium text-heading">Branch</span>
           <input type="text" required bind:value={branch} class="{inputCls} font-mono" />
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Work directory</span>
+          <span class="block text-sm font-medium text-heading">Work directory</span>
           <input type="text" required bind:value={workDir} class="{inputCls} font-mono" />
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Compose file</span>
+          <span class="block text-sm font-medium text-heading">Compose file</span>
           <input type="text" required bind:value={composeFile} class="{inputCls} font-mono" />
         </label>
         <label class="block space-y-1.5">
-          <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Compose name</span>
+          <span class="block text-sm font-medium text-heading">Compose name</span>
           <input
             type="text"
             required
@@ -254,50 +253,50 @@
         </label>
       {/if}
       <label class="block space-y-1.5">
-        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Database migration</span>
-        <select bind:value={migrateMode} class={inputCls}>
+        <span class="block text-sm font-medium text-heading">Database migration</span>
+        <select bind:value={migrateMode} class="{selectField} w-full">
           {#each Object.entries(migrateLabels) as [mode, label] (mode)}
             <option value={mode}>{label}</option>
           {/each}
         </select>
       </label>
       <label class="block space-y-1.5 sm:col-start-1">
-        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Cloudflare tunnel ID</span>
+        <span class="block text-sm font-medium text-heading">Cloudflare tunnel ID</span>
         <input type="text" bind:value={tunnelId} placeholder="Optional, UUID of this server's tunnel" class="{inputCls} font-mono" />
       </label>
       <label class="block space-y-1.5">
-        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Cloudflare zone ID</span>
+        <span class="block text-sm font-medium text-heading">Cloudflare zone ID</span>
         <input type="text" bind:value={zoneId} placeholder="Optional, the panel's zone if empty" class="{inputCls} font-mono" />
       </label>
     </div>
-    <p class="text-[13px] text-[var(--ink-secondary)]">
+    <p class="text-sm text-body">
       Run cloudflared on the server yourself. Each server needs its own tunnel. After changing either ID, re-sync its domains in
-      <a href="/domains" onclick={(e) => goLink(e, '/domains')} class="font-medium text-[var(--accent)] hover:underline">Domains</a>.
+      <a href="/domains" onclick={(e) => goLink(e, '/domains')} class="font-medium text-fg-brand hover:underline">Domains</a>.
     </p>
     {#if migrateMode !== 'off' && !project?.migrate_command}
-      <p class="text-[13px] text-[var(--status-warn-fg)]">
+      <p class="text-sm text-fg-warning">
         Nothing runs until a migration command is set in
         <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">Settings</a>.
       </p>
     {/if}
     {#if editingPrimary}
-      <p class="text-[13px] text-[var(--ink-secondary)]">
+      <p class="text-sm text-body">
         The primary target's node, branch, and folder are changed in
-        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium text-[var(--accent)] hover:underline">Settings</a>.
+        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium text-fg-brand hover:underline">Settings</a>.
       </p>
     {:else}
-      <p class="text-[13px] text-[var(--ink-secondary)]">
+      <p class="text-sm text-body">
         Place the Compose file in the work directory on that server yourself. Two targets on one node need different Compose names and folders.
       </p>
     {/if}
     {#if formError}
-      <p role="alert" class="text-[13px] font-medium text-[var(--status-err-fg)]">{formError}</p>
+      <p role="alert" class="text-sm font-medium text-fg-danger-strong">{formError}</p>
     {/if}
     <div class="flex items-center gap-2.5">
       <button
         type="submit"
         disabled={saving}
-        class="rounded-lg bg-[var(--accent-solid)] px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+        class={btn('primary', 'sm')}
       >
         {saving ? 'Saving...' : editing === 'new' ? 'Add target' : 'Save target'}
       </button>
@@ -307,63 +306,63 @@
 {/snippet}
 
 {#if loading}
-  <div class="p-8 text-[14px] text-[var(--ink-secondary)]">Loading targets...</div>
+  <div class="p-8 text-sm text-body">Loading targets...</div>
 {:else if !project}
-  <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-[14px] text-[var(--status-err-fg)]">
+  <div class="{alert('danger')} px-4 py-3">
     {error || 'Project not found'}
   </div>
 {:else}
-  <div class="max-w-4xl space-y-5">
+  <div class="space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="space-y-1">
         <h1>Targets: {project.name}</h1>
-        <p class="text-[14px] text-[var(--ink-secondary)]">The servers this project belongs on, and the branch each one follows.</p>
+        <p class="text-sm text-body">The servers this project belongs on, and the branch each one follows.</p>
       </div>
       <button
         type="button"
         onclick={openNew}
-        class="rounded-md bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] transition-colors duration-150"
+        class={btn('primary')}
       >
         Add target
       </button>
     </div>
 
     {#if needsRegistry}
-      <div class="rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--status-warn-fg)]">
+      <div class="{alert('warning')} px-4 py-2.5">
         Several targets follow the same branch, but this project has no registry to send the image through, so a push to that branch is refused. Choose one in
         <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">Settings</a>.
       </div>
     {:else if project.deploy_mode === 'upload' && targets.length > 1}
-      <div class="rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--status-warn-fg)]">
+      <div class="{alert('warning')} px-4 py-2.5">
         Uploaded images are only deployed to the primary target.
       </div>
     {/if}
     {#if error}
-      <div role="alert" class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+      <div role="alert" class="{alert('danger')} px-4 py-2.5">
         {error}
       </div>
     {/if}
 
     {#if editing === 'new'}
-      <section aria-label="Add target" class="rounded-lg border border-[var(--border)] overflow-hidden">
+      <section aria-label="Add target" class="rounded-base border border-default overflow-hidden">
         {@render form()}
       </section>
     {/if}
 
-    <ul class="space-y-4">
+    <ul class="grid items-start gap-4 xl:grid-cols-2">
       {#each targets as t (t.id)}
         {@const node = nodeOf(t.node_id)}
-        <li class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+        <li class="{card} overflow-hidden">
           <div class="p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0">
                 <h2 class="break-words">
                   {t.name}
                   {#if t.is_primary && t.name.toLowerCase() !== 'primary'}
-                    <span class="text-[13px] font-medium text-[var(--ink-muted)]">primary</span>
+                    <span class="text-sm font-medium text-body-subtle">primary</span>
                   {/if}
                 </h2>
-                <p class="text-[13px] text-[var(--ink-secondary)]">
+                <p class="text-sm text-body">
                   {node ? `${node.name} (${node.status})` : `Node #${t.node_id}`}
                 </p>
               </div>
@@ -397,7 +396,7 @@
                     type="button"
                     onclick={() => (confirmDeleteId = t.id)}
                     aria-label="Delete {t.name}"
-                    class="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[13px] font-medium text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] transition-colors duration-150"
+                    class={btn('danger-soft', 'sm')}
                   >
                     Delete
                   </button>
@@ -414,8 +413,8 @@
               {#if t.zone_id}{@render field('Cloudflare zone', t.zone_id)}{/if}
               {#if t.migrate_mode !== 'off'}
                 <div class="min-w-0">
-                  <dt class="text-[13px] text-[var(--ink-muted)]">Database migration</dt>
-                  <dd class="text-[13px] text-[var(--ink-primary)]">
+                  <dt class="text-sm text-body-subtle">Database migration</dt>
+                  <dd class="text-sm text-heading">
                     {project.migrate_command ? migrateLabels[t.migrate_mode] : 'No command set in Settings'}
                   </dd>
                 </div>
@@ -426,23 +425,23 @@
               {@const result = tunnelResults[t.id]}
               <p
                 role="status"
-                class="rounded-lg border px-3.5 py-2 text-[13px] break-words {result.ok
-                  ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
-                  : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
+                class="rounded-base border px-3.5 py-2 text-sm break-words {result.ok
+                  ? 'border-success-subtle bg-success-soft text-fg-success-strong'
+                  : 'border-danger-subtle bg-danger-soft text-fg-danger-strong'}"
               >
                 {result.message}
               </p>
             {/if}
             {#if confirmMigrateId === t.id}
-              <div class="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-3">
-                <span class="min-w-0 text-[13px] text-[var(--status-warn-fg)] break-words">
+              <div class="{alert('warning')} flex flex-wrap items-center gap-3 px-4 py-3">
+                <span class="min-w-0 text-sm text-fg-warning break-words">
                   Run <code class="font-mono">{project.migrate_command}</code> on the database of {t.name}? Dockotter makes no backup and cannot undo it.
                 </span>
                 <button
                   type="button"
                   disabled={migrating}
                   onclick={() => void handleMigrate(t)}
-                  class="rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+                  class={btn('primary', 'sm')}
                 >
                   {migrating ? 'Starting...' : 'Yes, run it'}
                 </button>
@@ -450,15 +449,15 @@
               </div>
             {/if}
             {#if confirmDeleteId === t.id}
-              <div class="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3">
-                <span class="text-[13px] text-[var(--status-err-fg)]">
+              <div class="{alert('danger')} flex flex-wrap items-center gap-3 px-4 py-3">
+                <span class="text-sm text-fg-danger-strong">
                   Delete {t.name} and its own env values? Containers and files on the server stay.
                 </span>
                 <button
                   type="button"
                   disabled={deleting}
                   onclick={() => void handleDelete(t)}
-                  class="rounded-lg bg-[var(--status-err-solid)] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--status-err-solid-hover)] disabled:opacity-50 transition-colors duration-150"
+                  class={btn('danger', 'sm')}
                 >
                   {deleting ? 'Deleting...' : 'Yes, delete'}
                 </button>
@@ -467,7 +466,7 @@
             {/if}
           </div>
           {#if editing !== null && editing !== 'new' && editing.id === t.id}
-            <div class="border-t border-[var(--border)]">{@render form()}</div>
+            <div class="border-t border-default">{@render form()}</div>
           {/if}
         </li>
       {/each}

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The Git branch of a `pull` project can be set when creating it and in its settings. Its own server always followed `main` unless the branch was filled in under another mode.
+- The quick jump box can be used with the arrow keys, Enter, and Escape.
+
+### Changed
+- The panel uses the components and the "modern" theme of Flowbite v5, in dark and light mode, with a full-height sidebar. On phones the sidebar opens as a drawer that keeps the keyboard focus inside and closes with Escape.
+- Pages use the full width of the window, and the Add project form and project settings are arranged in cards, with a summary of the new project and its next steps.
+
+### Fixed
+- The Add project form suggests a work directory inside `PANEL_ALLOWED_BASE_DIR`. It always suggested `/var/www`, which was refused when the panel allows another folder.
+
 ## [2.3.0-rc2] - 2026-12-23
 
 Before upgrading, make sure the Compose files of `pull` projects deployed with an image tag use `${IMAGE_TAG}`. There are no database migrations since `v2.3.0-rc1`, and workers can keep their `v2.3.0-rc1` agent.

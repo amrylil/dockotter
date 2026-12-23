@@ -3,6 +3,7 @@
   import { api } from '../lib/api';
   import { formatBytes, formatDateTime, formatUptime } from '../lib/format';
   import type { CreateNodeResult, HostMetrics, NodeInfo } from '../lib/types';
+  import { alert, btn, card, inputField } from '../lib/ui';
 
   let nodes = $state<NodeInfo[]>([]);
   let metricsByNode = $state<Record<number, HostMetrics>>({});
@@ -109,21 +110,21 @@
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-1">
       <h1>Cluster nodes</h1>
-      <p class="text-[14px] text-[var(--ink-secondary)]">
+      <p class="text-sm text-body">
         Monitor the controller host and connect outbound WebSocket worker agents.
       </p>
     </div>
     <button
       type="button"
       onclick={() => void loadNodesAndMetrics()}
-      class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+      class={btn('secondary')}
     >
       Refresh telemetry
     </button>
   </div>
 
   {#if error}
-    <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+    <div class="{alert('danger')} px-4 py-2.5">
       {error}
     </div>
   {/if}
@@ -131,10 +132,10 @@
   <!-- Register remote worker -->
   <form
     onsubmit={handleCreate}
-    class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-5 flex flex-wrap items-end gap-3"
+    class="{card} p-5 flex flex-wrap items-end gap-3"
   >
     <label class="flex-1 min-w-[220px] space-y-1.5">
-      <span class="block text-[13px] font-medium text-[var(--ink-primary)]">
+      <span class="block text-sm font-medium text-heading">
         Register worker node
       </span>
       <input
@@ -142,13 +143,13 @@
         required
         bind:value={newName}
         placeholder="worker-sg-1"
-        class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+        class="{inputField} w-full"
       />
     </label>
     <button
       type="submit"
       disabled={creating}
-      class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+      class={btn('primary')}
     >
       {creating ? 'Registering...' : 'Add worker node'}
     </button>
@@ -156,33 +157,33 @@
 
   <!-- One-time credential banner -->
   {#if issuedCreds}
-    <div class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-5 space-y-3">
+    <div class="{alert('success')} p-5 space-y-3">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h2 class="text-[var(--status-ok-fg)]">Credentials for {issuedCreds.node.name}</h2>
-          <p class="text-[13px] text-[var(--status-ok-fg)] mt-0.5">
+          <h2 class="text-fg-success-strong">Credentials for {issuedCreds.node.name}</h2>
+          <p class="text-sm text-fg-success-strong mt-0.5">
             Copy this token and launch command now. Only the SHA-256 hash is stored on the controller.
           </p>
         </div>
         <button
           type="button"
           onclick={() => (issuedCreds = null)}
-          class="text-[13px] font-medium text-[var(--status-ok-fg)] hover:underline"
+          class="text-sm font-medium text-fg-success-strong hover:underline"
         >
           Dismiss
         </button>
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-[13px] font-medium text-[var(--status-ok-fg)]">Agent token</div>
+        <div class="text-sm font-medium text-fg-success-strong">Agent token</div>
         <div class="flex items-center gap-2">
-          <code class="flex-1 truncate rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)]">
+          <code class="flex-1 truncate rounded-base border border-success-subtle bg-neutral-primary-soft px-3 py-2 font-mono text-sm text-heading">
             {issuedCreds.agent_token}
           </code>
           <button
             type="button"
             onclick={() => issuedCreds && void copyValue('token', issuedCreds.agent_token)}
-            class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--status-ok-fg)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+            class={btn('success-soft', 'sm')}
           >
             {copiedKey === 'token' ? 'Copied' : 'Copy'}
           </button>
@@ -190,15 +191,15 @@
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-[13px] font-medium text-[var(--status-ok-fg)]">Worker run command</div>
+        <div class="text-sm font-medium text-fg-success-strong">Worker run command</div>
         <div class="flex items-center gap-2">
-          <code class="flex-1 truncate rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)]">
+          <code class="flex-1 truncate rounded-base border border-success-subtle bg-neutral-primary-soft px-3 py-2 font-mono text-sm text-heading">
             {issuedCreds.install_command}
           </code>
           <button
             type="button"
             onclick={() => issuedCreds && void copyValue('cmd', issuedCreds.install_command)}
-            class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--status-ok-fg)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+            class={btn('success-soft', 'sm')}
           >
             {copiedKey === 'cmd' ? 'Copied' : 'Copy'}
           </button>
@@ -211,11 +212,11 @@
   <section aria-label="Registered hosts" class="space-y-4">
     <div class="flex items-center justify-between">
       <h2>Registered hosts</h2>
-      <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{nodes.length} total</span>
+      <span class="text-sm text-body-subtle tabular-nums">{nodes.length} total</span>
     </div>
 
     {#if loading}
-      <div class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-[14px] text-[var(--ink-secondary)]">
+      <div class="{card} p-8 text-center text-sm text-body">
         Loading nodes...
       </div>
     {:else}
@@ -223,12 +224,12 @@
         {#each nodes as node (node.id)}
           {@const snap = metricsByNode[node.id]}
           {@const busy = busyNodeId === node.id}
-          <article class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] flex flex-col justify-between">
+          <article class="{card} divide-y divide-default flex flex-col justify-between">
             <div class="p-5 space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div>
-                  <div class="text-[16px] font-semibold text-[var(--ink-primary)]">{node.name}</div>
-                  <div class="text-[13px] text-[var(--ink-secondary)] tabular-nums">
+                  <div class="text-base font-semibold text-heading">{node.name}</div>
+                  <div class="text-sm text-body tabular-nums">
                     Node #{node.id}{node.is_local ? ' (controller)' : ''}{node.agent_version ? ` · ${node.agent_version}` : ''}
                   </div>
                 </div>
@@ -236,26 +237,26 @@
               </div>
 
               {#if snap}
-                <div class="grid grid-cols-3 gap-4 pt-2 text-[13px] tabular-nums">
+                <div class="grid grid-cols-3 gap-4 pt-2 text-sm tabular-nums">
                   <div>
-                    <div class="text-[var(--ink-muted)]">CPU ({snap.cpu_cores}c)</div>
-                    <div class="text-[16px] font-semibold text-[var(--ink-primary)]">{snap.cpu_percent.toFixed(1)}%</div>
+                    <div class="text-body-subtle">CPU ({snap.cpu_cores}c)</div>
+                    <div class="text-base font-semibold text-heading">{snap.cpu_percent.toFixed(1)}%</div>
                   </div>
                   <div>
-                    <div class="text-[var(--ink-muted)]">Memory</div>
-                    <div class="text-[16px] font-semibold text-[var(--ink-primary)]">{snap.memory.used_percent.toFixed(1)}%</div>
-                    <div class="text-[var(--ink-secondary)]">
+                    <div class="text-body-subtle">Memory</div>
+                    <div class="text-base font-semibold text-heading">{snap.memory.used_percent.toFixed(1)}%</div>
+                    <div class="text-body">
                       {formatBytes(snap.memory.used_bytes)} / {formatBytes(snap.memory.total_bytes)}
                     </div>
                   </div>
                   <div>
-                    <div class="text-[var(--ink-muted)]">Disk / Uptime</div>
-                    <div class="text-[16px] font-semibold text-[var(--ink-primary)]">{snap.disk_root.used_percent.toFixed(1)}%</div>
-                    <div class="text-[var(--ink-secondary)]">up {formatUptime(snap.uptime_seconds)}</div>
+                    <div class="text-body-subtle">Disk / Uptime</div>
+                    <div class="text-base font-semibold text-heading">{snap.disk_root.used_percent.toFixed(1)}%</div>
+                    <div class="text-body">up {formatUptime(snap.uptime_seconds)}</div>
                   </div>
                 </div>
               {:else}
-                <div class="pt-1 text-[13px] text-[var(--ink-muted)]">
+                <div class="pt-1 text-sm text-body-subtle">
                   {node.status === 'online'
                     ? 'Collecting host telemetry...'
                     : 'Offline. Waiting for outbound agent connection.'}
@@ -263,7 +264,7 @@
               {/if}
             </div>
 
-            <div class="px-5 py-3 bg-[var(--bg-page)]/60 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--ink-secondary)] tabular-nums">
+            <div class="px-5 py-3 bg-neutral-secondary/60 flex flex-wrap items-center justify-between gap-2 text-sm text-body tabular-nums">
               <span>Last seen: {node.last_seen_at ? formatDateTime(node.last_seen_at) : 'Never'}</span>
               {#if !node.is_local}
                 <div class="flex items-center gap-2">
@@ -271,7 +272,7 @@
                     type="button"
                     disabled={busy}
                     onclick={() => void handleRotate(node)}
-                    class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 transition-colors duration-150"
+                    class={btn('secondary', 'xs')}
                   >
                     Rotate token
                   </button>
@@ -279,7 +280,7 @@
                     type="button"
                     disabled={busy}
                     onclick={() => void handleDelete(node)}
-                    class="rounded-md border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-err-fg)] hover:opacity-85 disabled:opacity-45 transition-colors duration-150"
+                    class={btn('danger-soft', 'xs')}
                   >
                     Delete
                   </button>

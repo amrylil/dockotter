@@ -5,6 +5,7 @@
   import type { Deployment, Release } from '../lib/types';
   import StatusPill from './StatusPill.svelte';
   import StepIcon from './StepIcon.svelte';
+  import { btn } from '../lib/ui';
 
   interface Props {
     projectId: number | string;
@@ -67,22 +68,20 @@
     return d.deploy_mode === 'pull' && !release.image && !/^\w[\w.-]{0,127}$/.test(d.image_tag ?? '');
   }
 
-  const buttonCls =
-    'rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50 transition-colors duration-150';
-  const warnButtonCls =
-    'rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-warn-fg)] hover:opacity-85 disabled:opacity-50 transition-colors duration-150';
+  const buttonCls = btn('secondary', 'xs');
+  const warnButtonCls = btn('warning-soft', 'xs');
 </script>
 
 {#snippet logLink(d: Deployment)}
   <a
     href={logPath(d)}
     onclick={(e) => openLog(e, d)}
-    class="font-mono font-medium text-[var(--accent)] hover:underline tabular-nums">#{d.id}</a
+    class="font-mono font-medium text-fg-brand hover:underline tabular-nums">#{d.id}</a
   >
 {/snippet}
 
 {#snippet version(item: Release | Deployment)}
-  <span class="font-mono text-[var(--ink-primary)]">
+  <span class="font-mono text-heading">
     {item.commit_hash ? item.commit_hash.slice(0, 8) : item.image_tag || ''}
   </span>
 {/snippet}
@@ -111,23 +110,23 @@
             <StepIcon status={step.status} small />
             <span class="sr-only">{stepLabel(step.name)}: {stepStatusLabels[step.status]}</span>
             {#if step.started_at}
-              <span class="text-[var(--ink-secondary)] tabular-nums whitespace-nowrap">
+              <span class="text-body tabular-nums whitespace-nowrap">
                 {formatDuration(step.started_at, step.finished_at)}
               </span>
             {/if}
           </div>
         {:else}
-          <span class="text-[var(--ink-muted)]" aria-label="Not part of this deployment">–</span>
+          <span class="text-body-subtle" aria-label="Not part of this deployment">–</span>
         {/if}
       </td>
     {/each}
   {:else if columns.length > 0}
-    <td colspan={columns.length} class="px-2 py-3 text-center text-[var(--ink-muted)]">{emptyText(d, release)}</td>
+    <td colspan={columns.length} class="px-2 py-3 text-center text-body-subtle">{emptyText(d, release)}</td>
   {/if}
-  <td class="px-3 py-3 text-[var(--ink-secondary)] tabular-nums">
+  <td class="px-3 py-3 text-body tabular-nums">
     <!-- Wide enough for the date; the time goes on the second line. -->
     <div class="w-32">{formatDateTime(d.started_at)}</div>
-    <div class="font-mono text-[var(--ink-muted)]">{formatDuration(d.started_at, d.finished_at)}</div>
+    <div class="font-mono text-body-subtle">{formatDuration(d.started_at, d.finished_at)}</div>
   </td>
 {/snippet}
 
@@ -150,9 +149,9 @@
 
 <!-- relative: keeps the absolutely positioned sr-only text inside the scroll area -->
 <div class="relative overflow-x-auto">
-  <table class="w-full text-left border-collapse text-[13px]">
+  <table class="w-full text-left border-collapse text-sm">
     <thead>
-      <tr class="border-b border-[var(--border)] bg-[var(--bg-subtle)]/70 font-medium text-[var(--ink-secondary)]">
+      <tr class="border-b border-default bg-neutral-secondary-medium font-medium text-body">
         <th class="px-5 py-2.5">Deployment</th>
         <th class="px-3 py-2.5">Status</th>
         {#each columns as column (column)}
@@ -164,19 +163,19 @@
     </thead>
     {#each releases as release (release.id || `old-${release.deployments[0].id}`)}
       {@const rows = rowsOf(release)}
-      <tbody class="border-b border-[var(--border)] last:border-b-0">
+      <tbody class="border-b border-default last:border-b-0">
         {#if rows.length === 1}
           {@const d = rows[0].deployment}
-          <tr class="hover:bg-[var(--bg-page)] transition-colors duration-150">
+          <tr class="hover:bg-neutral-secondary">
             <td class="px-5 py-3 min-w-[180px] max-w-[260px]">
               <div class="truncate">
                 {@render logLink(d)}
-                {#if showTargets || d.kind === 'migrate'}<span class="font-medium text-[var(--ink-primary)]">{rowName(d)}</span>{/if}
-                <span class="text-[var(--ink-muted)]">{d.trigger_type}</span>
+                {#if showTargets || d.kind === 'migrate'}<span class="font-medium text-heading">{rowName(d)}</span>{/if}
+                <span class="text-body-subtle">{d.trigger_type}</span>
                 {@render version(d)}
               </div>
               {#if d.commit_message}
-                <div class="text-[var(--ink-secondary)] truncate" title={d.commit_message}>{d.commit_message}</div>
+                <div class="text-body truncate" title={d.commit_message}>{d.commit_message}</div>
               {/if}
             </td>
             {@render progress(d, release)}
@@ -186,14 +185,14 @@
             </td>
           </tr>
         {:else}
-          <tr class="bg-[var(--bg-page)]">
+          <tr class="bg-neutral-secondary">
             <th scope="rowgroup" colspan={columns.length + 4} class="px-5 py-2.5 font-normal">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 {@render version(release)}
                 {#if release.commit_message}
-                  <span class="font-medium text-[var(--ink-primary)] break-words">{release.commit_message}</span>
+                  <span class="font-medium text-heading break-words">{release.commit_message}</span>
                 {/if}
-                <span class="text-[var(--ink-secondary)]">
+                <span class="text-body">
                   {release.trigger_type}{release.branch ? ` on ${release.branch}` : ''}
                 </span>
                 <!-- Next to the text, so they stay in view when the table scrolls sideways. -->
@@ -208,10 +207,10 @@
           </tr>
           {#each rows as row (row.deployment.id)}
             {@const d = row.deployment}
-            <tr class="border-t border-[var(--border)] hover:bg-[var(--bg-page)] transition-colors duration-150">
+            <tr class="border-t border-default hover:bg-neutral-secondary">
               <td class="py-3 pl-9 pr-5 min-w-[180px] max-w-[260px]">
-                <div class="truncate font-medium text-[var(--ink-primary)]" title={rowName(d)}>{rowName(d)}</div>
-                <div class="text-[var(--ink-muted)]">
+                <div class="truncate font-medium text-heading" title={rowName(d)}>{rowName(d)}</div>
+                <div class="text-body-subtle">
                   {@render logLink(d)}
                   {#if row.attempts > 1}attempt {row.attempts}{/if}
                 </div>

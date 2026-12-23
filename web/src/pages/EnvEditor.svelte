@@ -3,6 +3,7 @@
   import { parseDotEnvText, toDotEnvText } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import type { EnvVarItem, Target } from '../lib/types';
+  import { alert, btn, card, checkbox, inputField, selectField, tab } from '../lib/ui';
 
   interface Props {
     projectId: string;
@@ -132,14 +133,14 @@
 </script>
 
 {#if loading}
-  <div class="p-8 text-[14px] text-[var(--ink-secondary)]">Loading encrypted env vault...</div>
+  <div class="p-8 text-sm text-body">Loading encrypted env vault...</div>
 {:else}
-  <div class="max-w-4xl space-y-5">
+  <div class="space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="space-y-1">
         <h1>Environment vault</h1>
-        <p class="text-[14px] text-[var(--ink-secondary)]">
-          Stored encrypted with AES-256-GCM and written atomically to <code class="font-mono text-[13px] text-[var(--ink-primary)]">.env</code> before Compose runs.
+        <p class="text-sm text-body">
+          Stored encrypted with AES-256-GCM and written atomically to <code class="font-mono text-sm text-heading">.env</code> before Compose runs.
         </p>
       </div>
 
@@ -147,7 +148,7 @@
         type="button"
         disabled={saving || loadFailed}
         onclick={handleSave}
-        class="rounded-md bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+        class={btn('primary')}
       >
         {saving ? 'Saving...' : 'Save variables'}
       </button>
@@ -155,12 +156,12 @@
 
     {#if showScope}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <label for="env-scope" class="text-[13px] font-medium text-[var(--ink-primary)]">Values for</label>
+        <label for="env-scope" class="text-sm font-medium text-heading">Values for</label>
         <select
           id="env-scope"
           value={targetId}
           onchange={(e) => router.setQuery({ target: e.currentTarget.value })}
-          class="min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 text-[14px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+          class="{selectField} min-w-0 max-w-full"
         >
           <option value="">All targets (shared)</option>
           {#each targets as t (t.id)}
@@ -168,20 +169,18 @@
           {/each}
         </select>
         {#if target}
-          <span class="text-[13px] text-[var(--ink-secondary)]">These values replace the shared ones on this target.</span>
+          <span class="text-sm text-body">These values replace the shared ones on this target.</span>
         {/if}
       </div>
     {/if}
 
-    <div class="border-b border-[var(--border)] flex items-center gap-6" role="tablist" aria-label="Env editor mode">
+    <div class="border-b border-default flex items-center gap-6" role="tablist" aria-label="Env editor mode">
       <button
         type="button"
         role="tab"
         aria-selected={mode === 'table'}
         onclick={() => switchMode('table')}
-        class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {mode === 'table'
-          ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
-          : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+        class={tab(mode === 'table')}
       >
         Key-value table
       </button>
@@ -190,30 +189,28 @@
         role="tab"
         aria-selected={mode === 'raw'}
         onclick={() => switchMode('raw')}
-        class="-mb-px border-b-2 py-2.5 text-[14px] transition-colors duration-150 {mode === 'raw'
-          ? 'border-[var(--accent)] font-semibold text-[var(--accent)]'
-          : 'border-transparent font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+        class={tab(mode === 'raw')}
       >
         Bulk .env
       </button>
     </div>
 
     {#if notice}
-      <div class="rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-4 py-2.5 text-[13px] text-[var(--status-ok-fg)]">
+      <div class="{alert('success')} px-4 py-2.5">
         {notice}
       </div>
     {/if}
     {#if error}
-      <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+      <div class="{alert('danger')} px-4 py-2.5">
         {error}
       </div>
     {/if}
 
     {#if mode === 'table'}
-      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
-        <div class="divide-y divide-[var(--border)]">
+      <section class="{card} overflow-hidden">
+        <div class="divide-y divide-default">
           {#if vars.length === 0}
-            <div class="p-8 text-center text-[14px] text-[var(--ink-muted)]">
+            <div class="p-8 text-center text-sm text-body-subtle">
               {targetId
                 ? 'This target uses the shared values as they are. Add a row to give it its own.'
                 : 'No environment variables configured. Add a row or switch to Bulk .env to paste directly.'}
@@ -227,7 +224,7 @@
                     type="text"
                     bind:value={item.key}
                     placeholder="APP_KEY"
-                    class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 font-mono text-[13px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                    class="{inputField} w-full font-mono"
                   />
                 </div>
                 <div class="sm:col-span-5 flex items-center gap-2">
@@ -235,27 +232,27 @@
                     type={isMasked ? 'password' : 'text'}
                     bind:value={item.value}
                     placeholder="value"
-                    class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 font-mono text-[13px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                    class="{inputField} w-full font-mono"
                   />
                   {#if item.is_secret}
                     <button
                       type="button"
                       onclick={() => toggleReveal(idx)}
-                      class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors duration-150"
+                      class="{btn('secondary', 'sm')} shrink-0"
                     >
                       {isMasked ? 'Show' : 'Hide'}
                     </button>
                   {/if}
                 </div>
                 <div class="sm:col-span-3 flex items-center justify-between sm:justify-end gap-3">
-                  <label class="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)] cursor-pointer">
-                    <input type="checkbox" bind:checked={item.is_secret} />
+                  <label class="inline-flex items-center gap-1.5 text-sm text-body cursor-pointer">
+                    <input type="checkbox" class={checkbox} bind:checked={item.is_secret} />
                     Secret
                   </label>
                   <button
                     type="button"
                     onclick={() => removeRow(idx)}
-                    class="rounded-lg border border-[var(--border)] px-2.5 py-1 text-[13px] font-medium text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] transition-colors duration-150"
+                    class={btn('danger-soft', 'xs')}
                   >
                     Remove
                   </button>
@@ -264,11 +261,11 @@
             {/each}
           {/if}
         </div>
-        <div class="px-4 py-3 border-t border-[var(--border)] bg-[var(--bg-page)]">
+        <div class="px-4 py-3 border-t border-default bg-neutral-secondary">
           <button
             type="button"
             onclick={addRow}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+            class={btn('secondary', 'sm')}
           >
             Add variable
           </button>
@@ -276,17 +273,17 @@
       </section>
 
       {#if inherited.length > 0}
-        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
-          <h2 class="px-4 py-3 border-b border-[var(--border)]">From the shared values</h2>
-          <ul class="divide-y divide-[var(--border)]">
+        <section class="{card} overflow-hidden">
+          <h2 class="px-4 py-3 border-b border-default">From the shared values</h2>
+          <ul class="divide-y divide-default">
             {#each inherited as item (item.key)}
               <li class="flex items-center justify-between gap-3 px-4 py-2">
-                <span class="min-w-0 truncate font-mono text-[13px] text-[var(--ink-primary)]">{item.key}</span>
+                <span class="min-w-0 truncate font-mono text-sm text-heading">{item.key}</span>
                 <button
                   type="button"
                   aria-label="Override {item.key}"
                   onclick={() => overrideShared(item)}
-                  class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+                  class="{btn('secondary', 'xs')} shrink-0"
                 >
                   Override
                 </button>
@@ -296,16 +293,16 @@
         </section>
       {/if}
     {:else}
-      <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4 space-y-3">
-        <p class="text-[13px] text-[var(--ink-secondary)]">
-          Paste standard <code class="font-mono text-[var(--ink-primary)]">KEY=VALUE</code> lines. Comments and quoted values are parsed automatically.
+      <section class="{card} p-4 space-y-3">
+        <p class="text-sm text-body">
+          Paste standard <code class="font-mono text-heading">KEY=VALUE</code> lines. Comments and quoted values are parsed automatically.
         </p>
         <textarea
           bind:value={rawText}
           rows={16}
           spellcheck={false}
           placeholder={'APP_ENV=production\nDB_PASSWORD="super-secret"'}
-          class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-terminal)] p-3.5 font-mono text-[13px] text-[#e2e8f0] placeholder-[#64748b] focus:border-[var(--accent)] focus:outline-none"
+          class="w-full rounded-base border border-default bg-terminal p-3.5 font-mono text-sm text-[#e2e8f0] placeholder-[#64748b] focus:border-brand focus:outline-none"
         ></textarea>
       </section>
     {/if}

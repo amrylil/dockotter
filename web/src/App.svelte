@@ -46,7 +46,7 @@
 </script>
 
 {#if checkingAuth}
-  <div class="min-h-screen flex items-center justify-center bg-[var(--bg-page)] text-[14px] text-[var(--ink-secondary)]">
+  <div class="min-h-screen flex items-center justify-center bg-neutral-secondary text-sm text-body">
     Loading Dockotter...
   </div>
 {:else if !user || router.pathname === '/login'}

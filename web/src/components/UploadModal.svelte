@@ -2,6 +2,7 @@
   import { api } from '../lib/api';
   import { formatBytes } from '../lib/format';
   import type { Deployment } from '../lib/types';
+  import { alert, btn, card, iconBtn } from '../lib/ui';
 
   const CHUNK_SIZE_BYTES = 50 * 1024 * 1024;
 
@@ -124,16 +125,16 @@
 </script>
 
 <div
-  class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-dark-backdrop/70 p-4"
   role="dialog"
   aria-modal="true"
   aria-labelledby="upload-modal-title"
 >
-  <div class="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-xl overflow-hidden">
-    <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+  <div class="{card} w-full max-w-lg overflow-hidden">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-default">
       <div>
         <h2 id="upload-modal-title">Upload image tarball</h2>
-        <p class="text-[13px] text-[var(--ink-secondary)] mt-0.5">
+        <p class="text-sm text-body mt-0.5">
           {projectName} (50 MiB chunked transfer)
         </p>
       </div>
@@ -141,7 +142,7 @@
         type="button"
         onclick={handleCancel}
         aria-label="Close modal"
-        class="rounded-md p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors duration-150"
+        class={iconBtn}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <path d="M18 6 6 18M6 6l12 12" />
@@ -172,9 +173,9 @@
             fileInput?.click();
           }
         }}
-        class="cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors duration-150 {dragging
-          ? 'border-[var(--accent)] bg-[var(--accent-tint)]'
-          : 'border-[var(--border)] bg-[var(--bg-page)] hover:border-[var(--ink-muted)]'} {uploading
+        class="cursor-pointer rounded-base border-2 border-dashed p-6 text-center {dragging
+          ? 'border-brand bg-brand-softer'
+          : 'border-default bg-neutral-secondary hover:border-default-strong'} {uploading
           ? 'opacity-60 pointer-events-none'
           : ''}"
       >
@@ -190,35 +191,35 @@
         />
         {#if file}
           <div class="space-y-1">
-            <div class="text-[14px] font-semibold text-[var(--ink-primary)] break-all">{file.name}</div>
-            <div class="font-mono text-[13px] text-[var(--ink-secondary)] tabular-nums">
+            <div class="text-sm font-semibold text-heading break-all">{file.name}</div>
+            <div class="font-mono text-sm text-body tabular-nums">
               {formatBytes(file.size)}
             </div>
           </div>
         {:else}
           <div class="space-y-1">
-            <div class="text-[14px] font-medium text-[var(--ink-primary)]">
-              Drop a <span class="font-mono text-[var(--accent)]">.tar</span> or
-              <span class="font-mono text-[var(--accent)]">.tar.gz</span> archive here
+            <div class="text-sm font-medium text-heading">
+              Drop a <span class="font-mono text-fg-brand">.tar</span> or
+              <span class="font-mono text-fg-brand">.tar.gz</span> archive here
             </div>
-            <div class="text-[13px] text-[var(--ink-secondary)]">or click to select from disk</div>
+            <div class="text-sm text-body">or click to select from disk</div>
           </div>
         {/if}
       </div>
 
       {#if uploading}
-        <div class="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg-page)] p-3.5">
-          <div class="flex items-center justify-between text-[13px]">
-            <span class="text-[var(--ink-primary)] font-medium">{progress.stage}</span>
-            <span class="font-mono font-medium text-[var(--accent)] tabular-nums">{pct}%</span>
+        <div class="space-y-2 rounded-base border border-default bg-neutral-secondary p-3.5">
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-heading font-medium">{progress.stage}</span>
+            <span class="font-mono font-medium text-fg-brand tabular-nums">{pct}%</span>
           </div>
-          <div class="h-2 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+          <div class="h-2 w-full rounded-full bg-neutral-tertiary overflow-hidden">
             <div
-              class="h-full bg-[var(--accent)] transition-[width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              class="h-full bg-brand transition-[width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style="width: {pct}%"
             ></div>
           </div>
-          <div class="flex items-center justify-between font-mono text-[13px] text-[var(--ink-secondary)] tabular-nums">
+          <div class="flex items-center justify-between font-mono text-sm text-body tabular-nums">
             <span>{formatBytes(progress.uploadedBytes)} / {formatBytes(progress.totalBytes)}</span>
             <span>Chunk {progress.chunkIndex} / {progress.totalChunks}</span>
           </div>
@@ -226,21 +227,21 @@
       {/if}
 
       {#if error}
-        <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3.5 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+        <div class="{alert('danger')} px-3.5 py-2.5">
           {error}
         </div>
       {/if}
 
-      <div class="rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3.5 py-2.5 text-[13px] text-[var(--ink-secondary)]">
-        Export tip: <code class="font-mono text-[var(--ink-primary)]">docker save your-image:tag | gzip &gt; app.tar.gz</code>
+      <div class="rounded-base border border-default bg-neutral-secondary px-3.5 py-2.5 text-sm text-body">
+        Export tip: <code class="font-mono text-heading">docker save your-image:tag | gzip &gt; app.tar.gz</code>
       </div>
     </div>
 
-    <div class="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-[var(--border)] bg-[var(--bg-page)]">
+    <div class="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-default bg-neutral-secondary">
       <button
         type="button"
         onclick={handleCancel}
-        class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+        class={btn('secondary')}
       >
         {uploading ? 'Cancel upload' : 'Close'}
       </button>
@@ -248,7 +249,7 @@
         type="button"
         disabled={!file || uploading}
         onclick={handleUpload}
-        class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+        class={btn('primary')}
       >
         {uploading ? 'Uploading...' : 'Upload and deploy'}
       </button>

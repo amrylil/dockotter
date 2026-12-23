@@ -1,31 +1,29 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" class="dark" data-theme="modern">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b111b" />
+    <meta name="theme-color" content="#101828" />
     <title>Dockotter Control Panel</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/site.webmanifest" />
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('dockpilot_theme');
-          var theme = saved === 'light' ? 'light' : 'dark';
-          document.documentElement.setAttribute('data-theme', theme);
+          if (localStorage.getItem('dockpilot_theme') === 'light') document.documentElement.classList.remove('dark');
         } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'dark');
+          // Keep the dark default when storage is blocked.
         }
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@700&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[var(--bg-page)] text-[var(--ink-primary)] antialiased selection:bg-[var(--accent-tint)] selection:text-[var(--accent)]">
+  <body class="bg-neutral-primary text-body antialiased">
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -37,7 +37,8 @@
 
 ## 4. Typography
 
-- **Primary UI & Wordmark:** `Plus Jakarta Sans` (Bold `700`, tracking `-0.03em`).
+- **Wordmark:** `Plus Jakarta Sans` (Bold `700`, tracking `-0.03em`).
+- **Panel UI:** `Inter`, the font of the Flowbite theme.
 - **Technical / Monospace:** `JetBrains Mono`.
 - Note: For external print/trademark masters, convert the `Dockotter` wordmark to outlined paths.
 

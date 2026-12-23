@@ -25,21 +25,21 @@ export const stepStatusLabels: Record<DeploymentStepStatus, string> = {
   skipped: 'Skipped',
 };
 
-const toneStyles: Record<DeploymentStepStatus, string> = {
-  pending: 'background-color: var(--status-idle-bg); color: var(--status-idle-fg);',
-  running: 'background-color: var(--accent-tint); color: var(--accent);',
-  success: 'background-color: var(--status-ok-bg); color: var(--status-ok-fg);',
-  warning: 'background-color: var(--status-warn-bg); color: var(--status-warn-fg);',
-  failed: 'background-color: var(--status-err-bg); color: var(--status-err-fg);',
-  skipped: 'background-color: var(--status-idle-bg); color: var(--status-idle-fg);',
+const toneClasses: Record<DeploymentStepStatus, string> = {
+  pending: 'bg-neutral-tertiary text-body',
+  running: 'bg-brand-softer text-fg-brand-strong',
+  success: 'bg-success-soft text-fg-success-strong',
+  warning: 'bg-warning-soft text-fg-warning',
+  failed: 'bg-danger-soft text-fg-danger-strong',
+  skipped: 'bg-neutral-tertiary text-body',
 };
 
 export function stepLabel(name: string): string {
   return stepLabels[name] ?? name;
 }
 
-export function stepToneStyle(status: DeploymentStepStatus): string {
-  return toneStyles[status];
+export function stepToneClass(status: DeploymentStepStatus): string {
+  return toneClasses[status];
 }
 
 /** Steps that prepare what gets deployed. A deployment runs at most one, so the matrix shows them in one column. */

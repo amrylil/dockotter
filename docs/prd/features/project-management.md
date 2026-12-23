@@ -23,7 +23,7 @@
 | `compose_file` | Relatif terhadap `work_dir`, tidak boleh keluar darinya; default `docker-compose.yml` |
 | `custom_log_path` | Opsional, aturan path sama dengan `work_dir` |
 | `log_parser_type` | `plain` (default), `laravel`, `json` |
-| `git_branch` | Default `main` |
+| `git_branch` | Default `main`. Diisi di form untuk mode `build` dan `pull`; menentukan push mana yang men-deploy target utama |
 | `node_id` | Harus terdaftar; default `1` |
 
 ## Perilaku

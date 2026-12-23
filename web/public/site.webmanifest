@@ -4,8 +4,8 @@
   "description": "Self-hosted PaaS and CI/CD control panel",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b111b",
-  "theme_color": "#0e1522",
+  "background_color": "#030712",
+  "theme_color": "#101828",
   "icons": [
     {
       "src": "/favicon.svg",

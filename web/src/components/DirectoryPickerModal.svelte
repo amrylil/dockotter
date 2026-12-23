@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError } from '../lib/api';
   import type { DirEntry } from '../lib/types';
+  import { alert, btn, card, checkbox, inputField, iconBtn } from '../lib/ui';
 
   interface Props {
     initialPath?: string;
@@ -137,7 +138,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div
-  class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-dark-backdrop/70 p-4"
   role="dialog"
   aria-modal="true"
   aria-labelledby="dir-picker-title"
@@ -150,20 +151,20 @@
     tabindex="-1"
   ></button>
 
-  <div class="relative z-10 flex w-full max-w-2xl max-h-[82vh] flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-xl overflow-hidden">
+  <div class="{card} relative z-10 flex w-full max-w-2xl max-h-[82vh] flex-col overflow-hidden">
     <!-- Header -->
-    <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-default">
       <div>
         <h2 id="dir-picker-title">Select work directory</h2>
-        <p class="text-[13px] text-[var(--ink-secondary)] mt-0.5">
-          Allowed base: <span class="font-mono text-[var(--ink-primary)]">{baseDir || 'loading...'}</span>
+        <p class="text-sm text-body mt-0.5">
+          Allowed base: <span class="font-mono text-heading">{baseDir || 'loading...'}</span>
         </p>
       </div>
       <button
         type="button"
         onclick={onClose}
         aria-label="Close modal"
-        class="rounded-md p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors duration-150"
+        class={iconBtn}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <path d="M18 6 6 18M6 6l12 12" />
@@ -172,7 +173,7 @@
     </div>
 
     <!-- Breadcrumb & toolbar -->
-    <div class="border-b border-[var(--border)] bg-[var(--bg-page)] px-5 py-3 space-y-2.5">
+    <div class="border-b border-default bg-neutral-secondary px-5 py-3 space-y-2.5">
       <div class="flex items-center gap-2 min-w-0">
         <button
           type="button"
@@ -180,7 +181,7 @@
           onclick={() => parentPath && loadDir(parentPath)}
           title="Go to parent folder"
           aria-label="Go to parent folder"
-          class="shrink-0 inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 transition-colors duration-150"
+          class="{iconBtn} shrink-0"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="m15 18-6-6 6-6" />
@@ -189,18 +190,18 @@
 
         <nav
           aria-label="Breadcrumb"
-          class="flex items-center gap-1 min-w-0 overflow-x-auto rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[13px] font-mono flex-1"
+          class="{card} flex items-center gap-1 min-w-0 overflow-x-auto px-2.5 py-1.5 text-sm font-mono flex-1"
         >
           {#each breadcrumbs as crumb, idx (crumb.path)}
             {#if idx > 0}
-              <span class="text-[var(--ink-muted)] shrink-0">/</span>
+              <span class="text-body-subtle shrink-0">/</span>
             {/if}
             <button
               type="button"
               onclick={() => loadDir(crumb.path)}
-              class="shrink-0 rounded px-1 py-0.5 transition-colors duration-150 {idx === breadcrumbs.length - 1
-                ? 'font-semibold text-[var(--ink-primary)]'
-                : 'text-[var(--accent)] hover:bg-[var(--accent-tint)]'}"
+              class="shrink-0 rounded px-1 py-0.5 {idx === breadcrumbs.length - 1
+                ? 'font-semibold text-heading'
+                : 'text-fg-brand hover:bg-brand-softer'}"
             >
               {crumb.label}
             </button>
@@ -213,7 +214,7 @@
           onclick={() => loadDir(currentPath || undefined)}
           title="Refresh"
           aria-label="Refresh folder list"
-          class="shrink-0 inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-40 transition-colors duration-150"
+          class="{iconBtn} shrink-0"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -227,16 +228,16 @@
           type="text"
           bind:value={filter}
           placeholder="Filter folders..."
-          class="min-w-[180px] flex-1 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none"
+          class="{inputField} min-w-[180px] flex-1"
         />
 
         <div class="flex items-center gap-2">
-          <label class="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)] cursor-pointer select-none">
+          <label class="inline-flex items-center gap-1.5 text-sm text-body cursor-pointer select-none">
             <input
               type="checkbox"
               checked={showHidden}
               onchange={handleToggleHidden}
-              class="rounded border-[var(--border)]"
+              class={checkbox}
             />
             Show hidden
           </label>
@@ -245,7 +246,7 @@
             type="button"
             onclick={openNewFolderForm}
             disabled={loading}
-            class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 transition-colors duration-150"
+            class="{btn('secondary', 'sm')} gap-1.5"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 5v14M5 12h14" />
@@ -256,7 +257,7 @@
       </div>
 
       {#if showNewFolder}
-        <form onsubmit={handleCreateFolder} class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] p-3 space-y-2">
+        <form onsubmit={handleCreateFolder} class="{card} p-3 space-y-2">
           <div class="flex items-center gap-2">
             <input
               bind:this={newFolderInput}
@@ -264,12 +265,12 @@
               bind:value={newFolderName}
               placeholder="my-project"
               disabled={creatingFolder}
-              class="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--bg-page)] px-2.5 py-1.5 text-[13px] font-mono text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none"
+              class="{inputField} min-w-0 flex-1 font-mono"
             />
             <button
               type="submit"
               disabled={creatingFolder}
-              class="shrink-0 rounded-md bg-[var(--accent-solid)] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+              class="{btn('primary', 'sm')} shrink-0"
             >
               {creatingFolder ? 'Creating...' : 'Create'}
             </button>
@@ -280,13 +281,13 @@
                 showNewFolder = false;
                 newFolderError = '';
               }}
-              class="shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+              class="{btn('secondary', 'sm')} shrink-0"
             >
               Cancel
             </button>
           </div>
           {#if newFolderError}
-            <p class="text-[13px] text-[var(--status-err-fg)]">{newFolderError}</p>
+            <p class="text-sm text-fg-danger-strong">{newFolderError}</p>
           {/if}
         </form>
       {/if}
@@ -295,22 +296,22 @@
     <!-- Directory list -->
     <div class="flex-1 overflow-y-auto min-h-[240px]">
       {#if notice}
-        <div class="mx-5 mt-3 rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2 text-[13px] text-[var(--status-warn-fg)]">
+        <div class="{alert('warning')} mx-5 mt-3 px-3 py-2">
           {notice}
         </div>
       {/if}
 
       {#if error}
-        <div class="m-5 rounded-md border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3.5 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+        <div class="{alert('danger')} m-5 px-3.5 py-2.5">
           {error}
         </div>
       {:else if loading}
-        <div class="flex items-center justify-center py-14 text-[13px] text-[var(--ink-secondary)]">
+        <div class="flex items-center justify-center py-14 text-sm text-body">
           Loading folders...
         </div>
       {:else if filteredEntries.length === 0}
         <div class="flex flex-col items-center justify-center gap-1.5 py-14 px-6 text-center">
-          <div class="text-[14px] font-medium text-[var(--ink-primary)]">
+          <div class="text-sm font-medium text-heading">
             {#if !dirExists}
               Base directory does not exist yet
             {:else if filter.trim()}
@@ -319,7 +320,7 @@
               No subfolders here
             {/if}
           </div>
-          <p class="text-[13px] text-[var(--ink-secondary)]">
+          <p class="text-sm text-body">
             {#if !dirExists}
               Click "New folder" to create it automatically, or select this path anyway.
             {:else if filter.trim()}
@@ -330,13 +331,13 @@
           </p>
         </div>
       {:else}
-        <ul class="divide-y divide-[var(--border)]">
+        <ul class="divide-y divide-default">
           {#each filteredEntries as entry (entry.path)}
             <li>
               <button
                 type="button"
                 onclick={() => loadDir(entry.path)}
-                class="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+                class="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left hover:bg-neutral-tertiary"
               >
                 <span class="flex items-center gap-2.5 min-w-0">
                   <svg
@@ -348,22 +349,22 @@
                     stroke-width="1.7"
                     stroke-linecap="round"
                     stroke-linejoin="round"
-                    class="shrink-0 text-[var(--accent)]"
+                    class="shrink-0 text-fg-brand"
                   >
                     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
                   </svg>
-                  <span class="font-mono text-[13px] font-medium text-[var(--ink-primary)] truncate">
+                  <span class="font-mono text-sm font-medium text-heading truncate">
                     {entry.name}
                   </span>
                 </span>
 
                 <span class="flex items-center gap-2 shrink-0">
                   {#if entry.has_compose}
-                    <span class="rounded border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-2 py-0.5 font-mono text-[13px] text-[var(--status-ok-fg)]">
+                    <span class="rounded border border-success-subtle bg-success-soft px-2 py-0.5 font-mono text-sm text-fg-success-strong">
                       {entry.compose_file}
                     </span>
                   {/if}
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--ink-muted)]">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-body-subtle">
                     <path d="m9 18 6-6-6-6" />
                   </svg>
                 </span>
@@ -375,16 +376,16 @@
     </div>
 
     <!-- Footer -->
-    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--border)] bg-[var(--bg-page)]">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-default bg-neutral-secondary">
       <div class="min-w-0 flex-1 space-y-0.5">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="text-[13px] text-[var(--ink-secondary)] shrink-0">Selected:</span>
-          <span class="font-mono text-[13px] font-medium text-[var(--ink-primary)] truncate">
+          <span class="text-sm text-body shrink-0">Selected:</span>
+          <span class="font-mono text-sm font-medium text-heading truncate">
             {currentPath || '-'}
           </span>
         </div>
         {#if currentComposeFile}
-          <div class="text-[13px] text-[var(--status-ok-fg)]">
+          <div class="text-sm text-fg-success-strong">
             Detected <span class="font-mono">{currentComposeFile}</span> (auto-fills Compose file)
           </div>
         {/if}
@@ -394,7 +395,7 @@
         <button
           type="button"
           onclick={onClose}
-          class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+          class={btn('secondary')}
         >
           Cancel
         </button>
@@ -402,7 +403,7 @@
           type="button"
           disabled={!currentPath || loading}
           onclick={handleConfirm}
-          class="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors duration-150"
+          class={btn('primary')}
         >
           Select this folder
         </button>

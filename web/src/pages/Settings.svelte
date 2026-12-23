@@ -2,8 +2,10 @@
   import { api } from '../lib/api';
   import { router } from '../lib/router.svelte';
   import RegistrySelect from '../components/RegistrySelect.svelte';
-  import DirectoryPickerModal from '../components/DirectoryPickerModal.svelte';
+  import DeployModePicker from '../components/DeployModePicker.svelte';
+  import WorkDirField from '../components/WorkDirField.svelte';
   import type { DeployMode, LogParserType, NodeInfo, Project } from '../lib/types';
+  import { alert, btn, card, checkbox, inputField, selectField } from '../lib/ui';
 
   interface Props {
     projectId: string;
@@ -19,7 +21,6 @@
   let deployMode = $state<DeployMode>('build');
   let nodeId = $state(1);
   let workDir = $state('');
-  let showDirPicker = $state(false);
   let composeFile = $state('docker-compose.yml');
 
   let gitRepoUrl = $state('');
@@ -161,14 +162,13 @@
     window.setTimeout(() => (copiedKey = ''), 1800);
   }
 
-  const inputCls =
-    'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none';
+  const inputCls = `${inputField} w-full`;
 </script>
 
 {#if loading}
-  <div class="p-8 text-[14px] text-[var(--ink-secondary)]">Loading settings...</div>
+  <div class="p-8 text-sm text-body">Loading settings...</div>
 {:else if !project}
-  <div class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-[14px] text-[var(--status-err-fg)]">
+  <div class="{alert('danger')} px-4 py-3">
     {error || 'Project not found'}
   </div>
 {:else}
@@ -176,339 +176,303 @@
   {@const ghWebhook = `${origin}/api/webhooks/github/${project.slug}`}
   {@const glWebhook = `${origin}/api/webhooks/gitlab/${project.slug}`}
 
-  <div class="max-w-3xl space-y-6">
+  <div class="space-y-6">
     <div class="space-y-1">
       <h1>Settings: {project.name}</h1>
-      <p class="text-[14px] text-[var(--ink-secondary)]">
+      <p class="text-sm text-body">
         Update target node, deployment source, webhook secrets, and log parsers.
       </p>
     </div>
 
-    <form onsubmit={handleSubmit} class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)] overflow-hidden">
-      <!-- General -->
-      <section class="p-6 space-y-4">
-        <h2>General</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Project name *</span>
-            <input type="text" required bind:value={name} class={inputCls} />
-          </label>
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Slug *</span>
-            <input type="text" required bind:value={slug} class="{inputCls} font-mono" />
-          </label>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Deploy mode</span>
-            <select bind:value={deployMode} class={inputCls}>
-              <option value="build">build</option>
-              <option value="pull">pull</option>
-              <option value="upload">upload</option>
-            </select>
-          </label>
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Target node</span>
-            <select bind:value={nodeId} class={inputCls}>
-              {#if nodes.length === 0}
-                <option value={1}>local (controller)</option>
-              {:else}
-                {#each nodes as n (n.id)}
-                  <option value={n.id}>{n.name} ({n.status})</option>
-                {/each}
-              {/if}
-            </select>
-          </label>
-          <div class="space-y-1.5">
-            <label for="settings-work-dir" class="block text-[13px] font-medium text-[var(--ink-primary)]">Work directory *</label>
-            <div class="flex items-center gap-2">
-              <input
-                id="settings-work-dir"
-                type="text"
-                required
-                bind:value={workDir}
-                class="{inputCls} min-w-0 flex-1 font-mono"
-              />
-              <button
-                type="button"
-                disabled={nodeId > 1}
-                onclick={() => (showDirPicker = true)}
-                title={nodeId > 1 ? 'Directory browser is only available for the local controller node' : 'Browse server folders'}
-                class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors duration-150"
-              >
-                Browse
-              </button>
-            </div>
-            {#if nodeId > 1}
-              <p class="text-[13px] text-[var(--ink-secondary)]">Remote node selected: enter path manually.</p>
-            {/if}
-          </div>
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Compose file</span>
-            <input type="text" bind:value={composeFile} class="{inputCls} font-mono" />
-          </label>
-        </div>
-      </section>
-
-      <!-- Source -->
-      <section class="p-6 space-y-4">
-        <h2>Source ({deployMode})</h2>
-        {#if deployMode === 'build'}
-          <div class="space-y-4">
+    <div class="grid items-start gap-6 xl:grid-cols-3">
+      <form onsubmit={handleSubmit} class="min-w-0 space-y-6 xl:col-span-2">
+        <!-- General -->
+        <section class="{card} p-5 sm:p-6 space-y-5">
+          <h2>General</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label class="block space-y-1.5">
-              <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Git repository URL</span>
-              <input type="text" bind:value={gitRepoUrl} class="{inputCls} font-mono" />
+              <span class="block text-sm font-medium text-heading">Project name *</span>
+              <input type="text" required bind:value={name} class={inputCls} />
             </label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label class="block space-y-1.5">
-                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Git branch</span>
-                <input type="text" bind:value={gitBranch} class="{inputCls} font-mono" />
-              </label>
-              <div class="space-y-1.5">
-                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">
-                  Git token {project.has_git_token ? '(saved, leave empty to keep)' : '(none)'}
-                </span>
-                <input
-                  type="password"
-                  bind:value={gitToken}
-                  placeholder={project.has_git_token ? 'Leave empty to keep' : 'Enter new token'}
-                  class={inputCls}
-                />
-                {#if project.has_git_token}
-                  <label class="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)]">
-                    <input type="checkbox" bind:checked={clearGitToken} />
-                    Clear stored git token
-                  </label>
+            <label class="block space-y-1.5">
+              <span class="block text-sm font-medium text-heading">Slug *</span>
+              <input type="text" required bind:value={slug} class="{inputCls} font-mono" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label class="block space-y-1.5">
+              <span class="block text-sm font-medium text-heading">Target node</span>
+              <select bind:value={nodeId} class="{selectField} w-full">
+                {#if nodes.length === 0}
+                  <option value={1}>local (controller)</option>
+                {:else}
+                  {#each nodes as n (n.id)}
+                    <option value={n.id}>{n.name} ({n.status})</option>
+                  {/each}
                 {/if}
-              </div>
-            </div>
-            <RegistrySelect
-              bind:value={registryId}
-              bind:host={registryHost}
-              class={inputCls}
-              noneLabel="None, build on the server that runs it"
-            />
-            {#if registryId !== 0}
-              <label class="block space-y-1.5">
-                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Image reference *</span>
-                <input type="text" required bind:value={imageRef} placeholder={`${registryHost || 'ghcr.io'}/org/app`} class="{inputCls} font-mono" />
-                <span class="block text-[13px] text-[var(--ink-secondary)]">
-                  The panel builds the image once, pushes it here, and every target pulls it. The Compose file on each target needs this image on its service.
-                </span>
-              </label>
-            {:else}
-              <p class="text-[13px] text-[var(--ink-secondary)]">A registry is needed to deploy to more than one target at once.</p>
-            {/if}
-          </div>
-        {:else if deployMode === 'pull'}
-          <div class="space-y-4">
-            <RegistrySelect bind:value={registryId} bind:host={registryHost} class={inputCls} />
-            <label class="block space-y-1.5">
-              <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Image reference</span>
-              <input type="text" bind:value={imageRef} placeholder={`${registryHost || 'ghcr.io'}/org/app`} class="{inputCls} font-mono" />
+              </select>
             </label>
-            {#if registryId === 0}
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <label class="block space-y-1.5">
+              <span class="block text-sm font-medium text-heading">Compose file</span>
+              <input type="text" bind:value={composeFile} class="{inputCls} font-mono" />
+            </label>
+          </div>
+          <WorkDirField
+            value={workDir}
+            {nodeId}
+            onChange={(path, found) => {
+              workDir = path;
+              if (found) composeFile = found;
+            }}
+          />
+          <DeployModePicker bind:value={deployMode} />
+        </section>
+
+        <!-- Source -->
+        <section class="{card} p-5 sm:p-6 space-y-5">
+          <h2>{deployMode === 'build' ? 'Repository' : 'Image'}</h2>
+          {#if deployMode === 'build'}
+            <div class="space-y-4">
+              <label class="block space-y-1.5">
+                <span class="block text-sm font-medium text-heading">Git repository URL</span>
+                <input type="text" bind:value={gitRepoUrl} class="{inputCls} font-mono" />
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label class="block space-y-1.5">
-                  <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry URL</span>
-                  <input type="text" bind:value={registryUrl} class="{inputCls} font-mono" />
-                </label>
-                <label class="block space-y-1.5">
-                  <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry user</span>
-                  <input type="text" bind:value={registryUser} class={inputCls} />
+                  <span class="block text-sm font-medium text-heading">Git branch</span>
+                  <input type="text" bind:value={gitBranch} class="{inputCls} font-mono" />
                 </label>
                 <div class="space-y-1.5">
-                  <span class="block text-[13px] font-medium text-[var(--ink-primary)]">
-                    Registry password {project.has_registry_pass ? '(saved)' : ''}
+                  <span class="block text-sm font-medium text-heading">
+                    Git token {project.has_git_token ? '(saved, leave empty to keep)' : '(none)'}
                   </span>
                   <input
                     type="password"
-                    bind:value={registryPass}
-                    placeholder={project.has_registry_pass ? 'Leave empty to keep' : 'Enter password'}
+                    bind:value={gitToken}
+                    placeholder={project.has_git_token ? 'Leave empty to keep' : 'Enter new token'}
                     class={inputCls}
                   />
-                  {#if project.has_registry_pass}
-                    <label class="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)]">
-                      <input type="checkbox" bind:checked={clearRegistryPass} />
-                      Clear stored password
+                  {#if project.has_git_token}
+                    <label class="inline-flex items-center gap-1.5 text-sm text-body">
+                      <input type="checkbox" class={checkbox} bind:checked={clearGitToken} />
+                      Clear stored git token
                     </label>
                   {/if}
                 </div>
               </div>
-            {/if}
-          </div>
-        {:else}
-          <div class="space-y-3">
+              <RegistrySelect
+                bind:value={registryId}
+                bind:host={registryHost}
+                noneLabel="None, build on the server that runs it"
+              />
+              {#if registryId !== 0}
+                <label class="block space-y-1.5">
+                  <span class="block text-sm font-medium text-heading">Image reference *</span>
+                  <input type="text" required bind:value={imageRef} placeholder={`${registryHost || 'ghcr.io'}/org/app`} class="{inputCls} font-mono" />
+                  <span class="block text-sm text-body">
+                    The panel builds the image once, pushes it here, and every target pulls it. The Compose file on each target needs this image on its service.
+                  </span>
+                </label>
+              {:else}
+                <p class="text-sm text-body">A registry is needed to deploy to more than one target at once.</p>
+              {/if}
+            </div>
+          {:else if deployMode === 'pull'}
+            <div class="space-y-4">
+              <RegistrySelect bind:value={registryId} bind:host={registryHost} />
+              <label class="block space-y-1.5">
+                <span class="block text-sm font-medium text-heading">Image reference</span>
+                <input type="text" bind:value={imageRef} placeholder={`${registryHost || 'ghcr.io'}/org/app`} class="{inputCls} font-mono" />
+              </label>
+              {#if registryId === 0}
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <label class="block space-y-1.5">
+                    <span class="block text-sm font-medium text-heading">Registry URL</span>
+                    <input type="text" bind:value={registryUrl} class="{inputCls} font-mono" />
+                  </label>
+                  <label class="block space-y-1.5">
+                    <span class="block text-sm font-medium text-heading">Registry user</span>
+                    <input type="text" bind:value={registryUser} class={inputCls} />
+                  </label>
+                  <div class="space-y-1.5">
+                    <span class="block text-sm font-medium text-heading">
+                      Registry password {project.has_registry_pass ? '(saved)' : ''}
+                    </span>
+                    <input
+                      type="password"
+                      bind:value={registryPass}
+                      placeholder={project.has_registry_pass ? 'Leave empty to keep' : 'Enter password'}
+                      class={inputCls}
+                    />
+                    {#if project.has_registry_pass}
+                      <label class="inline-flex items-center gap-1.5 text-sm text-body">
+                        <input type="checkbox" class={checkbox} bind:checked={clearRegistryPass} />
+                        Clear stored password
+                      </label>
+                    {/if}
+                  </div>
+                </div>
+              {/if}
+              <label class="block space-y-1.5">
+                <span class="block text-sm font-medium text-heading">Git branch</span>
+                <input type="text" bind:value={gitBranch} placeholder="main" class="{inputCls} font-mono" />
+                <span class="block text-sm text-body">A push to this branch deploys the project's own server. Other servers follow the branch set in Targets.</span>
+              </label>
+            </div>
+          {:else}
+            <div class="space-y-3">
+              <label class="block space-y-1.5">
+                <span class="block text-sm font-medium text-heading">Target image reference</span>
+                <input type="text" bind:value={imageRef} class="{inputCls} font-mono" />
+              </label>
+              <p class="text-sm text-body">
+                Export command: <code class="font-mono text-heading">docker save {imageRef || 'app:latest'} | gzip &gt; app.tar.gz</code>
+              </p>
+            </div>
+          {/if}
+        </section>
+
+        <!-- Database migration -->
+        <section class="{card} p-5 sm:p-6 space-y-5">
+          <h2>Database migration</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <label class="block space-y-1.5">
-              <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Target image reference</span>
-              <input type="text" bind:value={imageRef} class="{inputCls} font-mono" />
+              <span class="block text-sm font-medium text-heading">Compose service</span>
+              <input type="text" bind:value={migrateService} required={migrateCommand.trim() !== ''} placeholder="app" class="{inputCls} font-mono" />
             </label>
-            <p class="text-[13px] text-[var(--ink-secondary)]">
-              Export command: <code class="font-mono text-[var(--ink-primary)]">docker save {imageRef || 'app:latest'} | gzip &gt; app.tar.gz</code>
-            </p>
-          </div>
-        {/if}
-      </section>
-
-      <!-- Database migration -->
-      <section class="p-6 space-y-4">
-        <h2>Database migration</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Compose service</span>
-            <input type="text" bind:value={migrateService} required={migrateCommand.trim() !== ''} placeholder="app" class="{inputCls} font-mono" />
-          </label>
-          <label class="block space-y-1.5 sm:col-span-2">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Command</span>
-            <input
-              type="text"
-              bind:value={migrateCommand}
-              required={migrateService.trim() !== ''}
-              placeholder="php artisan migrate --force"
-              class="{inputCls} font-mono"
-            />
-          </label>
-        </div>
-        <p class="text-[13px] text-[var(--ink-secondary)]">
-          Runs once in a new container of this service, using its image and environment. Choose when it runs for each server in
-          <a
-            href="/projects/{projectId}/targets"
-            onclick={(e) => {
-              e.preventDefault();
-              router.navigate(`/projects/${projectId}/targets`);
-            }}
-            class="font-medium text-[var(--accent)] hover:underline">Targets</a
-          >. Leave both empty if the app has no migrations.
-        </p>
-      </section>
-
-      <!-- Webhooks -->
-      <section class="p-6 space-y-3.5">
-        <div class="flex items-center justify-between gap-2">
-          <h2>Webhooks (GitHub &amp; GitLab)</h2>
-          <button
-            type="button"
-            disabled={saving}
-            onclick={() => void saveProject(true)}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
-          >
-            Rotate secret
-          </button>
-        </div>
-
-        {#each [
-          { id: 'gh', label: 'GitHub webhook URL', value: ghWebhook },
-          { id: 'gl', label: 'GitLab webhook URL', value: glWebhook },
-          { id: 'sec', label: 'Webhook secret', value: project.webhook_secret },
-        ] as row (row.id)}
-          <div class="space-y-1">
-            <div class="text-[13px] font-medium text-[var(--ink-secondary)]">{row.label}</div>
-            <div class="flex items-center gap-2">
+            <label class="block space-y-1.5 sm:col-span-2">
+              <span class="block text-sm font-medium text-heading">Command</span>
               <input
                 type="text"
-                readonly
-                value={row.value}
-                class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 font-mono text-[13px] text-[var(--ink-primary)]"
+                bind:value={migrateCommand}
+                required={migrateService.trim() !== ''}
+                placeholder="php artisan migrate --force"
+                class="{inputCls} font-mono"
               />
-              <button
-                type="button"
-                onclick={() => void copyText(row.id, row.value)}
-                class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
-              >
-                {copiedKey === row.id ? 'Copied' : 'Copy'}
-              </button>
-            </div>
+            </label>
           </div>
-        {/each}
-      </section>
+          <p class="text-sm text-body">
+            Runs once in a new container of this service, using its image and environment. Choose when it runs for each server in
+            <a
+              href="/projects/{projectId}/targets"
+              onclick={(e) => {
+                e.preventDefault();
+                router.navigate(`/projects/${projectId}/targets`);
+              }}
+              class="font-medium text-fg-brand hover:underline">Targets</a
+            >. Leave both empty if the app has no migrations.
+          </p>
+        </section>
 
-      <!-- Logs -->
-      <section class="p-6 space-y-4">
-        <h2>App log observability</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <label class="block space-y-1.5 sm:col-span-2">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Custom log path</span>
-            <input type="text" bind:value={customLogPath} class="{inputCls} font-mono" />
-          </label>
-          <label class="block space-y-1.5">
-            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Log parser type</span>
-            <select bind:value={logParserType} class={inputCls}>
-              <option value="plain">plain</option>
-              <option value="laravel">laravel</option>
-              <option value="json">json</option>
-            </select>
-          </label>
-        </div>
-      </section>
+        <!-- Logs -->
+        <section class="{card} p-5 sm:p-6 space-y-5">
+          <h2>App log observability</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <label class="block space-y-1.5 sm:col-span-2">
+              <span class="block text-sm font-medium text-heading">Custom log path</span>
+              <input type="text" bind:value={customLogPath} class="{inputCls} font-mono" />
+            </label>
+            <label class="block space-y-1.5">
+              <span class="block text-sm font-medium text-heading">Log parser type</span>
+              <select bind:value={logParserType} class="{selectField} w-full">
+                <option value="plain">plain</option>
+                <option value="laravel">laravel</option>
+                <option value="json">json</option>
+              </select>
+            </label>
+          </div>
+        </section>
 
-      <div class="px-6 py-4 bg-[var(--bg-page)] flex flex-wrap items-center justify-between gap-3">
-        <div>
-          {#if message}
-            <span class="text-[13px] font-medium text-[var(--status-ok-fg)]">{message}</span>
-          {/if}
-          {#if error}
-            <span class="text-[13px] font-medium text-[var(--status-err-fg)]">{error}</span>
-          {/if}
-        </div>
-        <button
-          type="submit"
-          disabled={saving}
-          class="rounded-lg bg-[var(--accent-solid)] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
-        >
+        {#if message}
+          <div role="status" class="{alert('success')} p-4">{message}</div>
+        {/if}
+        {#if error}
+          <div role="alert" class="{alert('danger')} break-words p-4">{error}</div>
+        {/if}
+        <button type="submit" disabled={saving} class={btn('primary')}>
           {saving ? 'Saving...' : 'Save changes'}
         </button>
+      </form>
+
+      <div class="min-w-0 space-y-6">
+        <!-- Webhooks -->
+        <section class="{card} p-5 sm:p-6 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2>Webhooks</h2>
+            <button
+              type="button"
+              disabled={saving}
+              onclick={() => void saveProject(true)}
+              class="{btn('secondary', 'sm')} shrink-0"
+            >
+              Rotate secret
+            </button>
+          </div>
+
+          {#each [
+            { id: 'gh', label: 'GitHub webhook URL', value: ghWebhook },
+            { id: 'gl', label: 'GitLab webhook URL', value: glWebhook },
+            { id: 'sec', label: 'Webhook secret', value: project.webhook_secret },
+          ] as row (row.id)}
+            <div class="space-y-1">
+              <div class="text-sm font-medium text-body">{row.label}</div>
+              <div class="flex items-center gap-2">
+                <input
+                  type="text"
+                  readonly
+                  aria-label={row.label}
+                  value={row.value}
+                  class="{inputField} w-full font-mono"
+                />
+                <button
+                  type="button"
+                  onclick={() => void copyText(row.id, row.value)}
+                  class="{btn('secondary', 'sm')} shrink-0"
+                >
+                  {copiedKey === row.id ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+            </div>
+          {/each}
+        </section>
+
+        <!-- Danger zone -->
+        <section class="rounded-base border border-danger-subtle bg-neutral-primary-soft p-5 shadow-xs sm:p-6 space-y-3">
+          <h2 class="text-fg-danger-strong">Danger zone</h2>
+          <p class="text-sm text-body">
+            Deleting this project removes its database record, encrypted environment variables, and deployment history. Files on disk are preserved.
+          </p>
+          {#if !confirmDelete}
+            <button
+              type="button"
+              onclick={() => (confirmDelete = true)}
+              class={btn('danger-soft')}
+            >
+              Delete project
+            </button>
+          {:else}
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="text-sm font-medium text-fg-danger-strong">Delete {project.name}?</span>
+              <button
+                type="button"
+                disabled={deleting}
+                onclick={handleDelete}
+                class={btn('danger', 'sm')}
+              >
+                {deleting ? 'Deleting...' : 'Yes, delete'}
+              </button>
+              <button
+                type="button"
+                onclick={() => (confirmDelete = false)}
+                class={btn('secondary', 'sm')}
+              >
+                Cancel
+              </button>
+            </div>
+          {/if}
+        </section>
       </div>
-    </form>
-
-    <!-- Danger zone -->
-    <section class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] p-6 space-y-3">
-      <h2 class="text-[var(--status-err-fg)]">Danger zone</h2>
-      <p class="text-[14px] text-[var(--ink-secondary)]">
-        Deleting this project removes its database record, encrypted environment variables, and deployment history. Files on disk are preserved.
-      </p>
-      {#if !confirmDelete}
-        <button
-          type="button"
-          onclick={() => (confirmDelete = true)}
-          class="rounded-lg border border-[var(--status-err-border)] bg-[var(--bg-surface)] px-4 py-2 text-[14px] font-medium text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] transition-colors duration-150"
-        >
-          Delete project
-        </button>
-      {:else}
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="text-[14px] font-medium text-[var(--status-err-fg)]">Delete {project.name}?</span>
-          <button
-            type="button"
-            disabled={deleting}
-            onclick={handleDelete}
-            class="rounded-lg bg-[var(--status-err-solid)] px-4 py-1.5 text-[14px] font-semibold text-white hover:bg-[var(--status-err-solid-hover)] disabled:opacity-50 transition-colors duration-150"
-          >
-            {deleting ? 'Deleting...' : 'Yes, delete'}
-          </button>
-          <button
-            type="button"
-            onclick={() => (confirmDelete = false)}
-            class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-[14px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
-          >
-            Cancel
-          </button>
-        </div>
-      {/if}
-    </section>
+    </div>
   </div>
-
-  {#if showDirPicker}
-    <DirectoryPickerModal
-      initialPath={workDir}
-      onClose={() => (showDirPicker = false)}
-      onSelect={(selectedPath, detectedCompose) => {
-        workDir = selectedPath;
-        if (detectedCompose) {
-          composeFile = detectedCompose;
-        }
-        showDirPicker = false;
-      }}
-    />
-  {/if}
 {/if}

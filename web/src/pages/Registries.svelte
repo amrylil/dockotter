@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import type { NodeInfo, Registry, RegistryTestResult } from '../lib/types';
+  import { alert, btn, card, inputField, radio, selectField } from '../lib/ui';
 
   type Preset = 'ghcr' | 'dockerhub' | 'custom';
 
@@ -153,21 +154,19 @@
     }
   }
 
-  const inputCls =
-    'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none disabled:opacity-60';
-  const buttonCls =
-    'rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50 transition-colors duration-150';
+  const inputCls = `${inputField} w-full`;
+  const buttonCls = btn('secondary', 'sm');
 </script>
 
 {#snippet form()}
-  <form onsubmit={handleSubmit} autocomplete="off" class="p-5 space-y-5 bg-[var(--bg-page)]">
+  <form onsubmit={handleSubmit} autocomplete="off" class="p-5 space-y-5 bg-neutral-secondary">
     {#if !existing}
       <fieldset class="space-y-1.5">
-        <legend class="text-[13px] font-medium text-[var(--ink-primary)]">Type</legend>
+        <legend class="text-sm font-medium text-heading">Type</legend>
         <div class="flex flex-wrap gap-x-5 gap-y-2">
           {#each presets as p (p.id)}
-            <label class="inline-flex items-center gap-1.5 text-[14px] text-[var(--ink-primary)] cursor-pointer">
-              <input type="radio" name="registry-preset" checked={preset === p.id} onchange={() => choosePreset(p.id)} />
+            <label class="inline-flex items-center gap-1.5 text-sm text-heading cursor-pointer">
+              <input type="radio" name="registry-preset" class={radio} checked={preset === p.id} onchange={() => choosePreset(p.id)} />
               {p.label}
             </label>
           {/each}
@@ -177,11 +176,11 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label class="block space-y-1.5">
-        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Name *</span>
+        <span class="block text-sm font-medium text-heading">Name *</span>
         <input type="text" required bind:value={name} placeholder="Company registry" class={inputCls} />
       </label>
       <label class="block space-y-1.5">
-        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Host *</span>
+        <span class="block text-sm font-medium text-heading">Host *</span>
         <input
           type="text"
           required
@@ -194,12 +193,12 @@
       </label>
     </div>
 
-    <p class="text-[13px] text-[var(--ink-secondary)]">{tokenHint}</p>
+    <p class="text-sm text-body">{tokenHint}</p>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
       <fieldset class="space-y-3 min-w-0">
-        <legend class="text-[14px] font-semibold text-[var(--ink-primary)]">Push login</legend>
-        <p class="text-[13px] text-[var(--ink-secondary)]">For uploading images. Stays on this panel.</p>
+        <legend class="text-sm font-semibold text-heading">Push login</legend>
+        <p class="text-sm text-body">For uploading images. Stays on this panel.</p>
         <input type="text" bind:value={pushUser} aria-label="Push username" placeholder="Username" class={inputCls} />
         <input
           type="password"
@@ -211,8 +210,8 @@
         />
       </fieldset>
       <fieldset class="space-y-3 min-w-0">
-        <legend class="text-[14px] font-semibold text-[var(--ink-primary)]">Pull login</legend>
-        <p class="text-[13px] text-[var(--ink-secondary)]">Sent to the servers you deploy to. Use a read-only token.</p>
+        <legend class="text-sm font-semibold text-heading">Pull login</legend>
+        <p class="text-sm text-body">Sent to the servers you deploy to. Use a read-only token.</p>
         <input type="text" bind:value={pullUser} aria-label="Pull username" placeholder="Username" class={inputCls} />
         <input
           type="password"
@@ -225,17 +224,17 @@
       </fieldset>
     </div>
     {#if existing}
-      <p class="text-[13px] text-[var(--ink-secondary)]">Clear a username to remove that login.</p>
+      <p class="text-sm text-body">Clear a username to remove that login.</p>
     {/if}
 
     {#if formError}
-      <p role="alert" class="text-[13px] font-medium text-[var(--status-err-fg)]">{formError}</p>
+      <p role="alert" class="text-sm font-medium text-fg-danger-strong">{formError}</p>
     {/if}
     <div class="flex items-center gap-2.5">
       <button
         type="submit"
         disabled={saving}
-        class="rounded-lg bg-[var(--accent-solid)] px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+        class={btn('primary', 'sm')}
       >
         {saving ? 'Saving...' : 'Save registry'}
       </button>
@@ -244,49 +243,49 @@
   </form>
 {/snippet}
 
-<div class="max-w-4xl space-y-5">
+<div class="space-y-5">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-1">
       <h1>Registries</h1>
-      <p class="text-[14px] text-[var(--ink-secondary)]">Where your images are stored. Projects choose one of these in their settings.</p>
+      <p class="text-sm text-body">Where your images are stored. Projects choose one of these in their settings.</p>
     </div>
     <button
       type="button"
       onclick={() => openForm(null)}
-      class="rounded-md bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] transition-colors duration-150"
+      class={btn('primary')}
     >
       Add registry
     </button>
   </div>
 
   {#if error}
-    <div role="alert" class="rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]">
+    <div role="alert" class="{alert('danger')} px-4 py-2.5">
       {error}
     </div>
   {/if}
 
   {#if editing === 'new'}
-    <section aria-label="Add registry" class="rounded-lg border border-[var(--border)] overflow-hidden">
+    <section aria-label="Add registry" class="rounded-base border border-default overflow-hidden">
       {@render form()}
     </section>
   {/if}
 
   {#if loading}
-    <div class="p-8 text-[14px] text-[var(--ink-secondary)]">Loading registries...</div>
+    <div class="p-8 text-sm text-body">Loading registries...</div>
   {:else if registries.length === 0 && editing === null && !error}
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-[14px] text-[var(--ink-muted)]">
+    <div class="{card} p-8 text-center text-sm text-body-subtle">
       No registries yet. Add GHCR, Docker Hub, or your own to use it in your projects.
     </div>
   {:else}
-    <ul class="space-y-4">
+    <ul class="grid items-start gap-4 xl:grid-cols-2">
       {#each registries as r (r.id)}
         {@const test = testResults[r.id]}
-        <li class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+        <li class="{card} overflow-hidden">
           <div class="p-5 space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
                 <h2 class="break-words">{r.name}</h2>
-                <p class="font-mono text-[13px] text-[var(--ink-secondary)] break-all">{r.host}</p>
+                <p class="font-mono text-sm text-body break-all">{r.host}</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick={() => openForm(r)} aria-label="Edit {r.name}" class={buttonCls}>Edit</button>
@@ -296,36 +295,36 @@
                   disabled={r.project_count > 0}
                   title={r.project_count > 0 ? 'Still used by projects' : undefined}
                   aria-label="Delete {r.name}"
-                  class="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[13px] font-medium text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors duration-150"
+                  class={btn('danger-soft', 'sm')}
                 >
                   Delete
                 </button>
               </div>
             </div>
 
-            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3 text-[13px]">
+            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
               <div class="min-w-0">
-                <dt class="text-[var(--ink-muted)]">Push login</dt>
-                <dd class="text-[var(--ink-primary)] break-all">{r.push_user || 'Not set'}</dd>
+                <dt class="text-body-subtle">Push login</dt>
+                <dd class="text-heading break-all">{r.push_user || 'Not set'}</dd>
               </div>
               <div class="min-w-0">
-                <dt class="text-[var(--ink-muted)]">Pull login</dt>
-                <dd class="text-[var(--ink-primary)] break-all">{r.pull_user || 'Not set'}</dd>
+                <dt class="text-body-subtle">Pull login</dt>
+                <dd class="text-heading break-all">{r.pull_user || 'Not set'}</dd>
               </div>
               <div>
-                <dt class="text-[var(--ink-muted)]">Used by</dt>
-                <dd class="text-[var(--ink-primary)]">{r.project_count} {r.project_count === 1 ? 'project' : 'projects'}</dd>
+                <dt class="text-body-subtle">Used by</dt>
+                <dd class="text-heading">{r.project_count} {r.project_count === 1 ? 'project' : 'projects'}</dd>
               </div>
             </dl>
 
             <div class="flex flex-wrap items-center gap-2">
               {#if nodes.length > 1 && r.has_pull_token}
-                <label for="test-node-{r.id}" class="text-[13px] text-[var(--ink-secondary)]">Test from</label>
+                <label for="test-node-{r.id}" class="text-sm text-body">Test from</label>
                 <select
                   id="test-node-{r.id}"
                   value={String(testNode[r.id] ?? 1)}
                   onchange={(e) => (testNode[r.id] = Number(e.currentTarget.value))}
-                  class="min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  class="{selectField} min-w-0 max-w-full"
                 >
                   {#each nodes as n (n.id)}
                     <option value={String(n.id)}>{n.name} ({n.status})</option>
@@ -338,12 +337,12 @@
             </div>
 
             {#if test}
-              <ul role="status" class="space-y-1 text-[13px]">
+              <ul role="status" class="space-y-1 text-sm">
                 {#if test.error}
-                  <li class="text-[var(--status-err-fg)] break-words">{test.error}</li>
+                  <li class="text-fg-danger-strong break-words">{test.error}</li>
                 {/if}
                 {#each test.results as result (result.login)}
-                  <li class="break-words {result.ok ? 'text-[var(--status-ok-fg)]' : 'text-[var(--status-err-fg)]'}">
+                  <li class="break-words {result.ok ? 'text-fg-success-strong' : 'text-fg-danger-strong'}">
                     {result.login === 'push' ? 'Push' : 'Pull'} login from {test.node}: {result.ok ? 'accepted' : `failed. ${result.error}`}
                   </li>
                 {/each}
@@ -351,13 +350,13 @@
             {/if}
 
             {#if confirmDeleteId === r.id}
-              <div class="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3">
-                <span class="text-[13px] text-[var(--status-err-fg)]">Delete {r.name} and its logins? Images in the registry stay.</span>
+              <div class="{alert('danger')} flex flex-wrap items-center gap-3 px-4 py-3">
+                <span class="text-sm text-fg-danger-strong">Delete {r.name} and its logins? Images in the registry stay.</span>
                 <button
                   type="button"
                   disabled={deleting}
                   onclick={() => void handleDelete(r)}
-                  class="rounded-lg bg-[var(--status-err-solid)] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--status-err-solid-hover)] disabled:opacity-50 transition-colors duration-150"
+                  class={btn('danger', 'sm')}
                 >
                   {deleting ? 'Deleting...' : 'Yes, delete'}
                 </button>
@@ -366,7 +365,7 @@
             {/if}
           </div>
           {#if existing?.id === r.id}
-            <div class="border-t border-[var(--border)]">{@render form()}</div>
+            <div class="border-t border-default">{@render form()}</div>
           {/if}
         </li>
       {/each}

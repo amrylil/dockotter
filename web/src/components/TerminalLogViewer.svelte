@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SSEStatus } from '../lib/sse.svelte';
   import type { LogEvent } from '../lib/types';
+  import { btn, card, inputField } from '../lib/ui';
 
   interface Props {
     events: LogEvent[];
@@ -109,26 +110,26 @@
   });
 </script>
 
-<div class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+<div class="{card} overflow-hidden">
   <!-- Toolbar -->
-  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--bg-surface)]">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-default bg-neutral-primary-soft">
     <div class="flex flex-wrap items-center gap-3">
-      <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-page)] p-0.5" role="group" aria-label="Log severity filter">
+      <div class="inline-flex rounded-base border border-default bg-neutral-secondary p-0.5" role="group" aria-label="Log severity filter">
         <button
           type="button"
           onclick={() => onFilterChange('all')}
-          class="rounded-md px-3 py-1 text-[13px] font-medium transition-colors duration-150 {filter === 'all'
-            ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
-            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+          class="rounded-base px-3 py-1 text-sm font-medium {filter === 'all'
+            ? 'bg-neutral-primary-soft text-heading shadow-xs'
+            : 'text-body hover:text-heading'}"
         >
           All
         </button>
         <button
           type="button"
           onclick={() => onFilterChange('error')}
-          class="rounded-md px-3 py-1 text-[13px] font-medium transition-colors duration-150 {filter === 'error'
-            ? 'bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'
-            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+          class="rounded-base px-3 py-1 text-sm font-medium {filter === 'error'
+            ? 'bg-danger-soft text-fg-danger-strong'
+            : 'text-body hover:text-heading'}"
         >
           Errors
         </button>
@@ -139,10 +140,10 @@
         value={query}
         oninput={(e) => onQueryChange(e.currentTarget.value)}
         placeholder="Filter lines..."
-        class="rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 text-[13px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none w-48 sm:w-56"
+        class="{inputField} w-48 sm:w-56"
       />
 
-      <span class="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--ink-secondary)]">
+      <span class="inline-flex items-center gap-1.5 text-sm font-medium text-body">
         <span class="h-2 w-2 rounded-full" style="background-color: {statusMeta.color};"></span>
         {statusMeta.text}
       </span>
@@ -152,32 +153,32 @@
       <button
         type="button"
         onclick={() => (autoScroll = !autoScroll)}
-        class="rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 {autoScroll
-          ? 'border-[var(--accent)]/40 bg-[var(--accent-tint)] text-[var(--accent)]'
-          : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}"
+        class="rounded-base border px-2.5 py-1.5 text-sm font-medium {autoScroll
+          ? 'border-brand-subtle bg-brand-softer text-fg-brand-strong'
+          : 'border-default bg-neutral-primary-soft text-body hover:text-heading'}"
       >
         Auto-scroll
       </button>
 
-      <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden divide-x divide-[var(--border)]">
+      <div class="{card} inline-flex overflow-hidden divide-x divide-default">
         <button
           type="button"
           onclick={onTogglePause}
-          class="px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+          class="px-2.5 py-1.5 text-sm font-medium text-heading hover:bg-neutral-tertiary"
         >
           {paused ? 'Resume' : 'Pause'}
         </button>
         <button
           type="button"
           onclick={onReconnect}
-          class="px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+          class="px-2.5 py-1.5 text-sm font-medium text-heading hover:bg-neutral-tertiary"
         >
           Reconnect
         </button>
         <button
           type="button"
           onclick={onClear}
-          class="px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+          class="px-2.5 py-1.5 text-sm font-medium text-heading hover:bg-neutral-tertiary"
         >
           Clear
         </button>
@@ -187,7 +188,7 @@
         type="button"
         onclick={handleDownload}
         disabled={visibleEvents.length === 0}
-        class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45 transition-colors duration-150"
+        class={btn('secondary', 'sm')}
       >
         Download
       </button>
@@ -197,7 +198,7 @@
   <!-- Dark Marine Ink Log Console -->
   <div
     bind:this={viewport}
-    class="terminal-scroll h-[62vh] min-h-[360px] overflow-y-auto bg-[var(--bg-terminal)] p-3.5 font-mono text-[13px] leading-relaxed text-[#e2e8f0] space-y-1"
+    class="terminal-scroll h-[62vh] min-h-[360px] overflow-y-auto bg-terminal p-3.5 font-mono text-sm leading-relaxed text-[#e2e8f0] space-y-1"
   >
     {#if visibleEvents.length === 0}
       <div class="h-full flex items-center justify-center text-[#94a3b8]">
@@ -209,7 +210,7 @@
         {@const isExpanded = Boolean(expanded[idx])}
         <div
           class="rounded px-2 py-1 {ev.is_error
-            ? 'bg-[#c62828]/15 border-l-2 border-[#f87171]'
+            ? 'rounded-s-none bg-[#c62828]/15 border-l-2 border-[#f87171]'
             : 'hover:bg-white/5'}"
         >
           <div class="flex items-start gap-2">
@@ -218,12 +219,12 @@
             {/if}
 
             {#if ev.level}
-              <span class="shrink-0 rounded px-1.5 py-0.5 text-[13px] leading-none {levelColor(ev.level)}">
+              <span class="shrink-0 rounded px-1.5 py-0.5 text-sm leading-none {levelColor(ev.level)}">
                 {ev.env ? `${ev.env}.${ev.level}` : ev.level}
               </span>
             {:else if ev.stream}
               <span
-                class="shrink-0 rounded px-1.5 py-0.5 text-[13px] leading-none {ev.stream === 'stderr'
+                class="shrink-0 rounded px-1.5 py-0.5 text-sm leading-none {ev.stream === 'stderr'
                   ? 'bg-[#c62828]/25 text-[#fca5a5]'
                   : 'bg-[#1e293b] text-[#94a3b8]'}"
               >
@@ -239,7 +240,7 @@
               <button
                 type="button"
                 onclick={() => toggleExpand(idx)}
-                class="ml-auto shrink-0 rounded bg-[#1e293b] px-2 py-0.5 text-[13px] text-[#93c5fd] hover:bg-[#334155] transition-colors duration-150"
+                class="ml-auto shrink-0 rounded bg-[#1e293b] px-2 py-0.5 text-sm text-[#93c5fd] hover:bg-[#334155]"
               >
                 {isExpanded ? 'Hide stack' : 'Stack trace'}
               </button>
@@ -247,7 +248,7 @@
           </div>
 
           {#if hasStack && isExpanded}
-            <pre class="mt-2 ml-4 overflow-x-auto rounded border border-[#1e293b] bg-[#080e18] p-2.5 text-[13px] text-[#fca5a5] whitespace-pre-wrap break-all">{ev.stacktrace}</pre>
+            <pre class="mt-2 ml-4 overflow-x-auto rounded border border-[#1e293b] bg-[#080e18] p-2.5 text-sm text-[#fca5a5] whitespace-pre-wrap break-all">{ev.stacktrace}</pre>
           {/if}
         </div>
       {/each}
@@ -255,7 +256,7 @@
   </div>
 
   <!-- Footer summary -->
-  <div class="flex items-center justify-between px-4 py-2 border-t border-[var(--border)] bg-[var(--bg-surface)] text-[13px] text-[var(--ink-secondary)] tabular-nums">
+  <div class="flex items-center justify-between px-4 py-2 border-t border-default bg-neutral-primary-soft text-sm text-body tabular-nums">
     <span>Showing {visibleEvents.length} of {events.length} lines</span>
     <span>Max buffer: 4,000 lines</span>
   </div>

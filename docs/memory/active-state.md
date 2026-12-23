@@ -6,7 +6,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.2.0**. Pra-rilis **v2.3.0-rc1** sudah terbit; **v2.3.0-rc2** sudah disiapkan dan tag-nya di-push oleh pemilik repo.
+- Rilis stabil terakhir: **v2.2.0**. Pra-rilis **v2.3.0-rc1** sudah terbit; **v2.3.0-rc2** sudah terbit, dengan tag image memakai `v`.
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-22: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -15,10 +15,11 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Sedang dikerjakan
 
-Tidak ada. Yang terakhir selesai dan masuk v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
+Tidak ada. Selesai tetapi belum dirilis: UI dipindah ke Flowbite v5 dengan halaman selebar layar, form Add project ditata ulang, dan kolom Git branch untuk mode `pull`. Terakhir masuk v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
 
 ## Direncanakan
 
+- [ ] Diusulkan, menunggu persetujuan pemilik repo: file Compose diambil dari repo Git dan dikirim ke semua target saat deploy, sebagai pilihan per project.
 - [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai dan masuk v2.3.0-rc1: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
 
 ## Bug dan celah terbuka
@@ -39,7 +40,6 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ## Dokumentasi yang perlu dibereskan
 
-- [ ] Setelah image v2.3.0-rc2 terbit, pastikan tag-nya memakai `v`.
 - [ ] Setelah v2.3.0 stabil: hapus tanda 🆕 dan catatan "tersedia mulai v2.3.0-rc1" dari README.
 - [ ] Nama lama masih tampil ke pengguna: label "DockPilot Panel" di API domain, serta header file `.env` dan config proxy.
 - [ ] Versi di `web/package.json` masih `2.0.0`.
