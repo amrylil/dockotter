@@ -6,7 +6,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.3.0**, terbit 2026-12-23 di Docker Hub sebagai `v2.3.0`, `v2`, dan `latest`. Sebelumnya v2.2.0, v2.3.0-rc1, dan v2.3.0-rc2.
+- Rilis stabil terakhir: **v2.3.0**, terbit 2026-12-23 di Docker Hub sebagai `v2.3.0`, `v2`, dan `latest`. Sebelumnya v2.2.0, v2.3.0-rc1, dan v2.3.0-rc2. Pra-rilis **v2.3.1-rc1** sudah disiapkan; tag-nya di-push oleh pemilik repo.
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-23: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -23,7 +23,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - [x] `domains` dengan interface `Provider`; Cloudflare, Caddy, dan Nginx menjadi implementasinya. Dibandingkan dengan v2.3.0 memakai API Cloudflare tiruan, belum yang asli.
 - [x] `deployments`, `uploads`, `webhooks`, dan `logs`. `handleRPC` di agent menjadi tabel `rpcMethods` di `internal/agent/rpc.go`.
 
-Semua langkah selesai, belum dirilis. Belum dicoba dengan Cloudflare asli dan worker di server terpisah.
+Semua langkah selesai dan masuk v2.3.1-rc1. Sebelum v2.3.1 stabil, coba dulu di server sungguhan: deploy ke worker terpisah, rollback, log live, webhook, dan domain lewat Cloudflare asli.
 
 Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) belum pernah berjalan di GitHub Actions.
 

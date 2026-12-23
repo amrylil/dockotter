@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.1-rc1] - 2026-12-24
+
+A prerelease to try the reorganized backend on real servers. There are no database migrations since `v2.3.0`, and workers can keep their `v2.3.0` agent. To go back, set `PANEL_VERSION=v2.3.0` in `.env` and run `docker compose up -d`.
+
 ### Changed
+- The API and agent code moved into one package per feature (`internal/modules`). URLs, requests, and the agent protocol are the same, and so are the responses, except for the two errors below.
 - Every internal error of the API is now logged with its cause and the method and path of the request. Many were answered with status 500 without a trace in the log.
 - Creating a folder with a malformed JSON body is answered with `invalid request payload`, like every other endpoint, instead of the internal decoding error.
 - Saving a domain while its project or target cannot be read from the database is answered with status 500 and logged. It was reported as invalid input with status 400.
