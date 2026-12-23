@@ -37,7 +37,7 @@ Login → Buat project → Isi env var → Deploy → Pantau log → Pasang doma
 
 1. Admin membuat project dan memilih mode deploy serta node.
 2. Admin mengisi env var; nilainya disimpan terenkripsi.
-3. Deploy dipicu manual, oleh webhook, atau oleh upload tarball. Job masuk antrean per project.
+3. Deploy dipicu manual, oleh webhook, atau oleh upload tarball. Job masuk antrean per target.
 4. Runner menulis `.env`, menjalankan Compose, dan mengalirkan log ke browser.
 5. Status project mengikuti container yang benar-benar berjalan.
 6. Jika bermasalah, admin melakukan rollback ke deployment sukses sebelumnya.
@@ -52,6 +52,7 @@ Login → Buat project → Isi env var → Deploy → Pantau log → Pasang doma
 | Deploy target dan env per server | [targets.md](features/targets.md) |
 | Registry image | [registries.md](features/registries.md) |
 | Deploy dan rollback | [deployment.md](features/deployment.md) |
+| Satu push ke banyak server | [releases.md](features/releases.md) |
 | Webhook GitHub dan GitLab | [webhooks.md](features/webhooks.md) |
 | Streaming log | [log-streaming.md](features/log-streaming.md) |
 | Multi-server dan metrik host | [multi-server-nodes.md](features/multi-server-nodes.md) |

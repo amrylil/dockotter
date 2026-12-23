@@ -387,6 +387,14 @@ func (c *Client) handleRPC(
 		err := c.cfg.Exec.ComposePull(ctx, p.Project, p.Auth, p.ExtraEnv, sendLine)
 		replyStreamEnd(nil, err)
 
+	case MethodPullImage:
+		var p PullImageParams
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyStreamEnd(nil, err)
+			return
+		}
+		replyStreamEnd(nil, c.cfg.Exec.PullImage(ctx, p.Ref, p.Auth, sendLine))
+
 	case MethodComposeUp:
 		var p ComposeUpParams
 		if err := unmarshalParams(req.Params, &p); err != nil {

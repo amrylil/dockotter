@@ -282,8 +282,11 @@ export interface DeploymentStep {
 export interface Deployment {
   id: number;
   project_id: number;
-  /** Absent once the target is deleted. */
+  /** 'build' builds the image of a release on the panel; it has no target. */
+  kind: 'deploy' | 'build';
+  /** Absent on builds and once the target is deleted. */
   target_id?: number;
+  target_name?: string;
   /** Absent on deployments recorded before releases existed. */
   release_id?: number;
   trigger_type: string;
@@ -297,6 +300,32 @@ export interface Deployment {
   finished_at?: string;
   /** Absent on deployments recorded before steps existed, and while queued. */
   steps?: DeploymentStep[];
+}
+
+/** One push or deploy click, with every deployment it started, oldest first. */
+export interface Release {
+  /** 0 for a deployment recorded before releases existed. */
+  id: number;
+  project_id: number;
+  trigger_type: string;
+  branch?: string;
+  commit_hash?: string;
+  commit_message?: string;
+  image_tag?: string;
+  image?: string;
+  created_at: string;
+  deployments: Deployment[];
+  /** Failed targets that a retry would deploy to. */
+  retry_count: number;
+  /** Targets that rolling back to this release would change. */
+  rollback_count: number;
+}
+
+export interface DeployOptions {
+  image_tag?: string;
+  /** Deploys to every target that follows this branch. */
+  branch?: string;
+  target_ids?: number[];
 }
 
 export interface LogEvent {

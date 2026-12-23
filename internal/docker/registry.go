@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"regexp"
 	"strings"
 )
@@ -68,4 +69,87 @@ func WithRegistryLogin(ctx context.Context, auth RegistryAuth, fn func(dockerCon
 		return err
 	}
 	return fn(dir)
+}
+
+// SplitImageRef separates an image reference into its repository and its tag. A digest is dropped.
+func SplitImageRef(ref string) (repository, tag string) {
+	ref, _, _ = strings.Cut(strings.TrimSpace(ref), "@")
+	if i := strings.LastIndex(ref, ":"); i > strings.LastIndex(ref, "/") {
+		return ref[:i], ref[i+1:]
+	}
+	return ref, ""
+}
+
+// SameRepository reports whether two image references name the same repository, whatever their tags.
+func SameRepository(a, b string) bool {
+	return canonicalRepository(a) == canonicalRepository(b)
+}
+
+func canonicalRepository(ref string) string {
+	repository, _ := SplitImageRef(ref)
+	host := ImageHost(repository)
+	path := repository
+	if first, rest, found := strings.Cut(repository, "/"); found && isRegistryHost(first) {
+		path = rest
+	}
+	if host == DockerHubHost {
+		path = strings.TrimPrefix(path, "library/")
+	}
+	return host + "/" + path
+}
+
+// PullImage downloads ref. With a nil auth, the host's own Docker logins apply.
+func PullImage(ctx context.Context, ref string, auth *RegistryAuth, onLine func(line string)) error {
+	if err := checkImageArg(ref); err != nil {
+		return err
+	}
+	pull := func(dockerConfigDir string) error {
+		cmd := exec.CommandContext(ctx, "docker", "pull", ref)
+		if dockerConfigDir != "" {
+			cmd.Env = append(os.Environ(), "DOCKER_CONFIG="+dockerConfigDir)
+		}
+		return runStreamingCommand(cmd, onLine)
+	}
+	if auth == nil {
+		return pull("")
+	}
+	return WithRegistryLogin(ctx, *auth, pull)
+}
+
+// pushedDigestPattern matches the last line of docker push, "<tag>: digest: sha256:... size: ...".
+var pushedDigestPattern = regexp.MustCompile(`: digest: (sha256:[0-9a-f]{64}) size: `)
+
+// PushImage uploads ref and returns the digest the registry stored it under.
+func PushImage(ctx context.Context, ref string, auth RegistryAuth, onLine func(line string)) (string, error) {
+	if err := checkImageArg(ref); err != nil {
+		return "", err
+	}
+	digest := ""
+	err := WithRegistryLogin(ctx, auth, func(dockerConfigDir string) error {
+		cmd := exec.CommandContext(ctx, "docker", "push", ref)
+		cmd.Env = append(os.Environ(), "DOCKER_CONFIG="+dockerConfigDir)
+		return runStreamingCommand(cmd, func(line string) {
+			if match := pushedDigestPattern.FindStringSubmatch(line); match != nil {
+				digest = match[1]
+			}
+			if onLine != nil {
+				onLine(line)
+			}
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	if digest == "" {
+		return "", fmt.Errorf("docker push %s reported no digest", ref)
+	}
+	return digest, nil
+}
+
+// checkImageArg stops a reference from being read as a command line option.
+func checkImageArg(ref string) error {
+	if ref == "" || strings.HasPrefix(ref, "-") || strings.ContainsAny(ref, " \t\r\n") {
+		return fmt.Errorf("invalid image reference %q", ref)
+	}
+	return nil
 }

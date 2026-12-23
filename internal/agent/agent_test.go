@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -69,6 +71,11 @@ func (m *mockAgentExec) ComposePull(_ context.Context, _ *db.Project, auth *dock
 		onLine("pull as " + auth.Username + ":" + auth.Password)
 	}
 	onLine("pull complete")
+	return nil
+}
+
+func (m *mockAgentExec) PullImage(_ context.Context, ref string, auth *docker.RegistryAuth, onLine func(string)) error {
+	onLine("pulled " + ref + " as " + auth.Username)
 	return nil
 }
 
@@ -221,6 +228,14 @@ func TestHubAndClientRPCStreamingAndReconnect(t *testing.T) {
 		t.Fatalf("ProjectAction failed: lines=%v err=%v", actionLines, err)
 	}
 
+	var imageLines []string
+	err = remote.PullImage(ctx, "ghcr.io/org/app:v1", &docker.RegistryAuth{Username: "reader"}, func(line string) {
+		imageLines = append(imageLines, line)
+	})
+	if err != nil || len(imageLines) != 1 || imageLines[0] != "pulled ghcr.io/org/app:v1 as reader" {
+		t.Fatalf("PullImage failed: lines=%v err=%v", imageLines, err)
+	}
+
 	var fileEvents []logtail.LogEvent
 	err = remote.StreamFileLogs(ctx, "/var/log/laravel.log", "laravel", logtail.Options{Tail: 50}, func(ev logtail.LogEvent) {
 		fileEvents = append(fileEvents, ev)
@@ -321,5 +336,16 @@ func TestHubAndClientRPCStreamingAndReconnect(t *testing.T) {
 	snap2, err := remote.HostMetrics(ctx)
 	if err != nil || snap2.Hostname != "worker-mock-host" {
 		t.Fatalf("RPC after auto-reconnect failed: snap=%+v err=%v", snap2, err)
+	}
+}
+
+// A worker may belong to someone else, so nothing secret about the project may reach it.
+func TestStackSentToAgentHoldsNoSecrets(t *testing.T) {
+	raw, err := json.Marshal(stackOf(&db.Project{
+		ID: 7, Slug: "app", NodeID: 2, WorkDir: "/srv/app", ComposeFile: "c.yml",
+		WebhookSecret: "leak", GitTokenEnc: "leak", RegistryPassEnc: "leak", GitRepoURL: "https://leak",
+	}))
+	if err != nil || strings.Contains(string(raw), "leak") {
+		t.Fatalf("project sent to agent = %s, err %v", raw, err)
 	}
 }

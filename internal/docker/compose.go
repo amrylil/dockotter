@@ -19,6 +19,8 @@ type ComposeSpec struct {
 	WorkDir     string
 	ComposeFile string
 	ExtraEnv    []string
+	// EnvFile replaces the .env of WorkDir for variables used in the Compose file.
+	EnvFile string
 }
 
 // ValidateComposeWorkspace checks that workDir exists and composeFile resolves to a file inside it.
@@ -69,8 +71,11 @@ func RunCompose(ctx context.Context, spec ComposeSpec, onLine func(line string),
 		return err
 	}
 
-	fullArgs := append([]string{"compose", "-p", spec.ProjectSlug, "-f", composeFile}, args...)
-	cmd := exec.CommandContext(ctx, "docker", fullArgs...)
+	fullArgs := []string{"compose", "-p", spec.ProjectSlug, "-f", composeFile}
+	if spec.EnvFile != "" {
+		fullArgs = append(fullArgs, "--env-file", spec.EnvFile)
+	}
+	cmd := exec.CommandContext(ctx, "docker", append(fullArgs, args...)...)
 	cmd.Dir = spec.WorkDir
 	if len(spec.ExtraEnv) > 0 {
 		cmd.Env = append(os.Environ(), spec.ExtraEnv...)

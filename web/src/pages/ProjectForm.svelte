@@ -246,6 +246,23 @@
               />
             </label>
           </div>
+          <RegistrySelect
+            bind:value={registryId}
+            bind:host={registryHost}
+            class={inputCls}
+            noneLabel="None, build on the server that runs it"
+          />
+          {#if registryId !== 0}
+            <label class="block space-y-1.5">
+              <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Image reference *</span>
+              <input type="text" required bind:value={imageRef} placeholder={`${registryHost || 'ghcr.io'}/org/app`} class="{inputCls} font-mono" />
+              <span class="block text-[13px] text-[var(--ink-secondary)]">
+                The panel builds the image once, pushes it here, and every target pulls it. The Compose file on each target needs this image on its service.
+              </span>
+            </label>
+          {:else}
+            <p class="text-[13px] text-[var(--ink-secondary)]">A registry is needed to deploy to more than one target at once.</p>
+          {/if}
         </div>
       {:else if deployMode === 'pull'}
         <div class="space-y-4">

@@ -8,6 +8,7 @@ const stepLabels: Record<string, string> = {
   restore_image: 'Restore image',
   env: 'Environment',
   build: 'Build',
+  push: 'Push',
   pull: 'Pull',
   snapshot: 'Snapshot',
   up: 'Start',
@@ -49,6 +50,8 @@ function columnOf(stepName: string): string {
 
 export function columnLabel(column: string): string {
   if (column === 'source') return 'Source';
+  if (column === 'registry_login') return 'Login';
+  if (column === 'env') return 'Env';
   return stepLabel(column);
 }
 
@@ -58,7 +61,8 @@ export function stepInColumn(deployment: Deployment, column: string): Deployment
 
 /**
  * Merges the steps of all deployments into one ordered column list.
- * A column missing from the list goes before the next column it shares with it, so each deployment's order is kept.
+ * A column missing from the list goes before the next column it shares with it, or else after the previous one,
+ * so each deployment's order is kept.
  */
 export function stepColumns(deployments: Deployment[]): string[] {
   const columns: string[] = [];
@@ -68,7 +72,8 @@ export function stepColumns(deployments: Deployment[]): string[] {
     own.forEach((column, i) => {
       if (columns.includes(column)) return;
       const next = own.slice(i + 1).find((c) => columns.includes(c));
-      columns.splice(next ? columns.indexOf(next) : columns.length, 0, column);
+      const position = next ? columns.indexOf(next) : i > 0 ? columns.indexOf(own[i - 1]) + 1 : columns.length;
+      columns.splice(position, 0, column);
     });
   }
   return columns;

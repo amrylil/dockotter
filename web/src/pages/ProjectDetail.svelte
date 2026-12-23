@@ -4,7 +4,7 @@
   import UploadModal from '../components/UploadModal.svelte';
   import { api } from '../lib/api';
   import { router } from '../lib/router.svelte';
-  import type { Deployment, DomainItem, Project } from '../lib/types';
+  import type { Deployment, DeployOptions, DomainItem, Project, Release, Target } from '../lib/types';
 
   interface Props {
     projectId: string;
@@ -13,14 +13,17 @@
   let { projectId }: Props = $props();
 
   let project = $state<Project | null>(null);
-  let deployments = $state<Deployment[]>([]);
+  let releases = $state<Release[]>([]);
+  let targets = $state<Target[]>([]);
   let domains = $state<DomainItem[]>([]);
-  let totalDeps = $state(0);
+  let totalReleases = $state(0);
   let loading = $state(true);
   let busyAction = $state('');
   let imageTagInput = $state('');
   let showUpload = $state(false);
-  let rollbackTarget = $state<Deployment | null>(null);
+  /** What "Deploy now" reaches: "branch:<name>" or "target:<id>". Empty until the user picks something. */
+  let deployScope = $state('');
+  let rollbackTo = $state<{ deployment: Deployment } | { release: Release } | null>(null);
   let error = $state('');
   let notice = $state('');
 
@@ -28,14 +31,16 @@
     if (!projectId) return;
     if (!silent) loading = true;
     try {
-      const [projRes, depRes, domRes] = await Promise.all([
+      const [projRes, relRes, targetRes, domRes] = await Promise.all([
         api.getProject(projectId),
-        api.listDeployments(projectId, 25, 0),
+        api.listReleases(projectId),
+        api.listTargets(projectId),
         api.listDomains(projectId).catch(() => ({ domains: [] as DomainItem[] })),
       ]);
       project = projRes.project;
-      deployments = depRes.deployments ?? [];
-      totalDeps = depRes.total ?? 0;
+      releases = relRes.releases;
+      totalReleases = relRes.total;
+      targets = targetRes.targets;
       domains = domRes.domains ?? [];
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to load project';
@@ -46,12 +51,42 @@
 
   $effect(() => {
     void projectId;
-    void loadData(false);
-    const timer = window.setInterval(() => {
-      void loadData(true);
-    }, 5000);
-    return () => window.clearInterval(timer);
+    let stopped = false;
+    let timer: number | undefined;
+    async function poll(silent: boolean) {
+      await loadData(silent);
+      if (stopped) return;
+      const active = releases.some((r) => r.deployments.some((d) => d.status === 'pending' || d.status === 'running'));
+      timer = window.setTimeout(() => void poll(true), active ? 2000 : 5000);
+    }
+    void poll(false);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   });
+
+  let branches = $derived([...new Set(targets.map((t) => t.branch))]);
+
+  function deployOptions(): DeployOptions {
+    const options: DeployOptions = {};
+    if (imageTagInput.trim()) options.image_tag = imageTagInput.trim();
+    if (deployScope.startsWith('branch:')) options.branch = deployScope.slice('branch:'.length);
+    if (deployScope.startsWith('target:')) options.target_ids = [Number(deployScope.slice('target:'.length))];
+    return options;
+  }
+
+  /** One deployment opens its log; several are followed in the matrix. */
+  async function followDeployments(started: Deployment[]) {
+    if (started.length === 1) {
+      router.navigate(`/projects/${projectId}/logs?tab=build&deployment=${started[0].id}`);
+      return;
+    }
+    const count = started.filter((d) => d.kind === 'deploy').length;
+    notice = `Deployment to ${count} ${count === 1 ? 'target' : 'targets'} started. Progress is shown in the deployment history below.`;
+    busyAction = '';
+    await loadData(true);
+  }
 
   async function handleAction(action: 'start' | 'stop' | 'restart') {
     if (!projectId) return;
@@ -77,9 +112,9 @@
     }
     busyAction = 'deploy';
     error = '';
+    notice = '';
     try {
-      const res = await api.triggerDeploy(projectId, imageTagInput.trim() || undefined);
-      router.navigate(`/projects/${projectId}/logs?tab=build&deployment=${res.deployment.id}`);
+      await followDeployments((await api.triggerDeploy(projectId, deployOptions())).deployments);
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to trigger deploy';
       busyAction = '';
@@ -87,17 +122,34 @@
   }
 
   async function confirmRollback() {
-    if (!projectId || !rollbackTarget) return;
+    if (!projectId || !rollbackTo) return;
+    const to = rollbackTo;
     busyAction = 'rollback';
     error = '';
+    notice = '';
     try {
-      const res = await api.rollbackProject(projectId, { deployment_id: rollbackTarget.id });
-      rollbackTarget = null;
-      router.navigate(`/projects/${projectId}/logs?tab=build&deployment=${res.deployment.id}`);
+      const res =
+        'release' in to
+          ? await api.rollbackRelease(to.release.id)
+          : await api.rollbackProject(projectId, { deployment_id: to.deployment.id });
+      await followDeployments(res.deployments);
     } catch (err) {
       error = err instanceof Error ? err.message : 'Rollback failed';
       busyAction = '';
-      rollbackTarget = null;
+    } finally {
+      rollbackTo = null;
+    }
+  }
+
+  async function handleRetry(release: Release) {
+    busyAction = 'retry';
+    error = '';
+    notice = '';
+    try {
+      await followDeployments((await api.retryRelease(release.id)).deployments);
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Retry failed';
+      busyAction = '';
     }
   }
 
@@ -135,6 +187,27 @@
             placeholder="Optional IMAGE_TAG"
             class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[13px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] w-44 focus:border-[var(--accent)] focus:outline-none"
           />
+        {/if}
+
+        {#if targets.length > 1 && project.deploy_mode !== 'upload'}
+          <select
+            aria-label="Deploy to"
+            value={deployScope || `branch:${targets[0].branch}`}
+            onchange={(e) => (deployScope = e.currentTarget.value)}
+            class="max-w-[220px] rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+          >
+            <optgroup label="Every target of a branch">
+              {#each branches as b (b)}
+                {@const count = targets.filter((t) => t.branch === b).length}
+                <option value={`branch:${b}`}>{b} ({count} {count === 1 ? 'target' : 'targets'})</option>
+              {/each}
+            </optgroup>
+            <optgroup label="One target">
+              {#each targets as t (t.id)}
+                <option value={`target:${t.id}`}>{t.name}</option>
+              {/each}
+            </optgroup>
+          </select>
         {/if}
 
         <button
@@ -361,16 +434,20 @@
     <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
         <h2>Deployment history</h2>
-        <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{totalDeps} recorded</span>
+        <span class="text-[13px] text-[var(--ink-muted)] tabular-nums">{totalReleases} recorded</span>
       </div>
 
-      {#if deployments.length === 0}
+      {#if releases.length === 0}
         <div class="p-6 text-center text-[14px] text-[var(--ink-muted)]">No deployments recorded yet.</div>
       {:else}
         <DeploymentMatrix
           projectId={project.id}
-          {deployments}
-          onRollback={(d) => (rollbackTarget = d)}
+          {releases}
+          showTargets={targets.length > 1}
+          busy={busyAction !== ''}
+          onRollback={(deployment) => (rollbackTo = { deployment })}
+          onRollbackRelease={(release) => (rollbackTo = { release })}
+          onRetry={(release) => void handleRetry(release)}
         />
       {/if}
     </section>
@@ -387,7 +464,11 @@
       />
     {/if}
 
-    {#if rollbackTarget}
+    {#if rollbackTo}
+      {@const version =
+        'release' in rollbackTo
+          ? rollbackTo.release.commit_hash?.slice(0, 8) || rollbackTo.release.image_tag
+          : rollbackTo.deployment.commit_hash?.slice(0, 8) || rollbackTo.deployment.image_tag}
       <div
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         role="dialog"
@@ -397,19 +478,23 @@
         <div class="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-5 shadow-xl space-y-4">
           <h2 id="rollback-title">Confirm rollback</h2>
           <p class="text-[14px] text-[var(--ink-secondary)]">
-            Roll back <strong class="text-[var(--ink-primary)]">{project.name}</strong> to deployment
-            <span class="font-mono text-[var(--ink-primary)]">#{rollbackTarget.id}</span>
-            {#if rollbackTarget.image_tag}
-              (<span class="font-mono text-[var(--accent)]">{rollbackTarget.image_tag}</span>)
-            {:else if rollbackTarget.commit_hash}
-              (<span class="font-mono text-[var(--accent)]">{rollbackTarget.commit_hash.slice(0, 8)}</span>)
+            Roll back
+            {#if 'release' in rollbackTo}
+              <strong class="text-[var(--ink-primary)]">{rollbackTo.release.rollback_count} targets</strong>
+              of {project.name} to the version of this release
+            {:else}
+              <strong class="text-[var(--ink-primary)]">{project.name}</strong>
+              {#if targets.length > 1 && rollbackTo.deployment.target_name}
+                on <strong class="text-[var(--ink-primary)]">{rollbackTo.deployment.target_name}</strong>
+              {/if}
+              to deployment <span class="font-mono text-[var(--ink-primary)]">#{rollbackTo.deployment.id}</span>
             {/if}
-            ?
+            {#if version}(<span class="font-mono text-[var(--accent)] break-all">{version}</span>){/if}?
           </p>
           <div class="flex justify-end gap-2.5">
             <button
               type="button"
-              onclick={() => (rollbackTarget = null)}
+              onclick={() => (rollbackTo = null)}
               class="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
             >
               Cancel

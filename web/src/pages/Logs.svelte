@@ -28,6 +28,8 @@
   let loadError = $state('');
   let streamNonce = $state(0);
 
+  let multiTarget = $derived(new Set(deployments.filter((d) => d.kind === 'deploy').map((d) => d.target_id)).size > 1);
+
   const sse = new SSEStream({
     onEvent: (ev) => {
       if (events.length >= 4000) {
@@ -54,7 +56,7 @@
   $effect(() => {
     if (!projectId) return;
     loadError = '';
-    Promise.all([api.getProject(projectId), api.listDeployments(projectId, 30, 0)])
+    Promise.all([api.getProject(projectId), api.listDeployments(projectId, 50, 0)])
       .then(([projRes, depRes]) => {
         const proj = projRes.project;
         const deps = depRes.deployments ?? [];
@@ -210,7 +212,7 @@
   <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-[13px]">
     {#if tab === 'build'}
       <div class="flex flex-wrap items-center gap-3">
-        <span class="font-medium text-[var(--ink-secondary)]">Deployment target</span>
+        <span class="font-medium text-[var(--ink-secondary)]">Deployment</span>
         {#if deployments.length === 0}
           <span class="text-[var(--ink-muted)]">No deployments recorded yet.</span>
         {:else}
@@ -224,7 +226,7 @@
           >
             {#each deployments as d (d.id)}
               <option value={String(d.id)}>
-                #{d.id} ({d.trigger_type} / {d.status}{d.commit_hash ? ` / ${d.commit_hash.slice(0, 7)}` : ''})
+                #{d.id}{d.kind === 'build' ? ' Build' : multiTarget ? ` ${d.target_name ?? 'Deleted target'}` : ''} ({d.trigger_type} / {d.status}{d.commit_hash ? ` / ${d.commit_hash.slice(0, 7)}` : ''})
               </option>
             {/each}
           </select>

@@ -50,7 +50,7 @@ func TestVerifyGitLabToken(t *testing.T) {
 	}
 }
 
-func TestParsePushPayloadsAndBranchMatching(t *testing.T) {
+func TestParsePushPayloads(t *testing.T) {
 	ghBody := []byte(`{
 		"ref": "refs/heads/main",
 		"after": "0000",
@@ -80,12 +80,5 @@ func TestParsePushPayloadsAndBranchMatching(t *testing.T) {
 	}
 	if glInfo.Ref != "refs/heads/production" || glInfo.CommitHash != "111222" || glInfo.CommitMessage != "fix: prod patch" {
 		t.Fatalf("unexpected GitLab push info: %+v", glInfo)
-	}
-
-	if !MatchesBranch("refs/heads/main", "main") {
-		t.Fatal("expected refs/heads/main to match main")
-	}
-	if MatchesBranch("refs/heads/develop", "main") {
-		t.Fatal("expected refs/heads/develop not to match main")
 	}
 }

@@ -12,7 +12,9 @@ import (
 type Deployment struct {
 	ID            int64      `json:"id"`
 	ProjectID     int64      `json:"project_id"`
-	TargetID      int64      `json:"target_id,omitempty"`  // 0 once the target is deleted
+	Kind          string     `json:"kind"`                // KindDeploy or KindBuild
+	TargetID      int64      `json:"target_id,omitempty"` // 0 on builds and once the target is deleted
+	TargetName    string     `json:"target_name,omitempty"`
 	ReleaseID     int64      `json:"release_id,omitempty"` // 0 on deployments older than releases
 	TriggerType   string     `json:"trigger_type"`
 	DeployMode    string     `json:"deploy_mode"`
@@ -31,7 +33,8 @@ const deploymentSelectColumns = `
 	id, project_id, trigger_type, deploy_mode,
 	commit_hash, commit_message, image_tag,
 	status, log_file_path, started_at, finished_at,
-	target_id, release_id
+	target_id, release_id, kind,
+	(SELECT name FROM targets WHERE targets.id = deployments.target_id)
 `
 
 func scanDeployment(scanner rowScanner) (*Deployment, error) {
@@ -40,6 +43,7 @@ func scanDeployment(scanner rowScanner) (*Deployment, error) {
 	var startedAtRaw string
 	var finishedAtRaw sql.NullString
 	var targetID, releaseID sql.NullInt64
+	var targetName sql.NullString
 
 	err := scanner.Scan(
 		&d.ID,
@@ -55,6 +59,8 @@ func scanDeployment(scanner rowScanner) (*Deployment, error) {
 		&finishedAtRaw,
 		&targetID,
 		&releaseID,
+		&d.Kind,
+		&targetName,
 	)
 	if err != nil {
 		return nil, err
@@ -62,6 +68,7 @@ func scanDeployment(scanner rowScanner) (*Deployment, error) {
 
 	d.TargetID = targetID.Int64
 	d.ReleaseID = releaseID.Int64
+	d.TargetName = targetName.String
 	d.CommitHash = commitHash.String
 	d.CommitMessage = commitMsg.String
 	d.ImageTag = imageTag.String
@@ -76,45 +83,45 @@ func scanDeployment(scanner rowScanner) (*Deployment, error) {
 	return &d, nil
 }
 
-// CreateDeployment records a new release with one deployment to the project's primary target.
+// CreateDeployment records a new release with one deployment, to the primary target unless d names another.
 func CreateDeployment(ctx context.Context, database *sql.DB, d *Deployment) (*Deployment, error) {
-	tx, err := database.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("begin create deployment tx: %w", err)
+	created := *d
+	if created.TargetID == 0 {
+		targets, err := ListTargets(ctx, database, d.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+		if len(targets) > 0 && targets[0].IsPrimary {
+			created.TargetID = targets[0].ID
+		}
 	}
-	defer func() { _ = tx.Rollback() }()
+	release := &Release{ProjectID: d.ProjectID, TriggerType: d.TriggerType, CommitHash: d.CommitHash, CommitMessage: d.CommitMessage}
+	if err := CreateRelease(ctx, database, release, []*Deployment{&created}); err != nil {
+		return nil, err
+	}
+	return GetDeploymentByID(ctx, database, created.ID)
+}
 
-	release, err := tx.ExecContext(ctx, `INSERT INTO releases (project_id, trigger_type) VALUES (?, ?)`, d.ProjectID, d.TriggerType)
+// queryDeployments runs a deployment query with the given clauses after FROM.
+func queryDeployments(ctx context.Context, database *sql.DB, clauses string, args ...any) ([]Deployment, error) {
+	rows, err := database.QueryContext(ctx, `SELECT `+deploymentSelectColumns+` FROM deployments `+clauses, args...)
 	if err != nil {
-		return nil, fmt.Errorf("create release: %w", err)
+		return nil, fmt.Errorf("list deployments: %w", err)
 	}
-	releaseID, err := release.LastInsertId()
-	if err != nil {
-		return nil, fmt.Errorf("read inserted release id: %w", err)
-	}
+	defer func() { _ = rows.Close() }()
 
-	res, err := tx.ExecContext(ctx, `
-		INSERT INTO deployments (
-			project_id, trigger_type, deploy_mode,
-			commit_hash, commit_message, image_tag,
-			status, log_file_path, release_id, target_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM targets WHERE project_id = ? AND is_primary = 1))
-	`,
-		d.ProjectID, d.TriggerType, d.DeployMode,
-		d.CommitHash, d.CommitMessage, d.ImageTag,
-		defaultString(d.Status, "pending"), d.LogFilePath, releaseID, d.ProjectID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create deployment: %w", err)
+	items := make([]Deployment, 0)
+	for rows.Next() {
+		d, err := scanDeployment(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan deployment: %w", err)
+		}
+		items = append(items, *d)
 	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return nil, fmt.Errorf("read inserted deployment id: %w", err)
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate deployments: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit create deployment tx: %w", err)
-	}
-	return GetDeploymentByID(ctx, database, id)
+	return items, nil
 }
 
 // GetDeploymentByID fetches a deployment by ID or returns ErrNotFound.
@@ -147,28 +154,9 @@ func ListDeploymentsByProject(ctx context.Context, database *sql.DB, projectID i
 		return nil, 0, fmt.Errorf("count deployments: %w", err)
 	}
 
-	rows, err := database.QueryContext(ctx, `
-		SELECT `+deploymentSelectColumns+`
-		FROM deployments
-		WHERE project_id = ?
-		ORDER BY id DESC
-		LIMIT ? OFFSET ?
-	`, projectID, limit, offset)
+	items, err := queryDeployments(ctx, database, `WHERE project_id = ? ORDER BY id DESC LIMIT ? OFFSET ?`, projectID, limit, offset)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list deployments: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	items := make([]Deployment, 0)
-	for rows.Next() {
-		d, err := scanDeployment(rows)
-		if err != nil {
-			return nil, 0, fmt.Errorf("scan deployment: %w", err)
-		}
-		items = append(items, *d)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, 0, fmt.Errorf("iterate deployments: %w", err)
+		return nil, 0, err
 	}
 	return items, total, nil
 }

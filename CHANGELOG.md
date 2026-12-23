@@ -8,10 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Registries page: save GHCR, Docker Hub, or any HTTPS registry once, test its logins from any node, and select it in `pull` projects. Push and pull logins are separate, and the push login never leaves the panel. Adds the `registries` table.
-- Deployment targets: a project can list several servers, each with its own branch, folder, Compose name, and environment values that override the shared ones. **Deployments still reach only the primary target;** deploying to the others comes later. Existing projects get one primary target and keep their slug, folder, and webhook. Adds the `targets`, `target_env_vars`, and `releases` tables.
+- Registries page: save GHCR, Docker Hub, or any HTTPS registry once, test its logins from any node, and select it in `build` and `pull` projects. Push and pull logins are separate, and the push login never leaves the panel. Adds the `registries` table.
+- Deployment targets: a project can list several servers, each with its own branch, folder, Compose name, and environment values that override the shared ones. Existing projects get one primary target and keep their slug, folder, and webhook. Adds the `targets`, `target_env_vars`, and `releases` tables.
+- One push deploys to every target that follows the pushed branch, in parallel. With a registry selected, a `build` project is built once on the panel, pushed under its commit tag, and pulled by digest, so all servers run the identical image and never receive the source code. The Compose file on each server must use the project's image.
+- Retry only the failed targets of a release, roll back one target or a whole release, and choose a branch or a single target for **Deploy now**. New endpoints: `GET /api/projects/{id}/releases`, `POST /api/releases/{id}/retry`, and `POST /api/releases/{id}/rollback`.
 - Deployment pipeline: each deployment records its steps with status, duration, and error, shown live above the build log and returned as `steps` by the deployment API. Adds the `deployment_steps` table; earlier deployments have no steps.
-- Deployment matrix on the project page: the deployment history shows the result and duration of every step per deployment.
+- Deployment matrix on the project page: the deployment history shows the result and duration of every step per target, grouped by release.
 - Prebuilt `ulilamry/dockotter` images on Docker Hub for `amd64` and `arm64`, published by GitHub Actions on every version tag.
 - `install.sh` to install the panel without cloning the repository, with a random master key and admin password.
 - `PANEL_TRUSTED_PROXIES` to declare which reverse proxies (IPs or CIDRs) may set `X-Forwarded-For`. Defaults to loopback; `docker-compose.yml` also trusts `172.16.0.0/12`.
@@ -24,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `build` deployments on a remote node now need `git` and repository access on the worker, and fail if the workspace cannot be fast-forwarded. A workspace without a git repository is still built as is when `git_repo_url` is empty.
 
 ### Fixed
+- Webhooks for a deleted branch are ignored instead of starting a deployment.
 - `pull` deployments on a remote node now log in to the registry. If a worker refuses the login stored on a project, the deployment continues with the logins already on that worker, as before.
 - `build` deployments on a remote node now fetch the latest code and record the commit. Previously they, and webhooks, rebuilt whatever was already on the worker.
 - Rollback on a remote node now restores the selected version in `build` and `upload` mode. Previously it reported success without restoring anything. Remote `upload` deployments made before this release have no snapshot and are refused as rollback targets.
@@ -31,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `upload` rollback now fails, instead of reporting success, when the image used by the Compose file cannot be determined.
 
 ### Security
+- Workers no longer receive the webhook secret and encrypted tokens of a project along with Compose commands.
 - Login rate limiting can no longer be bypassed by spoofing `X-Forwarded-For`, `X-Real-IP`, or `True-Client-IP`, or by rotating addresses within one IPv6 `/64`. If your reverse proxy runs on another machine, set `PANEL_TRUSTED_PROXIES`; otherwise all of its users share one login limit.
 
 ## [2.1.0] - 2026-12-19

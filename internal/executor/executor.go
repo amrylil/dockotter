@@ -18,6 +18,16 @@ var (
 	ErrDockerUnavailable = errors.New("docker client unavailable")
 )
 
+// ImageBuilder builds release images and publishes them. It is not part of Executor because only the
+// panel's own host does this: workers receive neither the source code nor the push login.
+type ImageBuilder interface {
+	// GitExport makes spec.WorkDir hold exactly the files of commit, or of the branch tip if commit is empty.
+	GitExport(ctx context.Context, spec gitrepo.SyncSpec, commit string, onLine func(line string)) (*gitrepo.SyncResult, error)
+	BuildImage(ctx context.Context, spec docker.BuildSpec, onLine func(line string)) error
+	// PushImage uploads ref and returns the digest the registry stored it under.
+	PushImage(ctx context.Context, ref string, auth docker.RegistryAuth, onLine func(line string)) (string, error)
+}
+
 // Executor abstracts host/Docker execution so local and remote agent runners share one contract.
 type Executor interface {
 	ListContainers(ctx context.Context, projectSlug string) ([]docker.ContainerInfo, error)
@@ -28,6 +38,8 @@ type Executor interface {
 	RegistryLogin(ctx context.Context, auth docker.RegistryAuth) error
 	// ComposePull uses auth for this pull only. With nil, the node's own Docker logins apply.
 	ComposePull(ctx context.Context, project *db.Project, auth *docker.RegistryAuth, extraEnv []string, onLine func(line string)) error
+	// PullImage downloads ref, using auth for this pull only. With nil, the node's own Docker logins apply.
+	PullImage(ctx context.Context, ref string, auth *docker.RegistryAuth, onLine func(line string)) error
 	ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error
 	LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error)
 	// GitSync clones or fast-forwards the project workspace on the node.

@@ -1,6 +1,6 @@
 # Pipeline & Matrix Deployment
 
-> **Status:** Tahap 1–4, 5a, dan 5b-1 selesai (belum dirilis). Berikutnya: 5b-2.
+> **Status:** Tahap 1–4, 5a, dan 5b selesai (belum dirilis). Berikutnya: 5c.
 
 **Kode:** `internal/runner/steps.go`, `verify.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
 
@@ -21,7 +21,9 @@ Deploy ke beberapa target ada di [Tahap 5](#tahap-5--matrix-multi-target).
 
 | Mode | Urutan langkah |
 | --- | --- |
-| `build` | `git_sync` → `env` → `build` → `snapshot` → `up` → `verify` |
+| `build` tanpa registry | `git_sync` → `env` → `build` → `snapshot` → `up` → `verify` |
+| `build` dengan registry, di panel | `registry_login` → `git_sync` → `build` → `push` |
+| `build` dengan registry, per target (juga rollback-nya) | `registry_login` → `env` → `pull` → `up` → `verify` |
 | `pull` (deploy dan rollback) | `registry_login` → `env` → `pull` → `up` → `verify` |
 | `upload` | `load` → `snapshot` → `env` → `up` → `verify` |
 | Rollback dari snapshot | `restore_image` → `env` → `up` → `verify` |
@@ -68,7 +70,7 @@ Setiap tahap bisa di-commit dan dirilis sendiri. Tahap 2–4 bergantung pada Tah
 
 ### Tahap 3 — Matrix riwayat (UI)
 
-- [x] Komponen `DeploymentMatrix.svelte` di halaman project: baris berisi deployment, kolom berisi langkah, sel berisi status dan durasi.
+- [x] Komponen `DeploymentMatrix.svelte` di halaman project: baris berisi deployment, kolom berisi langkah, sel berisi status dan durasi. Sejak 5b-2, baris dikelompokkan per rilis.
 - [x] Kolom adalah gabungan langkah dari deployment yang tampil. Langkah yang tidak berlaku ditampilkan sebagai `–`. `git_sync`, `git_checkout`, `restore_image`, dan `load` berbagi kolom **Source**, karena satu deployment hanya memakai salah satunya.
 - [x] Klik nomor deployment membuka log. Tombol Log dan Rollback tetap ada.
 
@@ -134,7 +136,7 @@ Provider Cloudflare sekarang hanya menyimpan satu `tunnel_id` dan satu `zone_id`
 
 - [x] **5a — Target.** Tabel target dan rilis, env per target, dan halaman pengaturannya. Project lama menjadi satu project dengan satu target, dengan nama Compose, folder, dan webhook yang tetap sama. Perilakunya ada di [Deploy target](targets.md).
 - [x] **5b-1 — Registry.** Halaman registry dengan tombol tes login, pilihan registry di project, dan login registry di worker. Perilakunya ada di [Registry](registries.md).
-- [ ] **5b-2 — Build sekali, kirim ke semua.** Pemilihan target dari branch pada webhook, push ke registry, pull paralel, matrix target × langkah, dan tombol ulangi yang gagal.
+- [x] **5b-2 — Build sekali, kirim ke semua.** Pemilihan target dari branch pada webhook, push ke registry, pull paralel, matrix target × langkah, dan tombol ulangi yang gagal. Perilakunya ada di [Rilis ke banyak target](releases.md).
 - [ ] **5c — Migrasi database.** Perintah per project, mode per target, dan RPC agent untuk menjalankannya.
 - [ ] **5d — Tunnel per target.**
 
@@ -161,4 +163,5 @@ Provider Cloudflare sekarang hanya menyimpan satu `tunnel_id` dan satu `zone_id`
 - **Tahap 1:** `TestBuildSteps`, `TestBuildStepWarnings`, `TestUploadSteps`, `TestPullSteps`, `TestDeploymentSucceedsWhenStepsCannotBeRecorded`, `TestDeploymentStepsRecoverAndCascade`.
 - **Tahap 2–3:** `npm run check`, lalu dicoba di browser. Proyek ini belum punya test komponen UI.
 - **Tahap 5a dan 5b-1:** lihat [Deploy target](targets.md) dan [Registry](registries.md).
+- **Tahap 5b-2:** lihat [Rilis ke banyak target](releases.md).
 - **Tahap 4:** `TestWatchContainers`, `TestDeploymentFailsWhenContainerCrashes` (remote), `TestVerifyWithDocker`. Test lain memperpendek masa pantau dengan `SetVerifyWindow`.

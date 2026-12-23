@@ -34,6 +34,7 @@ const (
 	MethodComposeBuild        = "ComposeBuild"
 	MethodRegistryLogin       = "RegistryLogin"
 	MethodComposePull         = "ComposePull"
+	MethodPullImage           = "PullImage"
 	MethodComposeUp           = "ComposeUp"
 	MethodLoadImage           = "LoadImage"
 	MethodGitSync             = "GitSync"
@@ -97,6 +98,12 @@ type ComposePullParams struct {
 	// Auth is ignored by agents without MethodRegistryLogin, so callers log in first.
 	Auth     *docker.RegistryAuth `json:"auth,omitempty"`
 	ExtraEnv []string             `json:"extra_env,omitempty"`
+}
+
+// PullImageParams carries arguments for MethodPullImage.
+type PullImageParams struct {
+	Ref  string               `json:"ref"`
+	Auth *docker.RegistryAuth `json:"auth,omitempty"`
 }
 
 // ComposeUpParams carries arguments for MethodComposeUp.

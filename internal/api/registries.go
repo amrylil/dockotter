@@ -280,6 +280,9 @@ func (s *Server) checkProjectRegistry(ctx context.Context, p *db.Project) (int, 
 	if err != nil {
 		return http.StatusInternalServerError, "failed to verify registry"
 	}
+	if p.DeployMode == "build" && p.ImageRef == "" {
+		return http.StatusBadRequest, "image_ref is required to push builds to the selected registry"
+	}
 	// In upload mode image_ref names a local image.
 	if p.DeployMode != "upload" && p.ImageRef != "" && docker.ImageHost(p.ImageRef) != reg.Host {
 		return http.StatusBadRequest, "image_ref must point to the selected registry (" + reg.Host + ")"

@@ -54,6 +54,9 @@ func (s *stubRemoteHostExec) RegistryLogin(_ context.Context, auth docker.Regist
 func (s *stubRemoteHostExec) ComposePull(context.Context, *db.Project, *docker.RegistryAuth, []string, func(string)) error {
 	return nil
 }
+func (s *stubRemoteHostExec) PullImage(context.Context, string, *docker.RegistryAuth, func(string)) error {
+	return nil
+}
 func (s *stubRemoteHostExec) ComposeUp(context.Context, *db.Project, bool, []string, func(string)) error {
 	return nil
 }

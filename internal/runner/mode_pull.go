@@ -8,6 +8,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/crypto"
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
+	"github.com/amrylil/dockpilot/internal/executor"
 )
 
 func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Deployment, imageTag string, steps *stepTracker, log *DeploymentLogger) error {
@@ -15,25 +16,9 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 	var extraEnv []string
 	steps.plan(stepRegistryLogin, stepEnv, stepPull, stepUp, stepVerify)
 
-	auth, err := m.pullAuth(ctx, project, log)
+	auth, err := m.registryLogin(ctx, exec, project, steps, log)
 	if err != nil {
 		return err
-	}
-	if auth == nil {
-		steps.skip(stepRegistryLogin)
-	} else {
-		steps.begin(stepRegistryLogin)
-		log.Logf("Logging into registry %s as %s", auth.Host, auth.Username)
-		if err := exec.RegistryLogin(ctx, *auth); err != nil {
-			// Workers used to ignore the login stored on a project, so it may be stale there
-			// while a manual docker login on the worker is what makes the pull work.
-			if project.RegistryID > 0 || project.NodeID <= 1 || ctx.Err() != nil {
-				return err
-			}
-			log.Logf("Warning: %v; pulling with the logins already on the node", err)
-			steps.warn(err.Error())
-			auth = nil
-		}
 	}
 
 	overrides := make(map[string]string)
@@ -46,7 +31,7 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 	}
 
 	steps.begin(stepEnv)
-	if err := m.prepareEnvFile(ctx, project, overrides, log); err != nil {
+	if err := m.prepareEnvFile(ctx, project, dep, overrides, log); err != nil {
 		return err
 	}
 
@@ -60,6 +45,31 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 		_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", resolvedTag)
 	}
 	return m.upAndVerify(ctx, exec, project, true, extraEnv, steps, log)
+}
+
+// registryLogin runs the registry_login step and returns the login to pull with, or nil to pull without one.
+func (m *Manager) registryLogin(ctx context.Context, exec executor.Executor, project *db.Project, steps *stepTracker, log *DeploymentLogger) (*docker.RegistryAuth, error) {
+	auth, err := m.pullAuth(ctx, project, log)
+	if err != nil {
+		return nil, err
+	}
+	if auth == nil {
+		steps.skip(stepRegistryLogin)
+		return nil, nil
+	}
+	steps.begin(stepRegistryLogin)
+	log.Logf("Logging into registry %s as %s", auth.Host, auth.Username)
+	if err := exec.RegistryLogin(ctx, *auth); err != nil {
+		// Workers used to ignore the login stored on a project, so it may be stale there
+		// while a manual docker login on the worker is what makes the pull work.
+		if project.RegistryID > 0 || project.NodeID <= 1 || ctx.Err() != nil {
+			return nil, err
+		}
+		log.Logf("Warning: %v; pulling with the logins already on the node", err)
+		steps.warn(err.Error())
+		return nil, nil
+	}
+	return auth, nil
 }
 
 // pullAuth returns the login the project's node uses to pull, or nil to pull without one.

@@ -1,7 +1,9 @@
 import type {
   ContainerInfo,
   ContainerSummary,
+  CreateNodeResult,
   Deployment,
+  DeployOptions,
   DirListResponse,
   DomainItem,
   DomainPayload,
@@ -12,12 +14,12 @@ import type {
   HealthInfo,
   HostMetrics,
   NodeInfo,
-  CreateNodeResult,
   Project,
   ProjectPayload,
   Registry,
   RegistryPayload,
   RegistryTestResult,
+  Release,
   SaveDomainProviderPayload,
   Target,
   TargetPayload,
@@ -76,6 +78,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 
   return data as T;
+}
+
+/** `deployment` is the first of `deployments`. */
+interface StartedDeployments {
+  deployment: Deployment;
+  deployments: Deployment[];
 }
 
 export const api = {
@@ -230,14 +238,23 @@ export const api = {
       method: 'POST',
     }),
 
-  triggerDeploy: (id: number | string, imageTag?: string) =>
-    apiFetch<{ deployment: Deployment }>(`/api/projects/${id}/deploy`, {
+  triggerDeploy: (id: number | string, options: DeployOptions = {}) =>
+    apiFetch<StartedDeployments>(`/api/projects/${id}/deploy`, {
       method: 'POST',
-      body: JSON.stringify(imageTag ? { image_tag: imageTag } : {}),
+      body: JSON.stringify(options),
     }),
 
+  listReleases: (id: number | string, limit = 15, offset = 0) =>
+    apiFetch<{ releases: Release[]; total: number; limit: number; offset: number }>(
+      `/api/projects/${id}/releases?limit=${limit}&offset=${offset}`,
+    ),
+
+  retryRelease: (id: number) => apiFetch<StartedDeployments>(`/api/releases/${id}/retry`, { method: 'POST' }),
+
+  rollbackRelease: (id: number) => apiFetch<StartedDeployments>(`/api/releases/${id}/rollback`, { method: 'POST' }),
+
   rollbackProject: (id: number | string, payload: { deployment_id?: number; image_tag?: string }) =>
-    apiFetch<{ deployment: Deployment }>(`/api/projects/${id}/rollback`, {
+    apiFetch<StartedDeployments>(`/api/projects/${id}/rollback`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

@@ -65,6 +65,10 @@ func (r *Resolver) ComposePull(ctx context.Context, project *db.Project, auth *d
 	return r.local.ComposePull(ctx, project, auth, extraEnv, onLine)
 }
 
+func (r *Resolver) PullImage(ctx context.Context, ref string, auth *docker.RegistryAuth, onLine func(line string)) error {
+	return r.local.PullImage(ctx, ref, auth, onLine)
+}
+
 func (r *Resolver) ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error {
 	return r.local.ComposeUp(ctx, project, noBuild, extraEnv, onLine)
 }

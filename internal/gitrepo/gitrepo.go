@@ -71,11 +71,50 @@ func Sync(ctx context.Context, spec SyncSpec, onLine func(line string)) (*SyncRe
 		}
 	}
 
-	hash, err := runGit(ctx, spec.WorkDir, "", nil, "rev-parse", "HEAD")
+	return head(ctx, spec.WorkDir)
+}
+
+// Export makes WorkDir hold exactly the files of commit, or of the tip of Branch if commit is empty.
+// Anything else in WorkDir is deleted, so it must be a folder owned by the panel.
+func Export(ctx context.Context, spec SyncSpec, commit string, onLine func(line string)) (*SyncResult, error) {
+	if strings.TrimSpace(spec.WorkDir) == "" || strings.TrimSpace(spec.RepoURL) == "" || strings.TrimSpace(spec.Branch) == "" {
+		return nil, errors.New("work_dir, repo_url, and branch are required")
+	}
+	if strings.HasPrefix(commit, "-") {
+		return nil, fmt.Errorf("invalid commit %q", commit)
+	}
+	if _, err := os.Stat(filepath.Join(spec.WorkDir, ".git")); os.IsNotExist(err) {
+		if err := os.MkdirAll(spec.WorkDir, 0o750); err != nil {
+			return nil, fmt.Errorf("create build folder: %w", err)
+		}
+		if _, err := runGit(ctx, spec.WorkDir, "", nil, "init", "--quiet"); err != nil {
+			return nil, fmt.Errorf("git init: %w", err)
+		}
+	}
+	if onLine != nil {
+		onLine(fmt.Sprintf("Fetching %s (branch %s)", spec.RepoURL, spec.Branch))
+	}
+	if _, err := runGit(ctx, spec.WorkDir, spec.Token, onLine, "fetch", spec.RepoURL, "refs/heads/"+spec.Branch); err != nil {
+		return nil, fmt.Errorf("git fetch: %w", err)
+	}
+	if commit == "" {
+		commit = "FETCH_HEAD"
+	}
+	if _, err := runGit(ctx, spec.WorkDir, "", nil, "checkout", "--quiet", "--force", "--detach", commit); err != nil {
+		return nil, fmt.Errorf("git checkout %s from branch %s: %w", commit, spec.Branch, err)
+	}
+	if _, err := runGit(ctx, spec.WorkDir, "", nil, "clean", "-ffdxq"); err != nil {
+		return nil, fmt.Errorf("git clean: %w", err)
+	}
+	return head(ctx, spec.WorkDir)
+}
+
+func head(ctx context.Context, workDir string) (*SyncResult, error) {
+	hash, err := runGit(ctx, workDir, "", nil, "rev-parse", "HEAD")
 	if err != nil {
 		return nil, fmt.Errorf("read git HEAD hash: %w", err)
 	}
-	message, _ := runGit(ctx, spec.WorkDir, "", nil, "log", "-1", "--pretty=%s")
+	message, _ := runGit(ctx, workDir, "", nil, "log", "-1", "--pretty=%s")
 	return &SyncResult{CommitHash: hash, CommitMessage: message}, nil
 }
 

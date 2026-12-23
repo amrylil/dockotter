@@ -7,7 +7,7 @@
 
 | Method | Path | Fungsi |
 | --- | --- | --- |
-| POST | `/api/projects/{id}/deploy` | Deploy manual (`build`/`pull`), opsional `image_tag` |
+| POST | `/api/projects/{id}/deploy` | Deploy manual (`build`/`pull`), opsional `image_tag`, `branch`, `target_ids` |
 | POST | `/api/projects/{id}/rollback` | Rollback ke `deployment_id` atau `image_tag` |
 | POST | `/api/projects/{id}/upload-image` | Upload tarball sekali kirim |
 | POST | `/api/projects/{id}/upload-image/init` | Mulai upload bertahap |
@@ -24,7 +24,7 @@ Pemicu deploy mengembalikan **202** beserta record deployment. Hasil akhirnya di
 pending → running → success | failed
 ```
 
-- Satu project menjalankan satu deployment pada satu waktu. Project berbeda berjalan paralel, maksimal 4.
+- Satu target menjalankan satu deployment pada satu waktu, sesuai urutan permintaan. Target berbeda berjalan paralel, maksimal 4 untuk pekerjaan yang membebani panel. Pemilihan target, build bersama, dan pengulangan ada di [releases.md](releases.md).
 - Konfigurasi project dibaca ulang saat job mulai, jadi perubahan selama antre ikut terpakai.
 - Saat panel restart, deployment `pending` atau `running` ditandai `failed`, dan project yang `deploying` menjadi `error`.
 - Setiap langkah dicatat dan tampil sebagai pipeline di halaman log. Lihat [deployment-pipeline.md](deployment-pipeline.md).
@@ -34,11 +34,11 @@ pending → running → success | failed
 
 | Mode | Langkah |
 | --- | --- |
-| `build` | clone, atau fetch + checkout + `pull --ff-only` → catat commit → tulis `.env` → `compose build` → buat tag snapshot → `compose up -d` |
+| `build` tanpa registry | clone, atau fetch + checkout + `pull --ff-only` → catat commit → tulis `.env` → `compose build` → buat tag snapshot → `compose up -d` |
 | `pull` | login registry dengan `DOCKER_CONFIG` sementara → tulis `.env` → `compose pull` → `compose up -d --no-build` |
 | `upload` | `docker load` → buat tag snapshot → tag ulang ke `image_ref` → tulis `.env` → `compose up -d --no-build` → hapus tarball |
 
-- Langkah git, tag image, dan Compose berjalan di node milik project, baik lokal maupun remote.
+- Langkah git, tag image, dan Compose berjalan di node milik target, baik lokal maupun remote. Pada `build` dengan registry, git dan build hanya berjalan di panel.
 - Setelah `up`, container dipantau sekitar 10 detik. Deployment gagal jika container crash; versi baru tetap terpasang dan tidak di-rollback otomatis.
 - Semua `up` memakai `--remove-orphans`.
 - Tag snapshot: `dockpilot-<slug>:dep-<id>`. Pada mode `build`, yang di-snapshot **hanya image pertama** atau `image_ref`, jadi rollback stack dengan beberapa image hasil build tidak lengkap.
@@ -53,7 +53,8 @@ pending → running → success | failed
 
 ## Rollback
 
-- Target harus deployment `success` milik project yang sama.
+- Tujuannya harus deployment `success` milik project yang sama, dan dijalankan di target tempat deployment itu berjalan. `image_tag` tanpa `deployment_id` berlaku untuk target utama.
+- Deployment dari build di panel: tarik lagi image-nya dari registry berdasarkan digest.
 - `pull`: deploy ulang dengan `IMAGE_TAG` target.
 - `upload`: tag ulang snapshot; gagal jika image sudah dihapus atau image yang dipakai file Compose tidak bisa ditentukan.
 - `build`: pakai snapshot jika ada; jika tidak, checkout commit target dan build ulang.
@@ -70,7 +71,7 @@ pending → running → success | failed
 
 ## Kriteria penerimaan
 
-- Dua deploy pada project yang sama tidak pernah tumpang tindih.
+- Dua deploy pada target yang sama tidak pernah tumpang tindih.
 - Kegagalan langkah mana pun menghasilkan status `failed`, dengan penyebabnya di log.
 - Tarball sementara selalu terhapus setelah job selesai atau dibatalkan.
 

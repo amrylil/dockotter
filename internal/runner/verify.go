@@ -37,15 +37,28 @@ func (m *Manager) SetVerifyWindow(d time.Duration) {
 
 // upAndVerify starts the project's containers and checks that they stay up.
 func (m *Manager) upAndVerify(ctx context.Context, exec executor.Executor, project *db.Project, noBuild bool, extraEnv []string, steps *stepTracker, log *DeploymentLogger) error {
+	before, err := m.up(ctx, exec, project, noBuild, extraEnv, steps, log)
+	if err != nil {
+		return err
+	}
+	return m.verify(ctx, exec, project, before, steps, log)
+}
+
+// up starts the project's containers and returns the ones that existed before.
+func (m *Manager) up(ctx context.Context, exec executor.Executor, project *db.Project, noBuild bool, extraEnv []string, steps *stepTracker, log *DeploymentLogger) ([]docker.ContainerInfo, error) {
 	steps.begin(stepUp)
 	// Best effort: without it, a container that failed long ago may be blamed on this deployment.
 	before, _ := exec.ListContainers(ctx, project.Slug)
 
 	log.Log("Running docker compose up -d")
 	if err := exec.ComposeUp(ctx, project, noBuild, extraEnv, log.Log); err != nil {
-		return fmt.Errorf("docker compose up: %w", err)
+		return nil, fmt.Errorf("docker compose up: %w", err)
 	}
+	return before, nil
+}
 
+// verify checks that the project's containers stay up. before holds the containers from before up.
+func (m *Manager) verify(ctx context.Context, exec executor.Executor, project *db.Project, before []docker.ContainerInfo, steps *stepTracker, log *DeploymentLogger) error {
 	steps.begin(stepVerify)
 	log.Logf("Watching containers for %s", m.verifyWindow)
 	warning, err := watchContainers(ctx, func(ctx context.Context) ([]docker.ContainerInfo, error) {

@@ -9,9 +9,11 @@
     /** Address of the selected registry, or empty. */
     host: string;
     class: string;
+    /** Label of the option without a shared registry. */
+    noneLabel?: string;
   }
 
-  let { value = $bindable(), host = $bindable(), class: inputCls }: Props = $props();
+  let { value = $bindable(), host = $bindable(), class: inputCls, noneLabel = 'Login for this project only' }: Props = $props();
 
   let registries = $state<Registry[]>([]);
   let error = $state('');
@@ -36,7 +38,7 @@
     onchange={(e) => (value = Number(e.currentTarget.value))}
     class={inputCls}
   >
-    <option value="0">Login for this project only</option>
+    <option value="0">{noneLabel}</option>
     {#each registries as r (r.id)}
       <option value={String(r.id)}>{r.name} ({r.host})</option>
     {/each}

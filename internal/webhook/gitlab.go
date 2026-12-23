@@ -59,13 +59,3 @@ func ParseGitLabPush(body []byte) (*GitLabPushInfo, error) {
 	}
 	return info, nil
 }
-
-// MatchesBranch reports whether a Git ref matches the configured project branch.
-func MatchesBranch(ref, branch string) bool {
-	ref = strings.TrimSpace(ref)
-	branch = strings.TrimSpace(branch)
-	if ref == "" || branch == "" {
-		return false
-	}
-	return ref == "refs/heads/"+branch || ref == branch
-}

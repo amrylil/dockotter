@@ -72,6 +72,24 @@ func (l *LocalExecutor) ComposePull(ctx context.Context, project *db.Project, au
 	})
 }
 
+func (l *LocalExecutor) PullImage(ctx context.Context, ref string, auth *docker.RegistryAuth, onLine func(line string)) error {
+	return docker.PullImage(ctx, ref, auth, onLine)
+}
+
+func (l *LocalExecutor) GitExport(ctx context.Context, spec gitrepo.SyncSpec, commit string, onLine func(line string)) (*gitrepo.SyncResult, error) {
+	return gitrepo.Export(ctx, spec, commit, onLine)
+}
+
+func (l *LocalExecutor) BuildImage(ctx context.Context, spec docker.BuildSpec, onLine func(line string)) error {
+	return docker.BuildImage(ctx, spec, onLine)
+}
+
+func (l *LocalExecutor) PushImage(ctx context.Context, ref string, auth docker.RegistryAuth, onLine func(line string)) (string, error) {
+	return docker.PushImage(ctx, ref, auth, onLine)
+}
+
+var _ ImageBuilder = (*LocalExecutor)(nil)
+
 func (l *LocalExecutor) ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error {
 	return docker.ComposeUp(ctx, composeSpecFromProject(project, extraEnv), noBuild, onLine)
 }

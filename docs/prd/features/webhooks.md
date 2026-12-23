@@ -1,6 +1,6 @@
 # Webhook GitHub & GitLab
 
-**Tujuan:** deploy otomatis saat ada push ke branch project.
+**Tujuan:** deploy otomatis saat ada push ke branch yang diikuti target.
 **Kode:** `internal/webhook/`, `internal/api/webhooks.go`
 
 ## Endpoint
@@ -20,12 +20,13 @@ Keduanya publik tanpa session. Perbandingan secret memakai waktu konstan. Batas 
 | Signature atau token salah | 401 |
 | GitHub event `ping` | 200 `{"status":"pong"}` |
 | GitHub event selain `push` | 200 `{"status":"ignored"}` |
-| Branch tidak cocok | 200 `{"status":"ignored","reason":"branch mismatch"}` |
+| Branch tidak diikuti target mana pun | 200 `{"status":"ignored","reason":"branch mismatch"}` |
+| Branch dihapus | 200 `{"status":"ignored","reason":"branch deleted"}` |
 | Project bermode `upload` | 400 |
 | Push valid | 202 beserta record deployment |
 
-- Branch dibandingkan dengan `git_branch` project (default `main`).
-- Runner men-deploy **ujung branch saat job berjalan**, bukan commit dari payload. Pada mode `build`, metadata commit diperbarui dari hasil checkout.
+- Branch dibandingkan dengan branch setiap target. Semua target yang cocok di-deploy dalam satu [rilis](releases.md).
+- Pada mode `build` dengan registry, yang di-build adalah commit dari payload. Selain itu, runner men-deploy **ujung branch saat job berjalan**, bukan commit dari payload. Pada mode `build`, metadata commit diperbarui dari hasil checkout.
 - Mode `pull` juga dipicu oleh push. Jika image dibangun CI dari push yang sama, webhook bisa berjalan sebelum image baru tersedia.
 - URL dan secret ditampilkan di halaman Settings project.
 

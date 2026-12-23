@@ -31,6 +31,12 @@ func NewRemoteExecutor(hub *Hub, nodeID int64) *RemoteExecutor {
 	return &RemoteExecutor{hub: hub, nodeID: nodeID}
 }
 
+// stackOf keeps only what an agent needs to run Compose. The rest of a project holds its webhook
+// secret and encrypted tokens, which have no business on a worker.
+func stackOf(p *db.Project) *db.Project {
+	return &db.Project{ID: p.ID, Slug: p.Slug, NodeID: p.NodeID, WorkDir: p.WorkDir, ComposeFile: p.ComposeFile}
+}
+
 func (e *RemoteExecutor) ensureHub() error {
 	if e == nil || e.hub == nil {
 		return ErrAgentOffline
@@ -58,7 +64,7 @@ func (e *RemoteExecutor) ProjectAction(ctx context.Context, project *db.Project,
 		return err
 	}
 	return e.hub.CallStream(ctx, e.nodeID, MethodProjectAction, ProjectActionParams{
-		Project: project,
+		Project: stackOf(project),
 		Action:  action,
 	}, dispatchLine(onLine), nil)
 }
@@ -84,7 +90,7 @@ func (e *RemoteExecutor) ComposeBuild(ctx context.Context, project *db.Project, 
 		return err
 	}
 	return e.hub.CallStream(ctx, e.nodeID, MethodComposeBuild, ComposeBuildParams{
-		Project:  project,
+		Project:  stackOf(project),
 		ExtraEnv: extraEnv,
 	}, dispatchLine(onLine), nil)
 }
@@ -103,10 +109,21 @@ func (e *RemoteExecutor) ComposePull(ctx context.Context, project *db.Project, a
 		return err
 	}
 	return e.hub.CallStream(ctx, e.nodeID, MethodComposePull, ComposePullParams{
-		Project:  project,
+		Project:  stackOf(project),
 		Auth:     auth,
 		ExtraEnv: extraEnv,
 	}, dispatchLine(onLine), nil)
+}
+
+// PullImage downloads ref on the remote node and streams output lines.
+func (e *RemoteExecutor) PullImage(ctx context.Context, ref string, auth *docker.RegistryAuth, onLine func(line string)) error {
+	if err := e.ensureHub(); err != nil {
+		return err
+	}
+	return explainUnsupported(e.hub.CallStream(ctx, e.nodeID, MethodPullImage, PullImageParams{
+		Ref:  ref,
+		Auth: auth,
+	}, dispatchLine(onLine), nil))
 }
 
 // ComposeUp executes docker compose up on the remote node and streams output lines.
@@ -115,7 +132,7 @@ func (e *RemoteExecutor) ComposeUp(ctx context.Context, project *db.Project, noB
 		return err
 	}
 	return e.hub.CallStream(ctx, e.nodeID, MethodComposeUp, ComposeUpParams{
-		Project:  project,
+		Project:  stackOf(project),
 		NoBuild:  noBuild,
 		ExtraEnv: extraEnv,
 	}, dispatchLine(onLine), nil)

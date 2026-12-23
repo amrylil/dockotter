@@ -74,7 +74,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 			return err
 		}
 		steps.begin(stepEnv)
-		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+		if err := m.prepareEnvFile(ctx, project, dep, nil, log); err != nil {
 			return err
 		}
 		return m.upAndVerify(ctx, exec, project, true, nil, steps, log)
@@ -99,7 +99,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 					return err
 				}
 				steps.begin(stepEnv)
-				if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+				if err := m.prepareEnvFile(ctx, project, dep, nil, log); err != nil {
 					return err
 				}
 				return m.upAndVerify(ctx, exec, project, true, nil, steps, log)
@@ -116,7 +116,7 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 			return err
 		}
 		steps.begin(stepEnv)
-		if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+		if err := m.prepareEnvFile(ctx, project, dep, nil, log); err != nil {
 			return err
 		}
 		steps.begin(stepBuild)

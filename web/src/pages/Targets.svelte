@@ -31,6 +31,11 @@
   let confirmDeleteId = $state<number | null>(null);
   let deleting = $state(false);
 
+  let needsRegistry = $derived(
+    project?.deploy_mode === 'build' &&
+      !project.registry_id &&
+      new Set(targets.map((t) => t.branch)).size < targets.length,
+  );
   let editingPrimary = $derived(editing !== null && editing !== 'new' && editing.is_primary);
 
   $effect(() => {
@@ -245,9 +250,14 @@
       </button>
     </div>
 
-    {#if targets.length > 1}
+    {#if needsRegistry}
       <div class="rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--status-warn-fg)]">
-        Deployments and webhooks only reach the primary target for now. The other targets are saved, but nothing is deployed to them yet.
+        Several targets follow the same branch, but this project has no registry to send the image through, so a push to that branch is refused. Choose one in
+        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">Settings</a>.
+      </div>
+    {:else if project.deploy_mode === 'upload' && targets.length > 1}
+      <div class="rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--status-warn-fg)]">
+        Uploaded images are only deployed to the primary target.
       </div>
     {/if}
     {#if error}

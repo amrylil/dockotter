@@ -19,8 +19,14 @@ import (
 	"github.com/amrylil/dockpilot/internal/executor"
 )
 
-// ErrInvalidDeployRequest indicates the trigger/mode combination or inputs are invalid.
-var ErrInvalidDeployRequest = errors.New("invalid deployment request")
+var (
+	// ErrInvalidDeployRequest indicates the trigger/mode combination or inputs are invalid.
+	ErrInvalidDeployRequest = errors.New("invalid deployment request")
+	// ErrNoTargetForBranch indicates that no target of the project follows the requested branch.
+	ErrNoTargetForBranch = fmt.Errorf("%w: no target follows branch", ErrInvalidDeployRequest)
+	// ErrNothingToRetry indicates a release without failed targets that can still be retried.
+	ErrNothingToRetry = errors.New("no failed target can be retried; targets that already received a newer deployment are left alone")
+)
 
 // DeployRequest specifies parameters to enqueue a deployment job.
 type DeployRequest struct {
@@ -31,9 +37,21 @@ type DeployRequest struct {
 	CommitMessage              string
 	TarPath                    string
 	RollbackTargetDeploymentID int64
+	// Branch selects every target that follows it. Empty means the primary target's branch.
+	Branch string
+	// TargetIDs selects specific targets instead.
+	TargetIDs []int64
 }
 
-// Manager coordinates per-project serialized deployment queues, concurrency limits, and recovery.
+// job is the deployment of one release to one target.
+type job struct {
+	dep   *db.Deployment
+	req   DeployRequest
+	image string        // pinned release image, if one was built on the panel
+	build *releaseBuild // build to wait for, which then provides image
+}
+
+// Manager coordinates per-target serialized deployment queues, concurrency limits, and recovery.
 type Manager struct {
 	db     *sql.DB
 	cfg    *config.Config
@@ -44,8 +62,8 @@ type Manager struct {
 	sem          chan struct{}
 	verifyWindow time.Duration
 
-	projectLocksMu sync.Mutex
-	projectLocks   map[int64]*sync.Mutex
+	enqueueMu sync.Mutex // see startLocked
+	queue     *turnQueue
 
 	wg      sync.WaitGroup
 	baseCtx context.Context
@@ -63,7 +81,7 @@ func NewManager(database *sql.DB, cfg *config.Config, exec executor.Executor, lo
 		broker:       NewLogBroker(),
 		sem:          make(chan struct{}, 4),
 		verifyWindow: defaultVerifyWindow,
-		projectLocks: make(map[int64]*sync.Mutex),
+		queue:        newTurnQueue(),
 		baseCtx:      baseCtx,
 		cancel:       cancel,
 	}
@@ -124,43 +142,29 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 	}
 }
 
-// Enqueue validates req, creates a pending deployment record, and dispatches execution asynchronously.
+// Enqueue starts a release like EnqueueRelease and returns its first deployment.
 func (m *Manager) Enqueue(ctx context.Context, req DeployRequest) (*db.Deployment, error) {
-	project, err := db.GetProjectByID(ctx, m.db, req.ProjectID)
+	deployments, err := m.EnqueueRelease(ctx, req)
 	if err != nil {
 		return nil, err
 	}
+	return &deployments[0], nil
+}
 
-	if err := validateDeployRequest(project, req); err != nil {
-		return nil, err
-	}
-
-	dep, err := db.CreateDeployment(ctx, m.db, &db.Deployment{
-		ProjectID:     project.ID,
-		TriggerType:   req.TriggerType,
-		DeployMode:    project.DeployMode,
-		CommitHash:    req.CommitHash,
-		CommitMessage: req.CommitMessage,
-		ImageTag:      req.ImageTag,
-		Status:        "pending",
-	})
-	if err != nil {
-		return nil, err
-	}
-
+// prepareLogFile assigns the log file of a new deployment. Without one, the deployment fails when it starts.
+func (m *Manager) prepareLogFile(dep *db.Deployment) {
 	logPath := filepath.Join(m.cfg.DataDir, "logs", fmt.Sprintf("deployment-%d.log", dep.ID))
-	if err := os.MkdirAll(filepath.Dir(logPath), 0o750); err != nil {
-		return nil, fmt.Errorf("create deployment logs dir: %w", err)
+	err := os.MkdirAll(filepath.Dir(logPath), 0o750)
+	if err == nil {
+		err = db.SetDeploymentLogFilePath(context.Background(), m.db, dep.ID, logPath)
 	}
-	if err := db.SetDeploymentLogFilePath(ctx, m.db, dep.ID, logPath); err != nil {
-		return nil, err
+	if err != nil {
+		if m.logger != nil {
+			m.logger.Error("prepare deployment log failed", "deployment_id", dep.ID, "error", err)
+		}
+		return
 	}
 	dep.LogFilePath = logPath
-
-	m.wg.Add(1)
-	go m.runJob(project, dep, req)
-
-	return dep, nil
 }
 
 func validateDeployRequest(project *db.Project, req DeployRequest) error {
@@ -186,125 +190,183 @@ func validateDeployRequest(project *db.Project, req DeployRequest) error {
 	return nil
 }
 
-func (m *Manager) projectLock(projectID int64) *sync.Mutex {
-	m.projectLocksMu.Lock()
-	defer m.projectLocksMu.Unlock()
-
-	mu, ok := m.projectLocks[projectID]
-	if !ok {
-		mu = &sync.Mutex{}
-		m.projectLocks[projectID] = mu
-	}
-	return mu
-}
-
-func (m *Manager) runJob(project *db.Project, dep *db.Deployment, req DeployRequest) {
-	defer m.wg.Done()
-
-	// Ensure any uploaded tarball is always removed even if canceled before mode_upload runs.
-	if req.TarPath != "" {
-		defer func() { _ = os.Remove(req.TarPath) }()
-	}
-
-	projMu := m.projectLock(project.ID)
-	projMu.Lock()
-	defer projMu.Unlock()
-
+func (m *Manager) acquireSlot() bool {
 	select {
 	case m.sem <- struct{}{}:
-		defer func() { <-m.sem }()
+		return true
 	case <-m.baseCtx.Done():
-		m.markAborted(project.ID, dep)
-		return
+		return false
+	}
+}
+
+func (m *Manager) releaseSlot() { <-m.sem }
+
+func (m *Manager) runJob(j *job, t turn) {
+	defer m.wg.Done()
+	defer t.leave()
+
+	// Ensure any uploaded tarball is always removed even if canceled before mode_upload runs.
+	if j.req.TarPath != "" {
+		defer func() { _ = os.Remove(j.req.TarPath) }()
 	}
 
+	if t.wait(m.baseCtx) != nil {
+		m.abortTarget(j)
+		return
+	}
+	if j.build != nil {
+		select {
+		case <-j.build.done:
+			j.image = j.build.image
+		case <-m.baseCtx.Done():
+			m.abortTarget(j)
+			return
+		}
+		if j.build.err != nil {
+			err := m.track(j.dep, func(context.Context, *stepTracker, *DeploymentLogger) error {
+				return fmt.Errorf("not started, because the build failed (deployment #%d)", j.build.dep.ID)
+			})
+			m.setProjectStatus(j, err)
+			return
+		}
+	}
+
+	project, target, err := m.loadStack(j)
+	// Pulling on a worker costs the panel nothing, so those targets all update at once.
+	pullsOnWorker := err == nil && target.NodeID > 1 && (j.image != "" || project.DeployMode == "pull")
+	if !pullsOnWorker {
+		if !m.acquireSlot() {
+			m.abortTarget(j)
+			return
+		}
+		defer m.releaseSlot()
+	}
+
+	if err == nil && target.IsPrimary {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_ = db.UpdateProjectStatus(ctx, m.db, project.ID, "deploying")
+		cancel()
+	}
+	runErr := m.track(j.dep, func(ctx context.Context, steps *stepTracker, log *DeploymentLogger) error {
+		if err != nil {
+			return err
+		}
+		log.Logf("Starting %s deployment #%d for %s (mode=%s, target=%s)", j.req.TriggerType, j.dep.ID, project.Slug, project.DeployMode, target.Name)
+		return m.executeDeployment(ctx, project, j, steps, log)
+	})
+	m.setProjectStatus(j, runErr)
+}
+
+// loadStack returns the project as it is deployed on the job's target: the node, branch, folder, and
+// Compose name are the target's. It reads the latest settings, which may have changed while queued.
+func (m *Manager) loadStack(j *job) (*db.Project, *db.Target, error) {
+	project, err := db.GetProjectByID(m.baseCtx, m.db, j.dep.ProjectID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load project: %w", err)
+	}
+	target, err := db.GetTargetByID(m.baseCtx, m.db, j.dep.TargetID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load target: %w", err)
+	}
+	project.NodeID, project.GitBranch = target.NodeID, target.Branch
+	project.WorkDir, project.ComposeFile, project.Slug = target.WorkDir, target.ComposeFile, target.ComposeName
+	return project, target, nil
+}
+
+// track runs one deployment row: it opens the log, then records the status and steps around run.
+func (m *Manager) track(dep *db.Deployment, run func(ctx context.Context, steps *stepTracker, log *DeploymentLogger) error) error {
 	depLogger, err := NewDeploymentLogger(dep.ID, dep.LogFilePath, m.broker)
 	if err != nil {
 		if m.logger != nil {
 			m.logger.Error("failed to open deployment logger", "deployment_id", dep.ID, "error", err)
 		}
-		m.markAborted(project.ID, dep)
-		return
+		m.markAborted(dep)
+		return fmt.Errorf("open deployment log: %w", err)
 	}
 	defer func() { _ = depLogger.Close() }()
 
 	stateCtx, stateCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	_ = db.UpdateDeploymentStatus(stateCtx, m.db, dep.ID, "running", false)
-	_ = db.UpdateProjectStatus(stateCtx, m.db, project.ID, "deploying")
 	stateCancel()
 
-	// Reload latest project configuration in case it changed while queued.
-	latestProj, loadErr := db.GetProjectByID(m.baseCtx, m.db, project.ID)
-	if loadErr == nil {
-		project = latestProj
-	}
-
-	depLogger.Logf("Starting %s deployment #%d for %s (mode=%s)", req.TriggerType, dep.ID, project.Slug, project.DeployMode)
-
 	steps := m.newStepTracker(dep.ID)
-	execErr := m.executeDeployment(m.baseCtx, project, dep, req, steps, depLogger)
+	runErr := run(m.baseCtx, steps, depLogger)
 	// Close steps before the deployment status, so a client that sees it finished sees final steps.
-	steps.finish(execErr)
+	steps.finish(runErr)
 
 	finishCtx, finishCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer finishCancel()
-
-	if execErr != nil {
-		depLogger.Logf("ERROR: deployment failed: %v", execErr)
+	if runErr != nil {
+		depLogger.Logf("ERROR: deployment failed: %v", runErr)
 		_ = db.UpdateDeploymentStatus(finishCtx, m.db, dep.ID, "failed", true)
-		_ = db.UpdateProjectStatus(finishCtx, m.db, project.ID, "error")
-		return
+		return runErr
 	}
-
 	depLogger.Logf("Deployment #%d completed successfully", dep.ID)
 	_ = db.UpdateDeploymentStatus(finishCtx, m.db, dep.ID, "success", true)
-
-	projStatus := "running"
-	if containers, listErr := m.execForNode(project.NodeID).ListContainers(finishCtx, project.Slug); listErr == nil {
-		projStatus = docker.DeriveProjectStatus(containers)
-	}
-	_ = db.UpdateProjectStatus(finishCtx, m.db, project.ID, projStatus)
+	return nil
 }
 
-func (m *Manager) markAborted(projectID int64, dep *db.Deployment) {
+// setProjectStatus reflects a finished deployment on the project, which shows the containers of its
+// primary target. Other targets do not affect it.
+func (m *Manager) setProjectStatus(j *job, runErr error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	target, err := db.GetTargetByID(ctx, m.db, j.dep.TargetID)
+	if err != nil || !target.IsPrimary {
+		return
+	}
+	status := "error"
+	if runErr == nil {
+		status = "running"
+		if containers, listErr := m.execForNode(target.NodeID).ListContainers(ctx, target.ComposeName); listErr == nil {
+			status = docker.DeriveProjectStatus(containers)
+		}
+	}
+	_ = db.UpdateProjectStatus(ctx, m.db, j.dep.ProjectID, status)
+}
+
+func (m *Manager) abortTarget(j *job) {
+	m.markAborted(j.dep)
+	m.setProjectStatus(j, context.Canceled)
+}
+
+func (m *Manager) markAborted(dep *db.Deployment) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = db.UpdateDeploymentStatus(ctx, m.db, dep.ID, "failed", true)
-	_ = db.UpdateProjectStatus(ctx, m.db, projectID, "error")
 	m.broker.Close(dep.ID)
 }
 
-func (m *Manager) executeDeployment(ctx context.Context, project *db.Project, dep *db.Deployment, req DeployRequest, steps *stepTracker, log *DeploymentLogger) error {
-	if req.TriggerType == "rollback" {
-		return m.runRollback(ctx, project, dep, req, steps, log)
+func (m *Manager) executeDeployment(ctx context.Context, project *db.Project, j *job, steps *stepTracker, log *DeploymentLogger) error {
+	if j.image != "" {
+		return m.runImage(ctx, project, j.dep, j.image, steps, log)
+	}
+	if j.req.TriggerType == "rollback" {
+		return m.runRollback(ctx, project, j.dep, j.req, steps, log)
 	}
 
 	switch project.DeployMode {
 	case "build":
-		return m.runBuild(ctx, project, dep, steps, log)
+		return m.runBuild(ctx, project, j.dep, steps, log)
 	case "pull":
-		return m.runPull(ctx, project, dep, req.ImageTag, steps, log)
+		return m.runPull(ctx, project, j.dep, j.req.ImageTag, steps, log)
 	case "upload":
-		return m.runUpload(ctx, project, dep, req.TarPath, steps, log)
+		return m.runUpload(ctx, project, j.dep, j.req.TarPath, steps, log)
 	default:
 		return fmt.Errorf("unsupported deploy_mode %q", project.DeployMode)
 	}
 }
 
-func (m *Manager) prepareEnvFile(ctx context.Context, project *db.Project, overrides map[string]string, log *DeploymentLogger) error {
-	vars, err := db.ListEnvVars(ctx, m.db, project.ID)
+// envPairs layers the project's shared values, the target's own values (unless targetID is 0), and overrides.
+func (m *Manager) envPairs(ctx context.Context, projectID, targetID int64, overrides map[string]string) ([]docker.EnvPair, error) {
+	vars, err := db.ListEnvVars(ctx, m.db, projectID)
 	if err != nil {
-		return fmt.Errorf("load env vars: %w", err)
+		return nil, fmt.Errorf("load env vars: %w", err)
 	}
-	// Deployments run on the primary target, whose own values win over the shared ones.
-	targets, err := db.ListTargets(ctx, m.db, project.ID)
-	if err != nil {
-		return fmt.Errorf("load targets: %w", err)
-	}
-	if len(targets) > 0 && targets[0].IsPrimary {
-		own, err := db.ListTargetEnvVars(ctx, m.db, targets[0].ID)
+	if targetID != 0 {
+		own, err := db.ListTargetEnvVars(ctx, m.db, targetID)
 		if err != nil {
-			return fmt.Errorf("load target env vars: %w", err)
+			return nil, fmt.Errorf("load target env vars: %w", err)
 		}
 		vars = append(vars, own...)
 	}
@@ -313,7 +375,7 @@ func (m *Manager) prepareEnvFile(ctx context.Context, project *db.Project, overr
 	for _, v := range vars {
 		plain, decErr := crypto.Decrypt(v.ValueEnc, m.cfg.MasterKey)
 		if decErr != nil {
-			return fmt.Errorf("decrypt env var %q: %w", v.Key, decErr)
+			return nil, fmt.Errorf("decrypt env var %q: %w", v.Key, decErr)
 		}
 		byKey[v.Key] = plain
 	}
@@ -327,7 +389,15 @@ func (m *Manager) prepareEnvFile(ctx context.Context, project *db.Project, overr
 	for k, v := range byKey {
 		pairs = append(pairs, docker.EnvPair{Key: k, Value: v})
 	}
+	return pairs, nil
+}
 
+// prepareEnvFile writes the .env of the target that dep deploys to.
+func (m *Manager) prepareEnvFile(ctx context.Context, project *db.Project, dep *db.Deployment, overrides map[string]string, log *DeploymentLogger) error {
+	pairs, err := m.envPairs(ctx, project.ID, dep.TargetID, overrides)
+	if err != nil {
+		return err
+	}
 	destPath, err := m.execForNode(project.NodeID).WriteEnvFile(ctx, project.WorkDir, pairs)
 	if err != nil {
 		return fmt.Errorf("write .env file: %w", err)

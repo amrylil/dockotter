@@ -22,7 +22,7 @@ func (m *Manager) runBuild(ctx context.Context, project *db.Project, dep *db.Dep
 	}
 
 	steps.begin(stepEnv)
-	if err := m.prepareEnvFile(ctx, project, nil, log); err != nil {
+	if err := m.prepareEnvFile(ctx, project, dep, nil, log); err != nil {
 		return err
 	}
 

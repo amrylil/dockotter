@@ -61,39 +61,7 @@ func (s *Server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetBranch := project.GitBranch
-	if targetBranch == "" {
-		targetBranch = "main"
-	}
-	if !webhook.MatchesBranch(pushInfo.Ref, targetBranch) {
-		writeJSON(w, http.StatusOK, map[string]string{
-			"status": "ignored",
-			"reason": "branch mismatch",
-		})
-		return
-	}
-
-	dep, err := s.runner.Enqueue(r.Context(), runner.DeployRequest{
-		ProjectID:     project.ID,
-		TriggerType:   "webhook",
-		CommitHash:    pushInfo.CommitHash,
-		CommitMessage: pushInfo.CommitMessage,
-	})
-	if err != nil {
-		if errors.Is(err, runner.ErrInvalidDeployRequest) {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("github webhook enqueue failed", "slug", slug, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to enqueue webhook deployment")
-		return
-	}
-
-	writeJSON(w, http.StatusAccepted, map[string]any{
-		"deployment": dep,
-	})
+	s.deployPush(w, r, project, "github", pushInfo.Ref, pushInfo.CommitHash, pushInfo.CommitMessage)
 }
 
 func (s *Server) handleGitLabWebhook(w http.ResponseWriter, r *http.Request) {
@@ -132,37 +100,34 @@ func (s *Server) handleGitLabWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetBranch := project.GitBranch
-	if targetBranch == "" {
-		targetBranch = "main"
+	s.deployPush(w, r, project, "gitlab", pushInfo.Ref, pushInfo.CommitHash, pushInfo.CommitMessage)
+}
+
+// deployPush starts a release on every target that follows the pushed branch.
+func (s *Server) deployPush(w http.ResponseWriter, r *http.Request, project *db.Project, provider, ref, commitHash, commitMessage string) {
+	branch := strings.TrimPrefix(strings.TrimSpace(ref), "refs/heads/")
+	ignore := func(reason string) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ignored", "reason": reason})
 	}
-	if !webhook.MatchesBranch(pushInfo.Ref, targetBranch) {
-		writeJSON(w, http.StatusOK, map[string]string{
-			"status": "ignored",
-			"reason": "branch mismatch",
-		})
+	switch {
+	case branch == "" || strings.HasPrefix(branch, "refs/"):
+		ignore("branch mismatch")
+		return
+	case len(commitHash) >= 40 && strings.Trim(commitHash, "0") == "":
+		ignore("branch deleted")
 		return
 	}
 
-	dep, err := s.runner.Enqueue(r.Context(), runner.DeployRequest{
+	deployments, err := s.runner.EnqueueRelease(r.Context(), runner.DeployRequest{
 		ProjectID:     project.ID,
 		TriggerType:   "webhook",
-		CommitHash:    pushInfo.CommitHash,
-		CommitMessage: pushInfo.CommitMessage,
+		Branch:        branch,
+		CommitHash:    commitHash,
+		CommitMessage: commitMessage,
 	})
-	if err != nil {
-		if errors.Is(err, runner.ErrInvalidDeployRequest) {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if s.logger != nil {
-			s.logger.Error("gitlab webhook enqueue failed", "slug", slug, "error", err)
-		}
-		writeError(w, http.StatusInternalServerError, "failed to enqueue webhook deployment")
+	if errors.Is(err, runner.ErrNoTargetForBranch) {
+		ignore("branch mismatch")
 		return
 	}
-
-	writeJSON(w, http.StatusAccepted, map[string]any{
-		"deployment": dep,
-	})
+	s.writeDeployments(w, deployments, err, "failed to enqueue "+provider+" webhook deployment")
 }

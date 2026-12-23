@@ -17,6 +17,7 @@ const (
 	stepRestoreImage  = "restore_image"
 	stepEnv           = "env"
 	stepBuild         = "build"
+	stepPush          = "push"
 	stepPull          = "pull"
 	stepSnapshot      = "snapshot"
 	stepUp            = "up"

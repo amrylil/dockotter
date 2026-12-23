@@ -34,8 +34,8 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `registries` | `name` unik, `host`, `push_user`, `push_token_enc`, `pull_user`, `pull_token_enc` | `projects.registry_id` NULL berarti login ada di project |
 | `targets` | unik (`project_id`, `name`), (`node_id`, `compose_name`), (`project_id`, `node_id`, `work_dir`); `branch`, `is_primary` | Satu target utama per project, disinkronkan dari `projects` oleh `syncPrimaryTarget` |
 | `target_env_vars` | PK (`target_id`, `key`), `value_enc`, `is_secret` | Menimpa `env_vars`; selalu terenkripsi |
-| `releases` | `project_id`, `trigger_type` | Satu push atau satu klik deploy |
-| `deployments` | `project_id`, `target_id`, `release_id`, `trigger_type`, `status`, `commit_hash`, `image_tag`, `log_file_path` | Isi log ada di disk |
+| `releases` | `project_id`, `trigger_type`, `branch`, `commit_hash`, `image_tag`, `image` | Satu push atau satu klik deploy. `image`: hasil build di panel, dikunci dengan digest |
+| `deployments` | `project_id`, `kind`, `target_id`, `release_id`, `trigger_type`, `status`, `commit_hash`, `image_tag`, `log_file_path` | Isi log ada di disk |
 | `deployment_steps` | PK (`deployment_id`, `position`), `name`, `status`, `error`, `started_at`, `finished_at` | Waktu dalam milidetik; deployment lama tidak punya baris |
 | `domain_providers` | `provider` (PK), `enabled`, `config_json_enc` | Seluruh JSON terenkripsi |
 | `domains` | `hostname` unik, `provider`, `target_url`, `tls_mode`, `status`, `provider_record_id` | `provider_record_id`: ID DNS Cloudflare atau path file |
@@ -47,6 +47,7 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `projects.deploy_mode` | `build`, `pull`, `upload` | CHECK |
 | `projects.log_parser_type` | `plain`, `laravel`, `json` | CHECK |
 | `projects.status` | `idle`, `deploying`, `running`, `error` | Kode |
+| `deployments.kind` | `deploy`, `build` (build di panel, tanpa target) | Kode |
 | `deployments.trigger_type` | `manual`, `webhook`, `upload`, `rollback` | Kode |
 | `deployments.status` | `pending`, `running`, `success`, `failed` | Kode |
 | `deployment_steps.status` | `pending`, `running`, `success`, `warning`, `failed`, `skipped` | Kode |

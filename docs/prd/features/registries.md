@@ -20,7 +20,7 @@ Field: `name`, `host`, `push_user`, `push_token`, `pull_user`, `pull_token`. Pro
 | Push | Panel saja, tidak pernah dikirim ke worker | Tulis |
 | Pull | Setiap node yang menarik image | Baca saja |
 
-- Minimal satu login harus diisi. Push login baru dipakai untuk mengirim image pada [tahap 5b-2](deployment-pipeline.md).
+- Minimal satu login harus diisi. Push login dipakai panel untuk mengirim image hasil build ke [semua target](releases.md).
 - Tanpa pull login, node panel memakai push login. Worker menarik image tanpa login, dengan catatan di log.
 
 ## Perilaku
@@ -29,7 +29,7 @@ Field: `name`, `host`, `push_user`, `push_token`, `pull_user`, `pull_token`. Pro
 - Token kosong saat mengubah berarti token lama dipertahankan. Username kosong menghapus login itu.
 - Mengganti `host` mewajibkan token diisi ulang, supaya token lama tidak pernah dikirim ke alamat lain. `host` tidak bisa diganti selama registry dipakai project.
 - Registry yang masih dipakai project tidak bisa dihapus.
-- Pada mode selain `upload`, `image_ref` harus menunjuk ke registry yang dipilih.
+- Pada mode selain `upload`, `image_ref` harus menunjuk ke registry yang dipilih. Pada mode `build` dengan registry, `image_ref` wajib diisi.
 - **Test login** mencoba push login dari panel, dan pull login dari node yang dipilih. Tes ini memastikan node bisa menjangkau registry dan token diterima, tetapi tidak memeriksa izin baca atau tulisnya.
 - Login memakai `DOCKER_CONFIG` sementara di node yang bersangkutan dan langsung dihapus. Login Docker milik host tidak dipakai maupun diubah.
 

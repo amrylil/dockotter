@@ -20,7 +20,7 @@ Tidak ada.
 
 ## Direncanakan
 
-- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4, 5a ([target](../prd/features/targets.md)), dan 5b-1 ([registry](../prd/features/registries.md)) selesai, belum dirilis. Berikutnya 5b-2: build sekali, push ke registry, lalu deploy paralel ke semua target.
+- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4, 5a ([target](../prd/features/targets.md)), dan 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)) selesai, belum dirilis. Berikutnya 5c: migrasi database per target. Rilis ke banyak target sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; GHCR, Docker Hub, dan server terpisah belum.
 
 ## Bug dan celah terbuka
 
@@ -31,11 +31,12 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 - [ ] **Rollback mode `pull` bisa memakai tag yang salah.** Deploy tanpa `image_tag` mencatat `image_ref` utuh (misalnya `ghcr.io/org/app:latest`), lalu rollback memakainya sebagai `IMAGE_TAG`. (`internal/runner/mode_pull.go`, `rollback.go`)
 - [ ] **Chunk upload yang ditinggalkan tidak pernah dibersihkan** dari `data/uploads/chunks/`. (`internal/api/upload.go`)
 - [ ] **Alasan gagal tes provider tidak tampil di UI.** Backend mengirim `message` tanpa `error` **[terbukti]**, sedangkan `apiFetch` membaca `error`, jadi yang muncul hanya "Request failed with status 502". (`internal/api/domains.go`, `web/src/lib/api.ts`)
-- [ ] **Hapus project meninggalkan container, image snapshot, dan file log** tanpa peringatan dari API. (`internal/api/projects.go`)
+- [ ] **Hapus project meninggalkan container, image snapshot, folder `data/builds/project-<id>`, dan file log** tanpa peringatan dari API. (`internal/api/projects.go`)
 
 ### Prioritas rendah
 
-- [ ] Image snapshot `dockpilot-<slug>:dep-<id>` dan log deployment bertambah terus tanpa batas retensi.
+- [ ] Image snapshot `dockpilot-<slug>:dep-<id>`, image rilis per commit (di panel, target, dan registry), serta log deployment bertambah terus tanpa batas retensi.
+- [ ] Aksi container dan log hanya untuk target utama; target lain belum punya halaman sendiri.
 - [ ] `admin_url` Caddy disimpan tetapi tidak dipakai, dan `tls_mode: custom` tidak berpengaruh pada Caddy.
 
 ## Dokumentasi yang perlu dibereskan

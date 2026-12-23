@@ -27,9 +27,11 @@
   {#if steps.length === 0}
     <p class="text-[var(--ink-muted)]">
       {#if deployment.status === 'pending'}
-        Waiting for an earlier deployment to finish.
+        Waiting for the build or an earlier deployment to finish.
       {:else if deployment.status === 'running'}
         Preparing steps...
+      {:else if deployment.status === 'failed' && deployment.release_id}
+        This deployment stopped before its first step. The log below says why.
       {:else}
         No step details were recorded for this deployment.
       {/if}
