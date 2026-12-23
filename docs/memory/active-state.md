@@ -20,7 +20,7 @@ Tidak ada.
 
 ## Direncanakan
 
-- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4, 5a ([target](../prd/features/targets.md)), dan 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)) selesai, belum dirilis. Berikutnya 5c: migrasi database per target. Rilis ke banyak target sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; GHCR, Docker Hub, dan server terpisah belum.
+- [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai, belum dirilis: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
 
 ## Bug dan celah terbuka
 

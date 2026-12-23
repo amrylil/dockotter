@@ -138,6 +138,19 @@ func (e *RemoteExecutor) ComposeUp(ctx context.Context, project *db.Project, noB
 	}, dispatchLine(onLine), nil)
 }
 
+// ComposeMigrate runs a one-off migration container on the remote node and streams output lines.
+func (e *RemoteExecutor) ComposeMigrate(ctx context.Context, project *db.Project, service string, command, extraEnv []string, onLine func(line string)) error {
+	if err := e.ensureHub(); err != nil {
+		return err
+	}
+	return explainUnsupported(e.hub.CallStream(ctx, e.nodeID, MethodComposeMigrate, ComposeMigrateParams{
+		Project:  stackOf(project),
+		Service:  service,
+		Command:  command,
+		ExtraEnv: extraEnv,
+	}, dispatchLine(onLine), nil))
+}
+
 // LoadImage streams tarPath in chunks over WebSocket to the remote agent and loads it into Docker.
 func (e *RemoteExecutor) LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error) {
 	if err := e.ensureHub(); err != nil {

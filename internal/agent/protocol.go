@@ -36,6 +36,7 @@ const (
 	MethodComposePull         = "ComposePull"
 	MethodPullImage           = "PullImage"
 	MethodComposeUp           = "ComposeUp"
+	MethodComposeMigrate      = "ComposeMigrate"
 	MethodLoadImage           = "LoadImage"
 	MethodGitSync             = "GitSync"
 	MethodGitCheckout         = "GitCheckout"
@@ -110,6 +111,14 @@ type PullImageParams struct {
 type ComposeUpParams struct {
 	Project  *db.Project `json:"project"`
 	NoBuild  bool        `json:"no_build"`
+	ExtraEnv []string    `json:"extra_env,omitempty"`
+}
+
+// ComposeMigrateParams carries arguments for MethodComposeMigrate.
+type ComposeMigrateParams struct {
+	Project  *db.Project `json:"project"`
+	Service  string      `json:"service"`
+	Command  []string    `json:"command"`
 	ExtraEnv []string    `json:"extra_env,omitempty"`
 }
 

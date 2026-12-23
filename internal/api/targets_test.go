@@ -61,6 +61,7 @@ func TestTargetsAPI(t *testing.T) {
 		"outside base":  {"name": "x", "node_id": node.ID, "work_dir": "/etc"},
 		"escaping file": {"name": "x", "node_id": node.ID, "compose_file": "../x.yml"},
 		"bad branch":    {"name": "x", "node_id": node.ID, "branch": "--upload-pack=x"},
+		"bad migration": {"name": "x", "node_id": node.ID, "compose_name": "y", "migrate_mode": "yes"},
 		"bad compose":   {"name": "x", "node_id": node.ID, "compose_name": "Bad Name"},
 	} {
 		if rec := env.doRequest(t, "POST", targetsURL, body, cookie); rec.Code != http.StatusBadRequest {
@@ -75,7 +76,7 @@ func TestTargetsAPI(t *testing.T) {
 		Target targetResponse `json:"target"`
 	}
 	call("POST", targetsURL, map[string]any{"name": "Pemda A", "node_id": node.ID, "branch": "main"}, 201, &made)
-	if got := made.Target; got.IsPrimary || got.WorkDir != appDir || got.ComposeName != "app" || got.Branch != "main" {
+	if got := made.Target; got.IsPrimary || got.MigrateMode != "off" || got.WorkDir != appDir || got.ComposeName != "app" || got.Branch != "main" {
 		t.Fatalf("created target = %+v, want project defaults for omitted fields", got)
 	}
 	pemdaURL := fmt.Sprintf("/api/targets/%d", made.Target.ID)
@@ -89,6 +90,17 @@ func TestTargetsAPI(t *testing.T) {
 		t.Errorf("renamed primary = %+v", made.Target)
 	}
 	call("PUT", primaryURL, map[string]any{"branch": "main"}, 400, nil)
+
+	// The migration mode is set per target, the primary one included, and kept when omitted.
+	call("PUT", primaryURL, map[string]any{"migrate_mode": "auto"}, 200, nil)
+	call("PUT", pemdaURL, map[string]any{"migrate_mode": "manual"}, 200, nil)
+	call("PUT", pemdaURL, map[string]any{"migrate_mode": "always"}, 400, nil)
+	call("PUT", pemdaURL, map[string]any{"branch": "main"}, 200, nil)
+	call("PUT", fmt.Sprintf("/api/projects/%d", proj.Project.ID), projectBody, 200, nil)
+	call("GET", targetsURL, nil, 200, &list)
+	if list.Targets[0].MigrateMode != "auto" || list.Targets[1].MigrateMode != "manual" {
+		t.Errorf("migration modes = %+v", list.Targets)
+	}
 	call("DELETE", primaryURL, nil, 409, nil)
 
 	// Overrides are stored encrypted, masked by default, and separate from the shared values.

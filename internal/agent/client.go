@@ -408,6 +408,18 @@ func (c *Client) handleRPC(
 		err := c.cfg.Exec.ComposeUp(ctx, p.Project, p.NoBuild, p.ExtraEnv, sendLine)
 		replyStreamEnd(nil, err)
 
+	case MethodComposeMigrate:
+		var p ComposeMigrateParams
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyStreamEnd(nil, err)
+			return
+		}
+		if p.Project == nil {
+			replyStreamEnd(nil, errors.New("project payload is required"))
+			return
+		}
+		replyStreamEnd(nil, c.cfg.Exec.ComposeMigrate(ctx, p.Project, p.Service, p.Command, p.ExtraEnv, sendLine))
+
 	case MethodLoadImage:
 		var p LoadImageParams
 		if err := unmarshalParams(req.Params, &p); err != nil {

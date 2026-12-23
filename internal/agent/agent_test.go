@@ -84,6 +84,11 @@ func (m *mockAgentExec) ComposeUp(_ context.Context, _ *db.Project, noBuild bool
 	return nil
 }
 
+func (m *mockAgentExec) ComposeMigrate(_ context.Context, p *db.Project, service string, command, _ []string, onLine func(string)) error {
+	onLine(fmt.Sprintf("migrate %s %s %q", p.Slug, service, command))
+	return nil
+}
+
 func (m *mockAgentExec) LoadImage(_ context.Context, tarPath string, onLine func(string)) ([]string, error) {
 	raw, err := os.ReadFile(tarPath)
 	if err != nil {
@@ -234,6 +239,14 @@ func TestHubAndClientRPCStreamingAndReconnect(t *testing.T) {
 	})
 	if err != nil || len(imageLines) != 1 || imageLines[0] != "pulled ghcr.io/org/app:v1 as reader" {
 		t.Fatalf("PullImage failed: lines=%v err=%v", imageLines, err)
+	}
+
+	var migrateLines []string
+	err = remote.ComposeMigrate(ctx, &db.Project{Slug: "demo"}, "web", []string{"sh", "-c", "a b"}, nil, func(line string) {
+		migrateLines = append(migrateLines, line)
+	})
+	if err != nil || len(migrateLines) != 1 || migrateLines[0] != `migrate demo web ["sh" "-c" "a b"]` {
+		t.Fatalf("ComposeMigrate failed: lines=%v err=%v", migrateLines, err)
 	}
 
 	var fileEvents []logtail.LogEvent

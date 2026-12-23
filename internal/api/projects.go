@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -13,25 +14,27 @@ import (
 )
 
 type projectPayload struct {
-	Name                string `json:"name"`
-	Slug                string `json:"slug"`
-	DeployMode          string `json:"deploy_mode"`
-	WorkDir             string `json:"work_dir"`
-	ComposeFile         string `json:"compose_file"`
-	GitRepoURL          string `json:"git_repo_url"`
-	GitBranch           string `json:"git_branch"`
-	GitToken            string `json:"git_token"`
-	ClearGitToken       bool   `json:"clear_git_token"`
-	RegistryURL         string `json:"registry_url"`
-	RegistryUser        string `json:"registry_user"`
-	RegistryPass        string `json:"registry_pass"`
-	ClearRegistryPass   bool   `json:"clear_registry_pass"`
-	RegistryID          *int64 `json:"registry_id"` // omitted keeps the current choice, 0 clears it
-	ImageRef            string `json:"image_ref"`
-	CustomLogPath       string `json:"custom_log_path"`
-	LogParserType       string `json:"log_parser_type"`
-	NodeID              int64  `json:"node_id"`
-	RotateWebhookSecret bool   `json:"rotate_webhook_secret"`
+	Name                string  `json:"name"`
+	Slug                string  `json:"slug"`
+	DeployMode          string  `json:"deploy_mode"`
+	WorkDir             string  `json:"work_dir"`
+	ComposeFile         string  `json:"compose_file"`
+	GitRepoURL          string  `json:"git_repo_url"`
+	GitBranch           string  `json:"git_branch"`
+	GitToken            string  `json:"git_token"`
+	ClearGitToken       bool    `json:"clear_git_token"`
+	RegistryURL         string  `json:"registry_url"`
+	RegistryUser        string  `json:"registry_user"`
+	RegistryPass        string  `json:"registry_pass"`
+	ClearRegistryPass   bool    `json:"clear_registry_pass"`
+	RegistryID          *int64  `json:"registry_id"` // omitted keeps the current choice, 0 clears it
+	ImageRef            string  `json:"image_ref"`
+	MigrateService      *string `json:"migrate_service"` // omitted keeps the current value
+	MigrateCommand      *string `json:"migrate_command"` // omitted keeps the current value
+	CustomLogPath       string  `json:"custom_log_path"`
+	LogParserType       string  `json:"log_parser_type"`
+	NodeID              int64   `json:"node_id"`
+	RotateWebhookSecret bool    `json:"rotate_webhook_secret"`
 }
 
 type projectResponse struct {
@@ -50,6 +53,8 @@ type projectResponse struct {
 	HasRegistryPass  bool                    `json:"has_registry_pass"`
 	RegistryID       int64                   `json:"registry_id"`
 	ImageRef         string                  `json:"image_ref"`
+	MigrateService   string                  `json:"migrate_service"`
+	MigrateCommand   string                  `json:"migrate_command"`
 	CustomLogPath    string                  `json:"custom_log_path"`
 	LogParserType    string                  `json:"log_parser_type"`
 	NodeID           int64                   `json:"node_id"`
@@ -80,6 +85,8 @@ func toProjectResponse(p *db.Project, containers []docker.ContainerInfo) project
 		HasRegistryPass:  p.RegistryPassEnc != "",
 		RegistryID:       p.RegistryID,
 		ImageRef:         p.ImageRef,
+		MigrateService:   p.MigrateService,
+		MigrateCommand:   p.MigrateCommand,
 		CustomLogPath:    p.CustomLogPath,
 		LogParserType:    p.LogParserType,
 		NodeID:           p.NodeID,
@@ -418,6 +425,11 @@ func (s *Server) validateAndBuildProject(req *projectPayload, existing *db.Proje
 		registryID = existing.RegistryID
 	}
 
+	migrateService, migrateCommand, errMsg := migrationOf(req, existing)
+	if errMsg != "" {
+		return nil, errMsg
+	}
+
 	return &db.Project{
 		Name:            name,
 		Slug:            slug,
@@ -432,8 +444,42 @@ func (s *Server) validateAndBuildProject(req *projectPayload, existing *db.Proje
 		RegistryPassEnc: registryPassEnc,
 		RegistryID:      registryID,
 		ImageRef:        strings.TrimSpace(req.ImageRef),
+		MigrateService:  migrateService,
+		MigrateCommand:  migrateCommand,
 		CustomLogPath:   customLogPath,
 		LogParserType:   logParserType,
 		NodeID:          nodeID,
 	}, ""
+}
+
+var composeServicePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+
+// migrationOf validates the migration settings of req; omitted ones keep the value from existing.
+func migrationOf(req *projectPayload, existing *db.Project) (service, command, errMsg string) {
+	if existing != nil {
+		service, command = existing.MigrateService, existing.MigrateCommand
+	}
+	if req.MigrateService != nil {
+		service = strings.TrimSpace(*req.MigrateService)
+	}
+	if req.MigrateCommand != nil {
+		command = strings.TrimSpace(*req.MigrateCommand)
+	}
+	if service == "" && command == "" {
+		return "", "", ""
+	}
+	if service == "" || command == "" {
+		return "", "", "migrate_service and migrate_command must be set together"
+	}
+	if !composeServicePattern.MatchString(service) {
+		return "", "", "migrate_service must be the name of a service in the Compose file"
+	}
+	words, err := docker.SplitCommand(command)
+	if err != nil {
+		return "", "", "invalid migrate_command: " + err.Error()
+	}
+	if len(words) == 0 || words[0] == "" {
+		return "", "", "invalid migrate_command: it has no program to run"
+	}
+	return service, command, ""
 }

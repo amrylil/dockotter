@@ -1,6 +1,6 @@
 # Pipeline & Matrix Deployment
 
-> **Status:** Tahap 1–4, 5a, dan 5b selesai (belum dirilis). Berikutnya: 5c.
+> **Status:** Semua tahap (1–4 dan 5a–5d) selesai, belum dirilis.
 
 **Kode:** `internal/runner/steps.go`, `verify.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
 
@@ -28,6 +28,9 @@ Deploy ke beberapa target ada di [Tahap 5](#tahap-5--matrix-multi-target).
 | `upload` | `load` → `snapshot` → `env` → `up` → `verify` |
 | Rollback dari snapshot | `restore_image` → `env` → `up` → `verify` |
 | Rollback `build` dari commit | `git_checkout` → `env` → `build` → `up` → `verify` |
+| Migrasi atas permintaan | `env` → `migrate`; tanpa registry hanya `migrate` |
+
+Pada target dengan [migrasi otomatis](migrations.md), setiap deploy (bukan rollback) punya langkah `migrate` tepat sebelum `up`.
 
 - Daftar langkah dicatat sebagai `pending` saat job mulai, supaya pipeline langsung tampil utuh. Rollback `build` mulai dengan daftar snapshot, lalu daftarnya diganti dengan jalur commit jika snapshot tidak bisa dipakai.
 - Status langkah: `pending`, `running`, `success`, `warning`, `failed`, `skipped`.
@@ -130,15 +133,15 @@ push main ────► panel: build sekali ─► registry ────┬─
 
 #### Cloudflare Tunnel
 
-Provider Cloudflare sekarang hanya menyimpan satu `tunnel_id` dan satu `zone_id` untuk seluruh panel. Satu tunnel tidak boleh dipakai bersama oleh beberapa server, karena Cloudflare bisa meneruskan permintaan ke server mana pun yang terhubung ke tunnel itu. Jadi `tunnel_id` dan `zone_id` harus bisa diatur per target, dan `cloudflared` berjalan di tiap server.
+Satu tunnel tidak boleh dipakai bersama oleh beberapa server, karena Cloudflare bisa meneruskan permintaan ke server mana pun yang terhubung ke tunnel itu. Jadi `tunnel_id` dan `zone_id` diatur per target, dan `cloudflared` berjalan di tiap server.
 
 #### Tahapan
 
 - [x] **5a — Target.** Tabel target dan rilis, env per target, dan halaman pengaturannya. Project lama menjadi satu project dengan satu target, dengan nama Compose, folder, dan webhook yang tetap sama. Perilakunya ada di [Deploy target](targets.md).
 - [x] **5b-1 — Registry.** Halaman registry dengan tombol tes login, pilihan registry di project, dan login registry di worker. Perilakunya ada di [Registry](registries.md).
 - [x] **5b-2 — Build sekali, kirim ke semua.** Pemilihan target dari branch pada webhook, push ke registry, pull paralel, matrix target × langkah, dan tombol ulangi yang gagal. Perilakunya ada di [Rilis ke banyak target](releases.md).
-- [ ] **5c — Migrasi database.** Perintah per project, mode per target, dan RPC agent untuk menjalankannya.
-- [ ] **5d — Tunnel per target.**
+- [x] **5c — Migrasi database.** Perintah per project, mode per target, dan RPC agent untuk menjalankannya. Perilakunya ada di [Migrasi database](migrations.md).
+- [x] **5d — Tunnel per target.** Perilakunya ada di [Domain & SSL](domains-ssl.md#tunnel-per-target).
 
 **Selesai jika:** satu push ke `main` memperbarui semua target yang online dengan image yang identik, target yang offline terlihat gagal dan bisa diulang sendiri, dan push ke `staging` tidak pernah menyentuh target `main`.
 
@@ -164,4 +167,6 @@ Provider Cloudflare sekarang hanya menyimpan satu `tunnel_id` dan satu `zone_id`
 - **Tahap 2–3:** `npm run check`, lalu dicoba di browser. Proyek ini belum punya test komponen UI.
 - **Tahap 5a dan 5b-1:** lihat [Deploy target](targets.md) dan [Registry](registries.md).
 - **Tahap 5b-2:** lihat [Rilis ke banyak target](releases.md).
+- **Tahap 5c:** lihat [Migrasi database](migrations.md).
+- **Tahap 5d:** lihat [Domain & SSL](domains-ssl.md#tunnel-per-target).
 - **Tahap 4:** `TestWatchContainers`, `TestDeploymentFailsWhenContainerCrashes` (remote), `TestVerifyWithDocker`. Test lain memperpendek masa pantau dengan `SetVerifyWindow`.

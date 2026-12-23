@@ -53,6 +53,11 @@ type siteExec struct {
 	onPull   func()
 	stacks   map[string]string // Compose name -> running version
 	slowTag  time.Duration
+	// Database migrations: what ran them, and how the next one ends.
+	migrated   []string // version@REGION
+	migrateErr error
+	onMigrate  func()
+	crashing   bool // the app's container exits
 }
 
 func (s *siteExec) lock() (func(), error) {
@@ -152,7 +157,31 @@ func (s *siteExec) ComposeUp(_ context.Context, p *db.Project, _ bool, _ []strin
 	return nil
 }
 
+func (s *siteExec) ComposeMigrate(_ context.Context, _ *db.Project, service string, command, _ []string, _ func(string)) error {
+	s.mu.Lock()
+	hook := s.onMigrate
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if service != "web" || strings.Join(command, "|") != "app|migrate|--note|two words" {
+		return fmt.Errorf("unexpected migration %s %q", service, command)
+	}
+	s.migrated = append(s.migrated, s.images[shopImage+":latest"]+"@"+s.env["REGION"])
+	return s.migrateErr
+}
+
 func (s *siteExec) ListContainers(context.Context, string) ([]docker.ContainerInfo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.crashing {
+		return []docker.ContainerInfo{{ID: "c1", Name: "shop-web-1", State: "exited", Status: "Exited (1) 1 second ago"}}, nil
+	}
 	return []docker.ContainerInfo{{ID: "c1", Name: "shop-web-1", State: "running"}}, nil
 }
 

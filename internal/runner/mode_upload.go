@@ -17,7 +17,7 @@ func (m *Manager) runUpload(ctx context.Context, project *db.Project, dep *db.De
 	defer func() { _ = os.Remove(tarPath) }()
 
 	exec := m.execForNode(project.NodeID)
-	steps.plan(stepLoad, stepSnapshot, stepEnv, stepUp, stepVerify)
+	steps.plan(startSteps(project, stepLoad, stepSnapshot, stepEnv)...)
 
 	steps.begin(stepLoad)
 	isGzip, err := isGzipFile(tarPath)

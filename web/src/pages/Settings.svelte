@@ -35,6 +35,9 @@
   let clearRegistryPass = $state(false);
   let imageRef = $state('');
 
+  let migrateService = $state('');
+  let migrateCommand = $state('');
+
   let customLogPath = $state('');
   let logParserType = $state<LogParserType>('plain');
 
@@ -64,6 +67,8 @@
     registryPass = '';
     clearRegistryPass = false;
     imageRef = p.image_ref || '';
+    migrateService = p.migrate_service || '';
+    migrateCommand = p.migrate_command || '';
     customLogPath = p.custom_log_path || '';
     logParserType = p.log_parser_type || 'plain';
   }
@@ -116,6 +121,8 @@
         registry_pass: registryPass || undefined,
         clear_registry_pass: clearRegistryPass || undefined,
         image_ref: imageRef.trim(),
+        migrate_service: migrateService.trim(),
+        migrate_command: migrateCommand.trim(),
         custom_log_path: customLogPath.trim(),
         log_parser_type: logParserType,
         node_id: nodeId,
@@ -342,6 +349,38 @@
             </p>
           </div>
         {/if}
+      </section>
+
+      <!-- Database migration -->
+      <section class="p-6 space-y-4">
+        <h2>Database migration</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <label class="block space-y-1.5">
+            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Compose service</span>
+            <input type="text" bind:value={migrateService} required={migrateCommand.trim() !== ''} placeholder="app" class="{inputCls} font-mono" />
+          </label>
+          <label class="block space-y-1.5 sm:col-span-2">
+            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Command</span>
+            <input
+              type="text"
+              bind:value={migrateCommand}
+              required={migrateService.trim() !== ''}
+              placeholder="php artisan migrate --force"
+              class="{inputCls} font-mono"
+            />
+          </label>
+        </div>
+        <p class="text-[13px] text-[var(--ink-secondary)]">
+          Runs once in a new container of this service, using its image and environment. Choose when it runs for each server in
+          <a
+            href="/projects/{projectId}/targets"
+            onclick={(e) => {
+              e.preventDefault();
+              router.navigate(`/projects/${projectId}/targets`);
+            }}
+            class="font-medium text-[var(--accent)] hover:underline">Targets</a
+          >. Leave both empty if the app has no migrations.
+        </p>
       </section>
 
       <!-- Webhooks -->

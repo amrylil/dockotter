@@ -405,7 +405,7 @@ func (m *Manager) buildRelease(ctx context.Context, project *db.Project, release
 // runImage deploys a release image that was built on the panel to one target.
 func (m *Manager) runImage(ctx context.Context, project *db.Project, dep *db.Deployment, image string, steps *stepTracker, log *DeploymentLogger) error {
 	exec := m.execForNode(project.NodeID)
-	steps.plan(stepRegistryLogin, stepEnv, stepPull, stepUp, stepVerify)
+	steps.plan(startSteps(project, stepRegistryLogin, stepEnv, stepPull)...)
 
 	auth, err := m.registryLogin(ctx, exec, project, steps, log)
 	if err != nil {
@@ -413,51 +413,64 @@ func (m *Manager) runImage(ctx context.Context, project *db.Project, dep *db.Dep
 	}
 
 	steps.begin(stepEnv)
-	repository, tag := docker.SplitImageRef(image)
+	_, tag := docker.SplitImageRef(image)
 	// Also set as IMAGE_TAG, for Compose files that use it instead of a fixed tag.
 	if err := m.prepareEnvFile(ctx, project, dep, map[string]string{"IMAGE_TAG": tag}, log); err != nil {
 		return err
 	}
 
 	steps.begin(stepPull)
-	images, err := exec.ListComposeImages(ctx, project)
+	names, err := releaseImageNames(ctx, exec, project, image)
 	if err != nil {
 		return err
-	}
-	var used []string
-	for _, ref := range images {
-		if docker.SameRepository(ref, repository) && !strings.Contains(ref, "@") && !slices.Contains(used, ref) {
-			used = append(used, ref)
-		}
-	}
-	// Starting the stack anyway would report success while the old version keeps running.
-	if len(used) == 0 {
-		return fmt.Errorf("%s in %s does not use this image; set image: %s:latest on its service", project.ComposeFile, project.WorkDir, repository)
 	}
 	log.Logf("Pulling %s", image)
 	if err := exec.PullImage(ctx, image, auth, log.Log); err != nil {
 		return fmt.Errorf("pull image: %w", err)
 	}
-	before, err := m.upWithImage(ctx, exec, project, image, used, steps, log)
-	if err != nil {
+	var before []docker.ContainerInfo
+	if err := m.withImage(ctx, exec, project, image, names, log, func() (err error) {
+		before, err = m.up(ctx, exec, project, true, nil, steps, log)
+		return err
+	}); err != nil {
 		return err
 	}
 	return m.verify(ctx, exec, project, before, steps, log)
 }
 
-// upWithImage points the image names of the Compose file at image and starts the stack. Another target
+// releaseImageNames returns the names under which the project's Compose file uses a release image.
+func releaseImageNames(ctx context.Context, exec executor.Executor, project *db.Project, image string) ([]string, error) {
+	images, err := exec.ListComposeImages(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	repository, _ := docker.SplitImageRef(image)
+	var names []string
+	for _, ref := range images {
+		if docker.SameRepository(ref, repository) && !strings.Contains(ref, "@") && !slices.Contains(names, ref) {
+			names = append(names, ref)
+		}
+	}
+	// Starting the stack anyway would report success while the old version keeps running.
+	if len(names) == 0 {
+		return nil, fmt.Errorf("%s in %s does not use this image; set image: %s:latest on its service", project.ComposeFile, project.WorkDir, repository)
+	}
+	return names, nil
+}
+
+// withImage points the image names of the Compose file at image while run uses them. Another target
 // on the same node may use the same names for a different version, so only one does this at a time.
-func (m *Manager) upWithImage(ctx context.Context, exec executor.Executor, project *db.Project, image string, names []string, steps *stepTracker, log *DeploymentLogger) ([]docker.ContainerInfo, error) {
+func (m *Manager) withImage(ctx context.Context, exec executor.Executor, project *db.Project, image string, names []string, log *DeploymentLogger, run func() error) error {
 	t := m.queue.join(fmt.Sprintf("image-names:%d", project.NodeID))
 	defer t.leave()
 	if err := t.wait(ctx); err != nil {
-		return nil, err
+		return err
 	}
 	for _, name := range names {
 		if err := exec.TagImage(ctx, image, name); err != nil {
-			return nil, fmt.Errorf("tag image %s -> %s: %w", image, name, err)
+			return fmt.Errorf("tag image %s -> %s: %w", image, name, err)
 		}
 		log.Logf("Pointed %s at %s", name, displayImage(image))
 	}
-	return m.up(ctx, exec, project, true, nil, steps, log)
+	return run()
 }

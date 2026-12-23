@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deployment targets: a project can list several servers, each with its own branch, folder, Compose name, and environment values that override the shared ones. Existing projects get one primary target and keep their slug, folder, and webhook. Adds the `targets`, `target_env_vars`, and `releases` tables.
 - One push deploys to every target that follows the pushed branch, in parallel. With a registry selected, a `build` project is built once on the panel, pushed under its commit tag, and pulled by digest, so all servers run the identical image and never receive the source code. The Compose file on each server must use the project's image.
 - Retry only the failed targets of a release, roll back one target or a whole release, and choose a branch or a single target for **Deploy now**. New endpoints: `GET /api/projects/{id}/releases`, `POST /api/releases/{id}/retry`, and `POST /api/releases/{id}/rollback`.
+- Database migrations: set a Compose service and command per project, then choose `off`, `manual`, or `auto` for each target. `auto` runs it with the new image before the new version starts; if it fails, the previous version keeps running. `manual` runs it with the **Run migration** button (`POST /api/targets/{id}/migrate`). Migrations are off by default, rollbacks never touch the database, and no backup is made. Workers need the updated agent.
+- Cloudflare Tunnel per target: set a tunnel ID, and optionally a zone ID, on each target, then choose the target when attaching a domain. Each server must run its own `cloudflared`; a tunnel already used on another server is refused. **Test tunnel** (`POST /api/targets/{id}/tunnel/test`) checks that it is connected. All tunnels and zones use the panel's one Cloudflare API token and account.
 - Deployment pipeline: each deployment records its steps with status, duration, and error, shown live above the build log and returned as `steps` by the deployment API. Adds the `deployment_steps` table; earlier deployments have no steps.
 - Deployment matrix on the project page: the deployment history shows the result and duration of every step per target, grouped by release.
 - Prebuilt `ulilamry/dockotter` images on Docker Hub for `amd64` and `arm64`, published by GitHub Actions on every version tag.
@@ -26,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `build` deployments on a remote node now need `git` and repository access on the worker, and fail if the workspace cannot be fast-forwarded. A workspace without a git repository is still built as is when `git_repo_url` is empty.
 
 ### Fixed
+- Deleting a domain whose first Cloudflare sync failed no longer removes a DNS record that belongs to something else.
+- Syncing several Cloudflare domains at the same time no longer loses tunnel rules.
 - Webhooks for a deleted branch are ignored instead of starting a deployment.
 - `pull` deployments on a remote node now log in to the registry. If a worker refuses the login stored on a project, the deployment continues with the logins already on that worker, as before.
 - `build` deployments on a remote node now fetch the latest code and record the commit. Previously they, and webhooks, rebuilt whatever was already on the worker.

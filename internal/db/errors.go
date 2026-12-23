@@ -20,6 +20,8 @@ var (
 	ErrWorkDirInUse = errors.New("work_dir is already used by another target on this node")
 	// ErrRegistryInUse indicates a registry is still selected by projects and cannot be deleted.
 	ErrRegistryInUse = errors.New("registry is still used by projects")
+	// ErrTargetHasDomains indicates domains are still served through the tunnel of the target.
+	ErrTargetHasDomains = errors.New("target still has domains; delete them first")
 	// ErrPrimaryTargetProtected indicates the primary target cannot be deleted.
 	ErrPrimaryTargetProtected = errors.New("primary target cannot be deleted")
 )

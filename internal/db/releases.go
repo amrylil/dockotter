@@ -15,6 +15,8 @@ const (
 	KindDeploy = "deploy"
 	// KindBuild rows build a release's image on the panel, before its targets deploy it.
 	KindBuild = "build"
+	// KindMigrate rows run a target's database migration on request, without deploying.
+	KindMigrate = "migrate"
 )
 
 // Release is one push or deploy click. It groups the deployments it started.
@@ -225,9 +227,9 @@ func ListReleases(ctx context.Context, database *sql.DB, projectID int64, limit,
 func LatestDeploymentIDs(ctx context.Context, database *sql.DB, projectID int64) (map[int64]int64, error) {
 	rows, err := database.QueryContext(ctx, `
 		SELECT target_id, MAX(id) FROM deployments
-		WHERE project_id = ? AND target_id IS NOT NULL
+		WHERE project_id = ? AND target_id IS NOT NULL AND kind = ?
 		GROUP BY target_id
-	`, projectID)
+	`, projectID, KindDeploy)
 	if err != nil {
 		return nil, fmt.Errorf("list latest deployments: %w", err)
 	}
@@ -244,6 +246,26 @@ func LatestDeploymentIDs(ctx context.Context, database *sql.DB, projectID int64)
 		return nil, fmt.Errorf("iterate latest deployments: %w", err)
 	}
 	return latest, nil
+}
+
+// CurrentDeployment returns the deployment whose version is on a target: the newest one that got as far
+// as starting its containers, even if they failed afterwards. It returns ErrNotFound if there is none.
+func CurrentDeployment(ctx context.Context, database *sql.DB, targetID int64) (*Deployment, error) {
+	// Deployments older than steps have none, so their success counts.
+	found, err := queryDeployments(ctx, database, `
+		WHERE target_id = ? AND kind = ? AND (status = 'success' OR EXISTS (
+			SELECT 1 FROM deployment_steps s
+			WHERE s.deployment_id = deployments.id AND s.name = 'up' AND s.started_at IS NOT NULL
+		))
+		ORDER BY id DESC LIMIT 1
+	`, targetID, KindDeploy)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, ErrNotFound
+	}
+	return &found[0], nil
 }
 
 // Retryable returns the failed deployments that can be repeated with exactly what the release shipped.

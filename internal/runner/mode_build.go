@@ -14,7 +14,7 @@ import (
 
 func (m *Manager) runBuild(ctx context.Context, project *db.Project, dep *db.Deployment, steps *stepTracker, log *DeploymentLogger) error {
 	exec := m.execForNode(project.NodeID)
-	steps.plan(stepGitSync, stepEnv, stepBuild, stepSnapshot, stepUp, stepVerify)
+	steps.plan(startSteps(project, stepGitSync, stepEnv, stepBuild, stepSnapshot)...)
 
 	steps.begin(stepGitSync)
 	if err := m.syncWorkspace(ctx, exec, project, dep, steps, log); err != nil {

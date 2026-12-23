@@ -17,6 +17,8 @@ type domainResponse struct {
 	ID               int64     `json:"id"`
 	ProjectID        *int64    `json:"project_id"`
 	ProjectName      string    `json:"project_name,omitempty"`
+	TargetID         int64     `json:"target_id"` // 0 is the panel's own tunnel or proxy
+	TargetName       string    `json:"target_name,omitempty"`
 	TargetLabel      string    `json:"target_label"`
 	Hostname         string    `json:"hostname"`
 	Provider         string    `json:"provider"`
@@ -33,6 +35,7 @@ type domainResponse struct {
 
 type domainPayload struct {
 	ProjectID        *int64 `json:"project_id"`
+	TargetID         int64  `json:"target_id"`
 	Hostname         string `json:"hostname"`
 	Provider         string `json:"provider"`
 	TargetURL        string `json:"target_url"`
@@ -54,6 +57,8 @@ func toDomainResponse(d *db.Domain) domainResponse {
 		ID:               d.ID,
 		ProjectID:        d.ProjectID,
 		ProjectName:      d.ProjectName,
+		TargetID:         d.TargetID,
+		TargetName:       d.TargetName,
 		TargetLabel:      label,
 		Hostname:         d.Hostname,
 		Provider:         d.Provider,
@@ -100,6 +105,10 @@ func (s *Server) handleSaveDomainProvider(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		if errors.Is(err, domains.ErrUnsupportedProvider) {
 			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if errors.Is(err, domains.ErrTunnelInUse) {
+			writeError(w, http.StatusConflict, err.Error())
 			return
 		}
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -197,6 +206,19 @@ func (s *Server) validateDomainPayload(r *http.Request, req *domainPayload) (*db
 		projID = &idVal
 	}
 
+	if req.TargetID > 0 {
+		if provider != domains.ProviderCloudflare {
+			return nil, "target_id is only supported with the cloudflare provider"
+		}
+		target, err := db.GetTargetByID(r.Context(), s.db, req.TargetID)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return nil, "failed to verify selected target"
+		}
+		if err != nil || projID == nil || target.ProjectID != *projID {
+			return nil, "selected target does not belong to the project"
+		}
+	}
+
 	wsEnabled := true
 	if req.WebSocketEnabled != nil {
 		wsEnabled = *req.WebSocketEnabled
@@ -208,6 +230,7 @@ func (s *Server) validateDomainPayload(r *http.Request, req *domainPayload) (*db
 
 	return &db.Domain{
 		ProjectID:        projID,
+		TargetID:         max(req.TargetID, 0),
 		Hostname:         hostname,
 		Provider:         provider,
 		TargetURL:        targetURL,
@@ -296,6 +319,7 @@ func (s *Server) handleUpdateDomain(w http.ResponseWriter, r *http.Request) {
 	// Clean up stale rule/vhost if hostname or provider changed.
 	if existing.Hostname != updated.Hostname || existing.Provider != updated.Provider {
 		_ = s.domains.RemoveDomain(r.Context(), existing)
+		updated.ProviderRecordID, updated.AppliedTunnelID, updated.AppliedZoneID = "", "", ""
 	}
 
 	synced, syncErr := s.domains.ApplyDomain(r.Context(), updated)

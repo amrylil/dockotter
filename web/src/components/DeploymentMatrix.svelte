@@ -30,7 +30,7 @@
   function rowsOf(release: Release): Row[] {
     const rows = new Map<string, Row>();
     for (const d of release.deployments) {
-      const key = d.kind === 'build' ? 'build' : d.target_id ? `target-${d.target_id}` : `deployment-${d.id}`;
+      const key = d.kind === 'build' ? 'build' : d.kind === 'deploy' && d.target_id ? `target-${d.target_id}` : `deployment-${d.id}`;
       rows.set(key, { deployment: d, attempts: (rows.get(key)?.attempts ?? 0) + 1 });
     }
     return [...rows.values()].sort((a, b) => Number(b.deployment.kind === 'build') - Number(a.deployment.kind === 'build'));
@@ -38,7 +38,8 @@
 
   function rowName(d: Deployment): string {
     if (d.kind === 'build') return 'Build';
-    return d.target_name ?? 'Deleted target';
+    const target = d.target_name ?? 'Deleted target';
+    return d.kind === 'migrate' ? `Migration, ${target}` : target;
   }
 
   function emptyText(d: Deployment, release: Release): string {
@@ -157,7 +158,7 @@
             <td class="px-5 py-3 min-w-[180px] max-w-[260px]">
               <div class="truncate">
                 {@render logLink(d)}
-                {#if showTargets}<span class="font-medium text-[var(--ink-primary)]">{rowName(d)}</span>{/if}
+                {#if showTargets || d.kind === 'migrate'}<span class="font-medium text-[var(--ink-primary)]">{rowName(d)}</span>{/if}
                 <span class="text-[var(--ink-muted)]">{d.trigger_type}</span>
                 {@render version(d)}
               </div>

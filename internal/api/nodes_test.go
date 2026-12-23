@@ -60,6 +60,9 @@ func (s *stubRemoteHostExec) PullImage(context.Context, string, *docker.Registry
 func (s *stubRemoteHostExec) ComposeUp(context.Context, *db.Project, bool, []string, func(string)) error {
 	return nil
 }
+func (s *stubRemoteHostExec) ComposeMigrate(context.Context, *db.Project, string, []string, []string, func(string)) error {
+	return nil
+}
 func (s *stubRemoteHostExec) LoadImage(context.Context, string, func(string)) ([]string, error) {
 	return nil, nil
 }

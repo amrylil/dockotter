@@ -11,6 +11,7 @@ const stepLabels: Record<string, string> = {
   push: 'Push',
   pull: 'Pull',
   snapshot: 'Snapshot',
+  migrate: 'Migrate',
   up: 'Start',
   verify: 'Verify',
 };
@@ -61,19 +62,21 @@ export function stepInColumn(deployment: Deployment, column: string): Deployment
 
 /**
  * Merges the steps of all deployments into one ordered column list.
- * A column missing from the list goes before the next column it shares with it, or else after the previous one,
+ * A column missing from the list goes before the next column it shares with it, or else at the end,
  * so each deployment's order is kept.
  */
 export function stepColumns(deployments: Deployment[]): string[] {
   const columns: string[] = [];
+  // Builds come before what they ship, and migrations on request fit into the columns of deployments.
+  const kinds = ['build', 'deploy', 'migrate'];
   // Oldest first, so a new deployment does not reorder existing columns.
-  for (const d of [...deployments].sort((a, b) => a.id - b.id)) {
+  const ordered = [...deployments].sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.id - b.id);
+  for (const d of ordered) {
     const own = (d.steps ?? []).map((s) => columnOf(s.name));
     own.forEach((column, i) => {
       if (columns.includes(column)) return;
-      const next = own.slice(i + 1).find((c) => columns.includes(c));
-      const position = next ? columns.indexOf(next) : i > 0 ? columns.indexOf(own[i - 1]) + 1 : columns.length;
-      columns.splice(position, 0, column);
+      const next = [...own.slice(i + 1), ...(d.kind === 'migrate' ? ['up'] : [])].find((c) => columns.includes(c));
+      columns.splice(next ? columns.indexOf(next) : columns.length, 0, column);
     });
   }
   return columns;

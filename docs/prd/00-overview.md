@@ -53,6 +53,7 @@ Login → Buat project → Isi env var → Deploy → Pantau log → Pasang doma
 | Registry image | [registries.md](features/registries.md) |
 | Deploy dan rollback | [deployment.md](features/deployment.md) |
 | Satu push ke banyak server | [releases.md](features/releases.md) |
+| Migrasi database per server | [migrations.md](features/migrations.md) |
 | Webhook GitHub dan GitLab | [webhooks.md](features/webhooks.md) |
 | Streaming log | [log-streaming.md](features/log-streaming.md) |
 | Multi-server dan metrik host | [multi-server-nodes.md](features/multi-server-nodes.md) |

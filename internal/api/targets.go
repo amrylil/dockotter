@@ -4,10 +4,17 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/domains"
+)
+
+var (
+	tunnelIDPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+	zoneIDPattern   = regexp.MustCompile(`^[0-9a-f]{32}$`)
 )
 
 type targetPayload struct {
@@ -17,6 +24,10 @@ type targetPayload struct {
 	WorkDir     string `json:"work_dir"`
 	ComposeFile string `json:"compose_file"`
 	ComposeName string `json:"compose_name"`
+	MigrateMode string `json:"migrate_mode"`
+	// Omitted keeps the current value; empty uses the panel's own.
+	TunnelID *string `json:"tunnel_id"`
+	ZoneID   *string `json:"zone_id"`
 }
 
 type targetResponse struct {
@@ -28,6 +39,9 @@ type targetResponse struct {
 	WorkDir     string    `json:"work_dir"`
 	ComposeFile string    `json:"compose_file"`
 	ComposeName string    `json:"compose_name"`
+	MigrateMode string    `json:"migrate_mode"`
+	TunnelID    string    `json:"tunnel_id"`
+	ZoneID      string    `json:"zone_id"`
 	IsPrimary   bool      `json:"is_primary"`
 	EnvCount    int       `json:"env_count"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -44,6 +58,9 @@ func toTargetResponse(t *db.Target) targetResponse {
 		WorkDir:     t.WorkDir,
 		ComposeFile: t.ComposeFile,
 		ComposeName: t.ComposeName,
+		MigrateMode: t.MigrateMode,
+		TunnelID:    t.TunnelID,
+		ZoneID:      t.ZoneID,
 		IsPrimary:   t.IsPrimary,
 		EnvCount:    t.EnvCount,
 		CreatedAt:   t.CreatedAt,
@@ -72,7 +89,7 @@ func (s *Server) writeTargetError(w http.ResponseWriter, err error, fallback str
 		writeError(w, http.StatusNotFound, "target not found")
 	case errors.Is(err, db.ErrConflict):
 		writeError(w, http.StatusConflict, "target with the same name already exists in this project")
-	case errors.Is(err, db.ErrComposeNameInUse), errors.Is(err, db.ErrWorkDirInUse), errors.Is(err, db.ErrPrimaryTargetProtected):
+	case errors.Is(err, db.ErrComposeNameInUse), errors.Is(err, db.ErrWorkDirInUse), errors.Is(err, db.ErrPrimaryTargetProtected), errors.Is(err, db.ErrTargetHasDomains):
 		writeError(w, http.StatusConflict, err.Error())
 	default:
 		if s.logger != nil {
@@ -138,6 +155,7 @@ func (s *Server) handleCreateTarget(w http.ResponseWriter, r *http.Request) {
 		WorkDir:     project.WorkDir,
 		ComposeFile: project.ComposeFile,
 		ComposeName: project.Slug,
+		MigrateMode: db.MigrateOff,
 	})
 	if errMsg != "" {
 		writeError(w, status, errMsg)
@@ -168,10 +186,11 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing.IsPrimary {
-		renamed := *existing
-		renamed.Name = target.Name
-		if *target != renamed {
-			writeError(w, http.StatusBadRequest, "primary target follows the project settings; only its name can be changed here")
+		allowed := *existing
+		allowed.Name, allowed.MigrateMode = target.Name, target.MigrateMode
+		allowed.TunnelID, allowed.ZoneID = target.TunnelID, target.ZoneID
+		if *target != allowed {
+			writeError(w, http.StatusBadRequest, "primary target follows the project settings; only its name, migrate_mode, tunnel_id, and zone_id can be changed here")
 			return
 		}
 	}
@@ -241,7 +260,51 @@ func (s *Server) applyTargetPayload(ctx context.Context, req *targetPayload, bas
 	if !validSlug(t.ComposeName) {
 		return nil, http.StatusBadRequest, "compose_name must match ^[a-z0-9][a-z0-9-]{0,62}$"
 	}
+
+	t.MigrateMode = defaultStr(strings.TrimSpace(req.MigrateMode), base.MigrateMode)
+	switch t.MigrateMode {
+	case db.MigrateOff, db.MigrateManual, db.MigrateAuto:
+	default:
+		return nil, http.StatusBadRequest, "migrate_mode must be one of: off, manual, auto"
+	}
+
+	if t.NodeID != base.NodeID {
+		t.TunnelID = "" // it runs on the previous server
+	}
+	if req.TunnelID != nil {
+		t.TunnelID = strings.ToLower(strings.TrimSpace(*req.TunnelID))
+	}
+	if t.TunnelID != "" && !tunnelIDPattern.MatchString(t.TunnelID) {
+		return nil, http.StatusBadRequest, "tunnel_id must be a UUID, such as 6ff42ae2-765d-4adf-8112-31c55c1551ef"
+	}
+	if req.ZoneID != nil {
+		t.ZoneID = strings.ToLower(strings.TrimSpace(*req.ZoneID))
+	}
+	if t.ZoneID != "" && !zoneIDPattern.MatchString(t.ZoneID) {
+		return nil, http.StatusBadRequest, "zone_id must have 32 hexadecimal characters"
+	}
+	if t.TunnelID != base.TunnelID || t.NodeID != base.NodeID {
+		if err := s.domains.CheckTunnel(ctx, &t); errors.Is(err, domains.ErrTunnelInUse) {
+			return nil, http.StatusConflict, err.Error()
+		} else if err != nil {
+			return nil, http.StatusInternalServerError, "failed to verify tunnel"
+		}
+	}
 	return &t, 0, ""
+}
+
+// handleTestTargetTunnel reports a failed check in the body, because the request itself worked.
+func (s *Server) handleTestTargetTunnel(w http.ResponseWriter, r *http.Request) {
+	target, ok := s.loadTarget(w, r)
+	if !ok {
+		return
+	}
+	message, err := s.domains.TestTargetTunnel(r.Context(), target.ID)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": message})
 }
 
 func defaultStr(val, fallback string) string {

@@ -295,6 +295,12 @@ export const api = {
       method: 'DELETE',
     }),
 
+  runMigration: (targetId: number) =>
+    apiFetch<StartedDeployments>(`/api/targets/${targetId}/migrate`, { method: 'POST' }),
+
+  testTargetTunnel: (targetId: number) =>
+    apiFetch<{ ok: boolean; message: string }>(`/api/targets/${targetId}/tunnel/test`, { method: 'POST' }),
+
   getTargetEnv: (id: number | string, reveal = true) =>
     apiFetch<{ env_vars: EnvVarItem[] }>(`/api/targets/${id}/env?reveal=${reveal ? 'true' : 'false'}`),
 

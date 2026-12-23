@@ -226,7 +226,7 @@
           >
             {#each deployments as d (d.id)}
               <option value={String(d.id)}>
-                #{d.id}{d.kind === 'build' ? ' Build' : multiTarget ? ` ${d.target_name ?? 'Deleted target'}` : ''} ({d.trigger_type} / {d.status}{d.commit_hash ? ` / ${d.commit_hash.slice(0, 7)}` : ''})
+                #{d.id}{d.kind === 'build' ? ' Build' : ''}{d.kind === 'migrate' ? ' Migration' : ''}{d.kind !== 'build' && multiTarget ? ` ${d.target_name ?? 'Deleted target'}` : ''} ({d.trigger_type} / {d.status}{d.commit_hash ? ` / ${d.commit_hash.slice(0, 7)}` : ''})
               </option>
             {/each}
           </select>

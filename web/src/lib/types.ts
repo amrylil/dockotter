@@ -86,6 +86,9 @@ export interface Project {
   /** 0 uses the login stored on the project itself. */
   registry_id: number;
   image_ref: string;
+  /** Compose service and command that migrate the database. Both are empty if there is none. */
+  migrate_service: string;
+  migrate_command: string;
   custom_log_path: string;
   log_parser_type: LogParserType;
   node_id: number;
@@ -112,6 +115,8 @@ export interface ProjectPayload {
   clear_registry_pass?: boolean;
   registry_id?: number;
   image_ref?: string;
+  migrate_service?: string;
+  migrate_command?: string;
   custom_log_path?: string;
   log_parser_type?: LogParserType;
   node_id?: number;
@@ -173,6 +178,9 @@ export interface DomainItem {
   id: number;
   project_id: number | null;
   project_name?: string;
+  /** 0 is served by the panel's own tunnel or proxy. */
+  target_id: number;
+  target_name?: string;
   target_label: string;
   hostname: string;
   provider: DomainProvider;
@@ -189,6 +197,7 @@ export interface DomainItem {
 
 export interface DomainPayload {
   project_id: number | null;
+  target_id?: number;
   hostname: string;
   provider: DomainProvider;
   target_url: string;
@@ -235,6 +244,9 @@ export interface RegistryTestResult {
   error?: string;
 }
 
+/** manual: only on request. auto: on every deployment, before the new version starts. */
+export type MigrateMode = 'off' | 'manual' | 'auto';
+
 /** One place a project is deployed to. The primary target follows the project settings. */
 export interface Target {
   id: number;
@@ -245,6 +257,10 @@ export interface Target {
   work_dir: string;
   compose_file: string;
   compose_name: string;
+  migrate_mode: MigrateMode;
+  /** Cloudflare Tunnel running on this server, and the zone of its domains. Empty uses the panel's own. */
+  tunnel_id: string;
+  zone_id: string;
   is_primary: boolean;
   /** Number of environment variables overridden for this target. */
   env_count: number;
@@ -260,6 +276,9 @@ export interface TargetPayload {
   work_dir?: string;
   compose_file?: string;
   compose_name?: string;
+  migrate_mode?: MigrateMode;
+  tunnel_id?: string;
+  zone_id?: string;
 }
 
 export interface EnvVarItem {
@@ -283,7 +302,7 @@ export interface Deployment {
   id: number;
   project_id: number;
   /** 'build' builds the image of a release on the panel; it has no target. */
-  kind: 'deploy' | 'build';
+  kind: 'deploy' | 'build' | 'migrate';
   /** Absent on builds and once the target is deleted. */
   target_id?: number;
   target_name?: string;

@@ -390,7 +390,10 @@
                     >
                       {d.hostname}
                     </a>
-                    <div class="font-mono text-[var(--ink-secondary)] truncate">{d.target_url}</div>
+                    <div class="text-[var(--ink-secondary)] truncate">
+                      {#if d.target_name && targets.length > 1}{d.target_name}{/if}
+                      <span class="font-mono">{d.target_url}</span>
+                    </div>
                   </div>
                   <StatusPill status={d.status} />
                 </div>

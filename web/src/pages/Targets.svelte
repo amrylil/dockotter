@@ -2,7 +2,7 @@
   import { api } from '../lib/api';
   import { slugify } from '../lib/format';
   import { router } from '../lib/router.svelte';
-  import type { NodeInfo, Project, Target } from '../lib/types';
+  import type { MigrateMode, NodeInfo, Project, Target } from '../lib/types';
 
   interface Props {
     projectId: string;
@@ -25,11 +25,24 @@
   let composeFile = $state('');
   let composeName = $state('');
   let composeNameTouched = $state(false);
+  let migrateMode = $state<MigrateMode>('off');
+  let tunnelId = $state('');
+  let zoneId = $state('');
   let saving = $state(false);
   let formError = $state('');
 
   let confirmDeleteId = $state<number | null>(null);
   let deleting = $state(false);
+  let confirmMigrateId = $state<number | null>(null);
+  let migrating = $state(false);
+  let testingId = $state<number | null>(null);
+  let tunnelResults = $state<Record<number, { ok: boolean; message: string }>>({});
+
+  const migrateLabels: Record<MigrateMode, string> = {
+    off: 'Off',
+    manual: 'Manual, with the Run migration button',
+    auto: 'Automatic, before each new version starts',
+  };
 
   let needsRegistry = $derived(
     project?.deploy_mode === 'build' &&
@@ -85,6 +98,9 @@
     workDir = project.work_dir;
     composeFile = project.compose_file || 'docker-compose.yml';
     composeNameTouched = false;
+    migrateMode = 'off';
+    tunnelId = '';
+    zoneId = '';
     suggestComposeName();
   }
 
@@ -97,6 +113,9 @@
     workDir = t.work_dir;
     composeFile = t.compose_file;
     composeName = t.compose_name;
+    migrateMode = t.migrate_mode;
+    tunnelId = t.tunnel_id;
+    zoneId = t.zone_id;
   }
 
   async function handleSubmit(e: SubmitEvent) {
@@ -104,10 +123,16 @@
     if (editing === null) return;
     saving = true;
     formError = '';
+    const shared = {
+      name: name.trim(),
+      migrate_mode: migrateMode,
+      tunnel_id: tunnelId.trim(),
+      zone_id: zoneId.trim(),
+    };
     const payload = editingPrimary
-      ? { name: name.trim() }
+      ? shared
       : {
-          name: name.trim(),
+          ...shared,
           node_id: nodeId,
           branch: branch.trim(),
           work_dir: workDir.trim(),
@@ -121,6 +146,7 @@
         await api.updateTarget(editing.id, payload);
       }
       targets = (await api.listTargets(projectId)).targets;
+      tunnelResults = {};
       editing = null;
     } catch (err) {
       formError = err instanceof Error ? err.message : 'Failed to save target';
@@ -141,6 +167,32 @@
     } finally {
       deleting = false;
       confirmDeleteId = null;
+    }
+  }
+
+  async function handleTestTunnel(t: Target) {
+    testingId = t.id;
+    let result: { ok: boolean; message: string };
+    try {
+      result = await api.testTargetTunnel(t.id);
+    } catch (err) {
+      result = { ok: false, message: err instanceof Error ? err.message : 'Tunnel test failed' };
+    }
+    tunnelResults = { ...tunnelResults, [t.id]: result };
+    testingId = null;
+  }
+
+  async function handleMigrate(t: Target) {
+    migrating = true;
+    error = '';
+    try {
+      const { deployment } = await api.runMigration(t.id);
+      router.navigate(`/projects/${projectId}/logs?tab=build&deployment=${deployment.id}`);
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to start migration';
+    } finally {
+      migrating = false;
+      confirmMigrateId = null;
     }
   }
 
@@ -201,7 +253,33 @@
           />
         </label>
       {/if}
+      <label class="block space-y-1.5">
+        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Database migration</span>
+        <select bind:value={migrateMode} class={inputCls}>
+          {#each Object.entries(migrateLabels) as [mode, label] (mode)}
+            <option value={mode}>{label}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="block space-y-1.5 sm:col-start-1">
+        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Cloudflare tunnel ID</span>
+        <input type="text" bind:value={tunnelId} placeholder="Optional, UUID of this server's tunnel" class="{inputCls} font-mono" />
+      </label>
+      <label class="block space-y-1.5">
+        <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Cloudflare zone ID</span>
+        <input type="text" bind:value={zoneId} placeholder="Optional, the panel's zone if empty" class="{inputCls} font-mono" />
+      </label>
     </div>
+    <p class="text-[13px] text-[var(--ink-secondary)]">
+      Run cloudflared on the server yourself. Each server needs its own tunnel. After changing either ID, re-sync its domains in
+      <a href="/domains" onclick={(e) => goLink(e, '/domains')} class="font-medium text-[var(--accent)] hover:underline">Domains</a>.
+    </p>
+    {#if migrateMode !== 'off' && !project?.migrate_command}
+      <p class="text-[13px] text-[var(--status-warn-fg)]">
+        Nothing runs until a migration command is set in
+        <a href="/projects/{projectId}/settings" onclick={(e) => goLink(e, `/projects/${projectId}/settings`)} class="font-medium underline">Settings</a>.
+      </p>
+    {/if}
     {#if editingPrimary}
       <p class="text-[13px] text-[var(--ink-secondary)]">
         The primary target's node, branch, and folder are changed in
@@ -297,6 +375,22 @@
                 >
                   Own env values ({t.env_count})
                 </a>
+                {#if t.migrate_mode !== 'off' && project.migrate_command}
+                  <button type="button" onclick={() => (confirmMigrateId = t.id)} aria-label="Run migration on {t.name}" class={buttonCls}>
+                    Run migration
+                  </button>
+                {/if}
+                {#if t.tunnel_id}
+                  <button
+                    type="button"
+                    disabled={testingId !== null}
+                    onclick={() => void handleTestTunnel(t)}
+                    aria-label="Test tunnel of {t.name}"
+                    class="{buttonCls} disabled:opacity-50"
+                  >
+                    {testingId === t.id ? 'Testing...' : 'Test tunnel'}
+                  </button>
+                {/if}
                 <button type="button" onclick={() => openEdit(t)} aria-label="Edit {t.name}" class={buttonCls}>Edit</button>
                 {#if !t.is_primary}
                   <button
@@ -316,8 +410,45 @@
               {@render field('Work directory', t.work_dir)}
               {@render field('Compose file', t.compose_file)}
               {@render field('Compose name', t.compose_name)}
+              {#if t.tunnel_id}{@render field('Cloudflare tunnel', t.tunnel_id)}{/if}
+              {#if t.zone_id}{@render field('Cloudflare zone', t.zone_id)}{/if}
+              {#if t.migrate_mode !== 'off'}
+                <div class="min-w-0">
+                  <dt class="text-[13px] text-[var(--ink-muted)]">Database migration</dt>
+                  <dd class="text-[13px] text-[var(--ink-primary)]">
+                    {project.migrate_command ? migrateLabels[t.migrate_mode] : 'No command set in Settings'}
+                  </dd>
+                </div>
+              {/if}
             </dl>
 
+            {#if tunnelResults[t.id]}
+              {@const result = tunnelResults[t.id]}
+              <p
+                role="status"
+                class="rounded-lg border px-3.5 py-2 text-[13px] break-words {result.ok
+                  ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
+                  : 'border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'}"
+              >
+                {result.message}
+              </p>
+            {/if}
+            {#if confirmMigrateId === t.id}
+              <div class="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-3">
+                <span class="min-w-0 text-[13px] text-[var(--status-warn-fg)] break-words">
+                  Run <code class="font-mono">{project.migrate_command}</code> on the database of {t.name}? Dockotter makes no backup and cannot undo it.
+                </span>
+                <button
+                  type="button"
+                  disabled={migrating}
+                  onclick={() => void handleMigrate(t)}
+                  class="rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
+                >
+                  {migrating ? 'Starting...' : 'Yes, run it'}
+                </button>
+                <button type="button" onclick={() => (confirmMigrateId = null)} class={buttonCls}>Cancel</button>
+              </div>
+            {/if}
             {#if confirmDeleteId === t.id}
               <div class="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3">
                 <span class="text-[13px] text-[var(--status-err-fg)]">

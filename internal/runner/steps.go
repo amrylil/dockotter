@@ -20,6 +20,7 @@ const (
 	stepPush          = "push"
 	stepPull          = "pull"
 	stepSnapshot      = "snapshot"
+	stepMigrate       = "migrate"
 	stepUp            = "up"
 	stepVerify        = "verify"
 )
@@ -46,6 +47,14 @@ func (t *stepTracker) record(write func(ctx context.Context) error) {
 	if err := write(ctx); err != nil && t.m.logger != nil {
 		t.m.logger.Warn("record deployment step failed", "deployment_id", t.deploymentID, "error", err)
 	}
+}
+
+// startSteps completes a plan with the steps that start the project's stack.
+func startSteps(project *db.Project, before ...string) []string {
+	if project.MigrateCommand != "" {
+		before = append(before, stepMigrate)
+	}
+	return append(before, stepUp, stepVerify)
 }
 
 // plan replaces the recorded steps with names, all pending.

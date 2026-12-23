@@ -14,7 +14,7 @@ import (
 func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Deployment, imageTag string, steps *stepTracker, log *DeploymentLogger) error {
 	exec := m.execForNode(project.NodeID)
 	var extraEnv []string
-	steps.plan(stepRegistryLogin, stepEnv, stepPull, stepUp, stepVerify)
+	steps.plan(startSteps(project, stepRegistryLogin, stepEnv, stepPull)...)
 
 	auth, err := m.registryLogin(ctx, exec, project, steps, log)
 	if err != nil {

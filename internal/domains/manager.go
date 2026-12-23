@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/amrylil/dockpilot/internal/config"
@@ -66,6 +67,8 @@ type Manager struct {
 	cfg        *config.Config
 	logger     *slog.Logger
 	httpClient *http.Client
+	// cfMu keeps two syncs from overwriting each other: a tunnel's rules are read, changed, and written back whole.
+	cfMu sync.Mutex
 }
 
 // NewManager creates a domain automation Manager.
@@ -227,6 +230,16 @@ func (m *Manager) SaveProvider(ctx context.Context, provider string, input SaveP
 				return ProviderSummary{}, errors.New("api_token, account_id, tunnel_id, and zone_id are required to enable cloudflare")
 			}
 		}
+		if next.TunnelID != "" && !strings.EqualFold(next.TunnelID, existing.TunnelID) {
+			// Target tunnels are stored in lower case.
+			other, err := db.TunnelOnOtherNode(ctx, m.db, &db.Target{TunnelID: strings.ToLower(next.TunnelID), NodeID: 1})
+			if err != nil {
+				return ProviderSummary{}, err
+			}
+			if other != nil {
+				return ProviderSummary{}, fmt.Errorf("%w: this one is used by target %s on another server", ErrTunnelInUse, other.Name)
+			}
+		}
 		payload = next
 
 	case ProviderCaddy:
@@ -320,24 +333,12 @@ func (m *Manager) TestProvider(ctx context.Context, provider string) (string, er
 
 // ApplyDomain provisions or updates d on its configured provider and persists status in SQLite.
 func (m *Manager) ApplyDomain(ctx context.Context, d *db.Domain) (*db.Domain, error) {
-	var recordID string
+	state := *d
 	var syncErr error
 
 	switch d.Provider {
 	case ProviderCloudflare:
-		cfg, enabled, _, err := m.loadCloudflareConfig(ctx)
-		if err != nil {
-			syncErr = err
-		} else if !enabled {
-			syncErr = ErrProviderDisabled
-		} else {
-			client, cErr := NewCloudflareClient(cfg, m.httpClient)
-			if cErr != nil {
-				syncErr = cErr
-			} else {
-				recordID, syncErr = client.UpsertDomain(ctx, d)
-			}
-		}
+		syncErr = m.applyCloudflare(ctx, &state)
 
 	case ProviderCaddy:
 		cfg, enabled, _, err := m.loadCaddyConfig(ctx)
@@ -349,7 +350,7 @@ func (m *Manager) ApplyDomain(ctx context.Context, d *db.Domain) (*db.Domain, er
 			content := RenderCaddyConfig(d)
 			var dest string
 			dest, syncErr = ApplyProxyFile(ctx, cfg.SitesDir, d.Hostname+".caddy", content, cfg.ReloadCmd, cfg.AutoReload)
-			recordID = dest
+			state.ProviderRecordID = dest
 		}
 
 	case ProviderNginx:
@@ -362,7 +363,7 @@ func (m *Manager) ApplyDomain(ctx context.Context, d *db.Domain) (*db.Domain, er
 			content := RenderNginxConfig(d, cfg)
 			var dest string
 			dest, syncErr = ApplyProxyFile(ctx, cfg.SitesDir, d.Hostname+".conf", content, cfg.ReloadCmd, cfg.AutoReload)
-			recordID = dest
+			state.ProviderRecordID = dest
 		}
 
 	default:
@@ -373,10 +374,13 @@ func (m *Manager) ApplyDomain(ctx context.Context, d *db.Domain) (*db.Domain, er
 		if m.logger != nil {
 			m.logger.Warn("domain sync failed", "hostname", d.Hostname, "provider", d.Provider, "error", syncErr)
 		}
-		_ = db.UpdateDomainSyncState(ctx, m.db, d.ID, "error", syncErr.Error(), d.ProviderRecordID)
+		// What was applied before is kept, so a later sync or delete still finds it.
+		state = *d
+		state.Status, state.LastError = "error", syncErr.Error()
 	} else {
-		_ = db.UpdateDomainSyncState(ctx, m.db, d.ID, "active", "", recordID)
+		state.Status, state.LastError = "active", ""
 	}
+	_ = db.SaveDomainSyncState(ctx, m.db, &state)
 
 	updated, err := db.GetDomainByID(ctx, m.db, d.ID)
 	if err != nil {
@@ -389,18 +393,7 @@ func (m *Manager) ApplyDomain(ctx context.Context, d *db.Domain) (*db.Domain, er
 func (m *Manager) RemoveDomain(ctx context.Context, d *db.Domain) error {
 	switch d.Provider {
 	case ProviderCloudflare:
-		cfg, enabled, _, err := m.loadCloudflareConfig(ctx)
-		if err != nil {
-			return err
-		}
-		if !enabled {
-			return nil
-		}
-		client, err := NewCloudflareClient(cfg, m.httpClient)
-		if err != nil {
-			return err
-		}
-		return client.RemoveDomain(ctx, d.Hostname, d.ProviderRecordID)
+		return m.removeCloudflare(ctx, d)
 
 	case ProviderCaddy:
 		cfg, _, _, err := m.loadCaddyConfig(ctx)
@@ -453,10 +446,11 @@ func (m *Manager) PreviewDomain(ctx context.Context, d *db.Domain) (PreviewResul
 		if err != nil {
 			return PreviewResult{}, err
 		}
-		targetCNAME := "<tunnel-id>.cfargotunnel.com"
-		if strings.TrimSpace(cfg.TunnelID) != "" {
-			targetCNAME = cfg.TunnelID + ".cfargotunnel.com"
+		place, err := m.placementOf(ctx, cfg, d.TargetID)
+		if err != nil {
+			return PreviewResult{}, err
 		}
+		targetCNAME := defaultString(strings.TrimSpace(place.tunnelID), "<tunnel-id>") + ".cfargotunnel.com"
 		previewObj := map[string]any{
 			"tunnel_ingress_rule": map[string]any{
 				"hostname": d.Hostname,

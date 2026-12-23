@@ -123,6 +123,8 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 		r.Post("/api/projects/{id}/targets", s.handleCreateTarget)
 		r.Put("/api/targets/{id}", s.handleUpdateTarget)
 		r.Delete("/api/targets/{id}", s.handleDeleteTarget)
+		r.Post("/api/targets/{id}/migrate", s.handleRunMigration)
+		r.Post("/api/targets/{id}/tunnel/test", s.handleTestTargetTunnel)
 		r.Get("/api/targets/{id}/env", s.handleGetTargetEnv)
 		r.Put("/api/targets/{id}/env", s.handlePutTargetEnv)
 	})

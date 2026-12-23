@@ -41,6 +41,9 @@ type Executor interface {
 	// PullImage downloads ref, using auth for this pull only. With nil, the node's own Docker logins apply.
 	PullImage(ctx context.Context, ref string, auth *docker.RegistryAuth, onLine func(line string)) error
 	ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error
+	// ComposeMigrate runs command once in a new container of service, next to the running stack.
+	// Canceling ctx does not stop a migration that has started.
+	ComposeMigrate(ctx context.Context, project *db.Project, service string, command, extraEnv []string, onLine func(line string)) error
 	LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error)
 	// GitSync clones or fast-forwards the project workspace on the node.
 	GitSync(ctx context.Context, spec gitrepo.SyncSpec, onLine func(line string)) (*gitrepo.SyncResult, error)

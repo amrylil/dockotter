@@ -73,6 +73,10 @@ func (r *Resolver) ComposeUp(ctx context.Context, project *db.Project, noBuild b
 	return r.local.ComposeUp(ctx, project, noBuild, extraEnv, onLine)
 }
 
+func (r *Resolver) ComposeMigrate(ctx context.Context, project *db.Project, service string, command, extraEnv []string, onLine func(line string)) error {
+	return r.local.ComposeMigrate(ctx, project, service, command, extraEnv, onLine)
+}
+
 func (r *Resolver) LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error) {
 	return r.local.LoadImage(ctx, tarPath, onLine)
 }

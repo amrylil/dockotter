@@ -10,6 +10,7 @@
     DomainTLSMode,
     Project,
     SaveDomainProviderPayload,
+    Target,
   } from '../lib/types';
 
   type DomainsView = 'domains' | 'providers';
@@ -25,6 +26,8 @@
 
   // Attach domain form state
   let targetProjectId = $state<string>(''); // "" = Dockotter Panel, otherwise project id
+  let targets = $state<Target[]>([]);
+  let serverId = $state(0); // target whose tunnel serves the domain, 0 = the panel's own
   let hostname = $state('');
   let targetUrl = $state('http://127.0.0.1:8080');
   let targetUrlTouched = $state(false);
@@ -134,6 +137,33 @@
     void loadAll(false);
   });
 
+  $effect(() => {
+    const id = targetProjectId;
+    targets = [];
+    serverId = 0;
+    if (!id) return;
+    let active = true;
+    api
+      .listTargets(id)
+      .then((res) => {
+        if (!active) return;
+        targets = res.targets;
+        // The primary target, unless its server cannot serve domains yet.
+        if (canServe(targets[0])) serverId = targets[0].id;
+      })
+      .catch((err) => {
+        if (active) error = err instanceof Error ? err.message : 'Failed to load targets';
+      });
+    return () => {
+      active = false;
+    };
+  });
+
+  /** The panel's own tunnel also serves targets on the panel's server. */
+  function canServe(t: Target): boolean {
+    return t.tunnel_id !== '' || t.node_id === 1;
+  }
+
   let selectedProviderInfo = $derived(providers.find((p) => p.provider === selectedProvider) ?? null);
 
   function handleTargetChange(val: string) {
@@ -153,6 +183,7 @@
     try {
       const res = await api.createDomain({
         project_id: projNum && Number.isFinite(projNum) ? projNum : null,
+        target_id: selectedProvider === 'cloudflare' ? serverId : 0,
         hostname: hostname.trim(),
         provider: selectedProvider,
         target_url: targetUrl.trim(),
@@ -419,6 +450,30 @@
             <option value="nginx">Nginx Reverse Proxy</option>
           </select>
         </label>
+
+        {#if selectedProvider === 'cloudflare' && targets.length > 0}
+          <label class="block space-y-1.5">
+            <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Tunnel</span>
+            <select bind:value={serverId} class={inputCls}>
+              {#each targets as t (t.id)}
+                <option value={t.id} disabled={!canServe(t)}>{t.name}{canServe(t) ? '' : ' (no tunnel ID set)'}</option>
+              {/each}
+              <option value={0}>Panel's own tunnel</option>
+            </select>
+          </label>
+          <p class="text-[13px] text-[var(--ink-secondary)] md:col-span-1 lg:col-span-3 self-end lg:pb-2">
+            The upstream URL is opened by cloudflared on that server, so
+            <code class="font-mono">127.0.0.1</code> means that server. Tunnel IDs are set per server in
+            <a
+              href="/projects/{targetProjectId}/targets"
+              onclick={(e) => {
+                e.preventDefault();
+                router.navigate(`/projects/${targetProjectId}/targets`);
+              }}
+              class="font-medium text-[var(--accent)] hover:underline">Targets</a
+            >.
+          </p>
+        {/if}
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[var(--border)]">
@@ -497,7 +552,7 @@
                     </div>
                   </td>
                   <td class="px-4 py-3.5">
-                    <div class="font-medium text-[var(--ink-primary)]">{d.target_label}</div>
+                    <div class="font-medium text-[var(--ink-primary)]">{d.target_label}{d.target_name ? `, ${d.target_name}` : ''}</div>
                     <div class="font-mono text-[var(--ink-secondary)]">{d.target_url}</div>
                   </td>
                   <td class="px-4 py-3.5 font-medium text-[var(--ink-primary)]">

@@ -54,8 +54,8 @@ func TestTargetsMigrationKeepsExistingProjects(t *testing.T) {
 	}
 
 	want := map[int64]Target{
-		1: {Name: "primary", NodeID: 2, Branch: "staging", WorkDir: "/srv/app", ComposeFile: "deploy/compose.yml", ComposeName: "app", IsPrimary: true},
-		2: {Name: "primary", NodeID: 1, Branch: "main", WorkDir: "/srv/app", ComposeFile: "docker-compose.yml", ComposeName: "bare", IsPrimary: true},
+		1: {Name: "primary", NodeID: 2, Branch: "staging", WorkDir: "/srv/app", ComposeFile: "deploy/compose.yml", ComposeName: "app", MigrateMode: MigrateOff, IsPrimary: true},
+		2: {Name: "primary", NodeID: 1, Branch: "main", WorkDir: "/srv/app", ComposeFile: "docker-compose.yml", ComposeName: "bare", MigrateMode: MigrateOff, IsPrimary: true},
 	}
 	for projectID, w := range want {
 		targets, err := ListTargets(ctx, database, projectID)

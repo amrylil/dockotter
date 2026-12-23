@@ -21,6 +21,8 @@ type Domain struct {
 	ID               int64
 	ProjectID        *int64
 	ProjectName      string
+	TargetID         int64 // 0 is served by the panel's own tunnel or proxy
+	TargetName       string
 	Hostname         string
 	Provider         string
 	TargetURL        string
@@ -30,14 +32,20 @@ type Domain struct {
 	Status           string
 	LastError        string
 	ProviderRecordID string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// AppliedTunnelID and AppliedZoneID tell where a Cloudflare domain was last set up. They are empty
+	// before the first sync, and on domains set up before targets had tunnels.
+	AppliedTunnelID string
+	AppliedZoneID   string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 const domainSelectColumns = `
 	d.id, d.project_id, COALESCE(p.name, ''), d.hostname, d.provider, d.target_url,
 	d.tls_mode, d.websocket_enabled, d.sse_enabled, d.status,
 	COALESCE(d.last_error, ''), COALESCE(d.provider_record_id, ''),
+	COALESCE(d.target_id, 0), COALESCE((SELECT name FROM targets WHERE targets.id = d.target_id), ''),
+	d.applied_tunnel_id, d.applied_zone_id,
 	d.created_at, d.updated_at
 `
 
@@ -71,6 +79,10 @@ func scanDomain(scanner rowScanner) (*Domain, error) {
 		&d.Status,
 		&d.LastError,
 		&d.ProviderRecordID,
+		&d.TargetID,
+		&d.TargetName,
+		&d.AppliedTunnelID,
+		&d.AppliedZoneID,
 		&createdRaw,
 		&updatedRaw,
 	); err != nil {
@@ -221,10 +233,10 @@ func CreateDomain(ctx context.Context, database *sql.DB, d *Domain) (*Domain, er
 	res, err := database.ExecContext(ctx, `
 		INSERT INTO domains (
 			project_id, hostname, provider, target_url, tls_mode,
-			websocket_enabled, sse_enabled, status
+			websocket_enabled, sse_enabled, target_id, status
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
-	`, projParam, d.Hostname, d.Provider, d.TargetURL, tlsMode, wsInt, sseInt)
+		VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), 'pending')
+	`, projParam, d.Hostname, d.Provider, d.TargetURL, tlsMode, wsInt, sseInt, d.TargetID)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
 			return nil, ErrConflict
@@ -263,9 +275,10 @@ func UpdateDomain(ctx context.Context, database *sql.DB, d *Domain) (*Domain, er
 			tls_mode = ?,
 			websocket_enabled = ?,
 			sse_enabled = ?,
+			target_id = NULLIF(?, 0),
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?
-	`, projParam, d.Hostname, d.Provider, d.TargetURL, d.TLSMode, wsInt, sseInt, d.ID)
+	`, projParam, d.Hostname, d.Provider, d.TargetURL, d.TLSMode, wsInt, sseInt, d.TargetID, d.ID)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
 			return nil, ErrConflict
@@ -282,17 +295,19 @@ func UpdateDomain(ctx context.Context, database *sql.DB, d *Domain) (*Domain, er
 	return GetDomainByID(ctx, database, d.ID)
 }
 
-// UpdateDomainSyncState records the latest provider synchronization result for a domain.
-func UpdateDomainSyncState(ctx context.Context, database *sql.DB, id int64, status, lastError, providerRecordID string) error {
+// SaveDomainSyncState records the result of the latest synchronization of d with its provider.
+func SaveDomainSyncState(ctx context.Context, database *sql.DB, d *Domain) error {
 	if _, err := database.ExecContext(ctx, `
 		UPDATE domains
 		SET status = ?,
 			last_error = ?,
 			provider_record_id = ?,
+			applied_tunnel_id = ?,
+			applied_zone_id = ?,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?
-	`, status, lastError, providerRecordID, id); err != nil {
-		return fmt.Errorf("update domain sync state: %w", err)
+	`, d.Status, d.LastError, d.ProviderRecordID, d.AppliedTunnelID, d.AppliedZoneID, d.ID); err != nil {
+		return fmt.Errorf("save domain sync state: %w", err)
 	}
 	return nil
 }

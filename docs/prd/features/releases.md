@@ -35,7 +35,7 @@ Semua pemicu deploy membalas `deployments` (semua yang dimulai) dan `deployment`
 
 ## Deploy di target
 
-- Langkahnya: `registry_login` → `env` → `pull` → `up` → `verify`. Server target tidak menerima source code, push login, token Git, atau webhook secret.
+- Langkahnya: `registry_login` → `env` → `pull` → `up` → `verify`, dengan `migrate` sebelum `up` pada target yang [bermigrasi otomatis](migrations.md). Server target tidak menerima source code, push login, token Git, atau webhook secret.
 - File Compose di target harus memakai image dari `image_ref`, misalnya `image: ghcr.io/org/app:latest`. Panel mengarahkan tag itu ke versi yang di-deploy. Jika tidak ada service yang memakainya, deployment gagal sebelum `up`.
 - `IMAGE_TAG` juga ditulis ke `.env`, untuk file Compose yang memakai `image: ghcr.io/org/app:${IMAGE_TAG:-latest}`. **Pakai bentuk ini jika satu server punya beberapa target dari project yang sama.** Dengan tag tetap, deployment tetap benar, tetapi container yang dibuat ulang di luar Dockotter memakai versi yang terakhir di-deploy di server itu.
 - Jangan pakai `pull_policy: always` dengan tag tetap, karena Compose akan mengambil tag itu dari registry.

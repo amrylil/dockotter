@@ -60,6 +60,25 @@ type cfEnvelope struct {
 	Result  json.RawMessage `json:"result"`
 }
 
+// cfHTTPError is an error answer from the Cloudflare API.
+type cfHTTPError struct {
+	StatusCode int
+	Detail     string
+}
+
+func (e *cfHTTPError) Error() string {
+	return fmt.Sprintf("cloudflare api HTTP %d: %s", e.StatusCode, e.Detail)
+}
+
+// ignoreGone drops the error for something that no longer exists on Cloudflare.
+func ignoreGone(err error) error {
+	var httpErr *cfHTTPError
+	if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound {
+		return nil
+	}
+	return err
+}
+
 type cfAPIError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
@@ -79,17 +98,26 @@ type cfDNSRecord struct {
 	Proxied bool   `json:"proxied"`
 }
 
+// tunnelHost is the DNS name that leads to the configured tunnel.
+func (c *CloudflareClient) tunnelHost() string {
+	return c.cfg.TunnelID + ".cfargotunnel.com"
+}
+
+func (c *CloudflareClient) tunnelInfo(ctx context.Context) (cfTunnelInfo, error) {
+	path := fmt.Sprintf("/accounts/%s/cfd_tunnel/%s", url.PathEscape(c.cfg.AccountID), url.PathEscape(c.cfg.TunnelID))
+	var info cfTunnelInfo
+	raw, err := c.doJSON(ctx, http.MethodGet, path, nil)
+	if err == nil && len(raw) > 0 && string(raw) != "null" {
+		_ = json.Unmarshal(raw, &info)
+	}
+	return info, err
+}
+
 // TestConnection verifies credentials by fetching the configured Cloudflare Tunnel metadata.
 func (c *CloudflareClient) TestConnection(ctx context.Context) (string, error) {
-	path := fmt.Sprintf("/accounts/%s/cfd_tunnel/%s", url.PathEscape(c.cfg.AccountID), url.PathEscape(c.cfg.TunnelID))
-	raw, err := c.doJSON(ctx, http.MethodGet, path, nil)
+	info, err := c.tunnelInfo(ctx)
 	if err != nil {
 		return "", err
-	}
-
-	var info cfTunnelInfo
-	if len(raw) > 0 && string(raw) != "null" {
-		_ = json.Unmarshal(raw, &info)
 	}
 	if info.Name != "" {
 		if info.Status != "" {
@@ -98,6 +126,21 @@ func (c *CloudflareClient) TestConnection(ctx context.Context) (string, error) {
 		return fmt.Sprintf("Connected to Cloudflare Tunnel %q", info.Name), nil
 	}
 	return "Connected to Cloudflare Tunnel API", nil
+}
+
+// CheckRunning verifies that cloudflared is connected to the tunnel and that the token reaches the DNS zone.
+func (c *CloudflareClient) CheckRunning(ctx context.Context) (string, error) {
+	info, err := c.tunnelInfo(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read tunnel: %w", err)
+	}
+	if info.Status != "healthy" && info.Status != "degraded" {
+		return "", fmt.Errorf("tunnel %q exists, but cloudflared is not connected to it (status: %s)", info.Name, info.Status)
+	}
+	if _, err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/zones/%s/dns_records?per_page=1", url.PathEscape(c.cfg.ZoneID)), nil); err != nil {
+		return "", fmt.Errorf("read dns zone: %w", err)
+	}
+	return fmt.Sprintf("Tunnel %q is %s, and the DNS zone is reachable", info.Name, info.Status), nil
 }
 
 // UpsertDomain adds or updates the hostname in Tunnel ingress rules and ensures a proxied CNAME DNS record exists.
@@ -257,7 +300,7 @@ func (c *CloudflareClient) upsertCNAME(ctx context.Context, hostname string) (st
 	payload := map[string]any{
 		"type":    "CNAME",
 		"name":    hostname,
-		"content": c.cfg.TunnelID + ".cfargotunnel.com",
+		"content": c.tunnelHost(),
 		"proxied": true,
 		"ttl":     1,
 	}
@@ -296,7 +339,8 @@ func (c *CloudflareClient) deleteCNAME(ctx context.Context, hostname, dnsRecordI
 		if err != nil {
 			return err
 		}
-		if existing == nil || existing.ID == "" {
+		// A record that points elsewhere was not created for this domain.
+		if existing == nil || existing.ID == "" || !strings.EqualFold(existing.Content, c.tunnelHost()) {
 			return nil
 		}
 		targetID = existing.ID
@@ -304,7 +348,7 @@ func (c *CloudflareClient) deleteCNAME(ctx context.Context, hostname, dnsRecordI
 
 	path := fmt.Sprintf("/zones/%s/dns_records/%s", url.PathEscape(c.cfg.ZoneID), url.PathEscape(targetID))
 	_, err := c.doJSON(ctx, http.MethodDelete, path, nil)
-	return err
+	return ignoreGone(err)
 }
 
 func (c *CloudflareClient) doJSON(ctx context.Context, method, path string, body any) (json.RawMessage, error) {
@@ -346,9 +390,9 @@ func (c *CloudflareClient) doJSON(ctx context.Context, method, path string, body
 			for _, e := range env.Errors {
 				msgs = append(msgs, fmt.Sprintf("[%d] %s", e.Code, e.Message))
 			}
-			return nil, fmt.Errorf("cloudflare api HTTP %d: %s", resp.StatusCode, strings.Join(msgs, "; "))
+			return nil, &cfHTTPError{StatusCode: resp.StatusCode, Detail: strings.Join(msgs, "; ")}
 		}
-		return nil, fmt.Errorf("cloudflare api HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
+		return nil, &cfHTTPError{StatusCode: resp.StatusCode, Detail: strings.TrimSpace(string(respBytes))}
 	}
 
 	return env.Result, nil

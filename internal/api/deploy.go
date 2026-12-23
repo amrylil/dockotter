@@ -206,6 +206,19 @@ func (s *Server) handleRollbackRelease(w http.ResponseWriter, r *http.Request) {
 	s.repeatRelease(w, r, (*runner.Manager).RollbackRelease, "failed to roll back to release")
 }
 
+func (s *Server) handleRunMigration(w http.ResponseWriter, r *http.Request) {
+	if s.runner == nil {
+		writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")
+		return
+	}
+	target, ok := s.loadTarget(w, r)
+	if !ok {
+		return
+	}
+	deployments, err := s.runner.EnqueueMigration(r.Context(), target.ID)
+	s.writeDeployments(w, deployments, err, "failed to start migration")
+}
+
 func (s *Server) repeatRelease(w http.ResponseWriter, r *http.Request, start func(*runner.Manager, context.Context, int64) ([]db.Deployment, error), fallback string) {
 	if s.runner == nil {
 		writeError(w, http.StatusServiceUnavailable, "deployment runner unavailable")

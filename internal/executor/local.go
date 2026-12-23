@@ -94,6 +94,10 @@ func (l *LocalExecutor) ComposeUp(ctx context.Context, project *db.Project, noBu
 	return docker.ComposeUp(ctx, composeSpecFromProject(project, extraEnv), noBuild, onLine)
 }
 
+func (l *LocalExecutor) ComposeMigrate(ctx context.Context, project *db.Project, service string, command, extraEnv []string, onLine func(line string)) error {
+	return docker.ComposeMigrate(ctx, composeSpecFromProject(project, extraEnv), service, command, onLine)
+}
+
 func (l *LocalExecutor) LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error) {
 	return docker.LoadImage(ctx, tarPath, onLine)
 }

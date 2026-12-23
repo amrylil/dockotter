@@ -12,7 +12,7 @@ import (
 type Deployment struct {
 	ID            int64      `json:"id"`
 	ProjectID     int64      `json:"project_id"`
-	Kind          string     `json:"kind"`                // KindDeploy or KindBuild
+	Kind          string     `json:"kind"`                // KindDeploy, KindBuild, or KindMigrate
 	TargetID      int64      `json:"target_id,omitempty"` // 0 on builds and once the target is deleted
 	TargetName    string     `json:"target_name,omitempty"`
 	ReleaseID     int64      `json:"release_id,omitempty"` // 0 on deployments older than releases

@@ -41,6 +41,7 @@ pending → running → success | failed
 - Langkah git, tag image, dan Compose berjalan di node milik target, baik lokal maupun remote. Pada `build` dengan registry, git dan build hanya berjalan di panel.
 - Setelah `up`, container dipantau sekitar 10 detik. Deployment gagal jika container crash; versi baru tetap terpasang dan tidak di-rollback otomatis.
 - Semua `up` memakai `--remove-orphans`.
+- Pada target dengan [migrasi otomatis](migrations.md), migrasi database berjalan sebelum `up`. Jika gagal, versi lama tetap berjalan.
 - Tag snapshot: `dockpilot-<slug>:dep-<id>`. Pada mode `build`, yang di-snapshot **hanya image pertama** atau `image_ref`, jadi rollback stack dengan beberapa image hasil build tidak lengkap.
 - Token Git diberikan lewat script `GIT_ASKPASS` sementara, tidak pernah lewat URL.
 
@@ -58,6 +59,7 @@ pending → running → success | failed
 - `pull`: deploy ulang dengan `IMAGE_TAG` target.
 - `upload`: tag ulang snapshot; gagal jika image sudah dihapus atau image yang dipakai file Compose tidak bisa ditentukan.
 - `build`: pakai snapshot jika ada; jika tidak, checkout commit target dan build ulang.
+- Database tidak ikut dikembalikan.
 - Rollback dicatat sebagai deployment baru dengan `trigger_type = rollback`. Env var yang dipakai adalah **yang sekarang**, bukan yang berlaku saat deployment target.
 
 ## Batasan di node remote

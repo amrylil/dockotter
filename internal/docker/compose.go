@@ -21,6 +21,8 @@ type ComposeSpec struct {
 	ExtraEnv    []string
 	// EnvFile replaces the .env of WorkDir for variables used in the Compose file.
 	EnvFile string
+	// Quiet hides Compose's own progress lines, so an error shows what the container printed.
+	Quiet bool
 }
 
 // ValidateComposeWorkspace checks that workDir exists and composeFile resolves to a file inside it.
@@ -74,6 +76,9 @@ func RunCompose(ctx context.Context, spec ComposeSpec, onLine func(line string),
 	fullArgs := []string{"compose", "-p", spec.ProjectSlug, "-f", composeFile}
 	if spec.EnvFile != "" {
 		fullArgs = append(fullArgs, "--env-file", spec.EnvFile)
+	}
+	if spec.Quiet {
+		fullArgs = append(fullArgs, "--progress", "quiet")
 	}
 	cmd := exec.CommandContext(ctx, "docker", append(fullArgs, args...)...)
 	cmd.Dir = spec.WorkDir
@@ -193,7 +198,7 @@ func runStreamingCommand(cmd *exec.Cmd, onLine func(line string)) error {
 	wg.Wait()
 	if err := cmd.Wait(); err != nil {
 		mu.Lock()
-		tail := strings.Join(stderrTail, "\n")
+		tail := strings.TrimSpace(strings.Join(stderrTail, "\n"))
 		mu.Unlock()
 		if tail != "" {
 			return fmt.Errorf("%w: %s", err, tail)

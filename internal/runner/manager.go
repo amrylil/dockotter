@@ -232,8 +232,8 @@ func (m *Manager) runJob(j *job, t turn) {
 	}
 
 	project, target, err := m.loadStack(j)
-	// Pulling on a worker costs the panel nothing, so those targets all update at once.
-	pullsOnWorker := err == nil && target.NodeID > 1 && (j.image != "" || project.DeployMode == "pull")
+	// Pulling or migrating on a worker costs the panel nothing, so those targets all update at once.
+	pullsOnWorker := err == nil && target.NodeID > 1 && (j.image != "" || project.DeployMode == "pull" || j.dep.Kind == db.KindMigrate)
 	if !pullsOnWorker {
 		if !m.acquireSlot() {
 			m.abortTarget(j)
@@ -242,7 +242,7 @@ func (m *Manager) runJob(j *job, t turn) {
 		defer m.releaseSlot()
 	}
 
-	if err == nil && target.IsPrimary {
+	if err == nil && target.IsPrimary && j.dep.Kind == db.KindDeploy {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_ = db.UpdateProjectStatus(ctx, m.db, project.ID, "deploying")
 		cancel()
@@ -251,6 +251,9 @@ func (m *Manager) runJob(j *job, t turn) {
 		if err != nil {
 			return err
 		}
+		if j.dep.Kind == db.KindMigrate {
+			return m.runMigration(ctx, project, j.dep, steps, log)
+		}
 		log.Logf("Starting %s deployment #%d for %s (mode=%s, target=%s)", j.req.TriggerType, j.dep.ID, project.Slug, project.DeployMode, target.Name)
 		return m.executeDeployment(ctx, project, j, steps, log)
 	})
@@ -258,7 +261,7 @@ func (m *Manager) runJob(j *job, t turn) {
 }
 
 // loadStack returns the project as it is deployed on the job's target: the node, branch, folder, and
-// Compose name are the target's. It reads the latest settings, which may have changed while queued.
+// Compose name are the target's, and it has a migration command only if the job runs it. It reads the latest settings, which may have changed while queued.
 func (m *Manager) loadStack(j *job) (*db.Project, *db.Target, error) {
 	project, err := db.GetProjectByID(m.baseCtx, m.db, j.dep.ProjectID)
 	if err != nil {
@@ -270,6 +273,10 @@ func (m *Manager) loadStack(j *job) (*db.Project, *db.Target, error) {
 	}
 	project.NodeID, project.GitBranch = target.NodeID, target.Branch
 	project.WorkDir, project.ComposeFile, project.Slug = target.WorkDir, target.ComposeFile, target.ComposeName
+	// A rollback never migrates: the command of an older version cannot undo a newer one.
+	if j.dep.Kind == db.KindDeploy && (target.MigrateMode != db.MigrateAuto || j.req.TriggerType == "rollback") {
+		project.MigrateCommand = ""
+	}
 	return project, target, nil
 }
 
@@ -307,8 +314,12 @@ func (m *Manager) track(dep *db.Deployment, run func(ctx context.Context, steps 
 }
 
 // setProjectStatus reflects a finished deployment on the project, which shows the containers of its
-// primary target. Other targets do not affect it.
+// primary target. Other targets and
+// migrations on request do not affect it.
 func (m *Manager) setProjectStatus(j *job, runErr error) {
+	if j.dep.Kind != db.KindDeploy {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	target, err := db.GetTargetByID(ctx, m.db, j.dep.TargetID)
