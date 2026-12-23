@@ -2,7 +2,7 @@
 # The job fails if a server fails.
 #
 # Copy to .github/workflows/deploy.yml in the repository of your app and replace org/app (lowercase).
-# Needs Dockotter v2.3.0-rc2 or later and a project in "pull" mode, whose Compose files use:
+# Needs Dockotter v2.3.0 or later and a project in "pull" mode, whose Compose files use:
 #   image: ghcr.io/org/app:${IMAGE_TAG:-main}
 # Add two repository secrets, both shown in the project settings under Webhooks:
 #   DOCKOTTER_WEBHOOK_URL     the GitHub webhook URL

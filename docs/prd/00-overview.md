@@ -74,3 +74,4 @@ Pembatasan berdasarkan role, manajemen user dari UI, notifikasi, backup terjadwa
 | v2.2.0 | Rebrand ke Dockotter, directory picker |
 | v2.3.0-rc1 | Satu push ke banyak server, registry, migrasi database, tunnel per server, image Docker Hub |
 | v2.3.0-rc2 | Installer dengan pilihan akses, deploy dari workflow CI, perbaikan rollback mode `pull` |
+| v2.3.0 | Rilis stabil dari kedua pra-rilis di atas, ditambah UI Flowbite, bahasa Indonesia dan Inggris, daftar container aktif, halaman login baru |

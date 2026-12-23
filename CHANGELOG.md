@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-23
+
+This release also contains everything listed under `2.3.0-rc1` and `2.3.0-rc2` below. The image tags `v2` and `latest` now exist and point to it.
+
+Upgrading from `v2.2.0`:
+
+1. Back up `panel.db` first. The database is migrated on the first start and cannot be migrated back.
+2. Remove `PANEL_VERSION=v2.2.0` from `.env`, because that version is not on Docker Hub, and download the new `docker-compose.yml`.
+3. Update the agent on every worker together with the panel. `build` and `upload` deployments on a worker need it.
+4. If your reverse proxy runs on another machine, set `PANEL_TRUSTED_PROXIES`.
+5. Make sure the Compose files of `pull` projects deployed with an image tag use `${IMAGE_TAG}`.
+
+Upgrading from a `2.3.0` prerelease: set `PANEL_VERSION=v2.3.0` in `.env`, or remove the line to follow new 2.x releases. There are no database migrations since `v2.3.0-rc1`. Workers can keep a prerelease agent, but need this version for the list of active containers.
+
 ### Added
 - The Git branch of a `pull` project can be set when creating it and in its settings. Its own server always followed `main` unless the branch was filled in under another mode.
 - The quick jump box can be used with the arrow keys, Enter, and Escape.

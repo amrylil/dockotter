@@ -23,7 +23,7 @@
 
 **Dockotter** *(sebelumnya DockPilot)* adalah panel self-hosted untuk men-deploy aplikasi Docker Compose, baik di satu server maupun di banyak server sekaligus. Panel berupa satu binary Go dengan UI dan database SQLite di dalamnya. Server lain cukup menjalankan agent, yang menghubungi panel dari dalam, jadi tidak perlu membuka port masuk.
 
-> **Rilis stabil:** `v2.2.0`. **Pra-rilis:** `v2.3.0-rc2`, berisi fitur bertanda 🆕.
+> **Rilis stabil:** `v2.3.0`. Dari versi lama, baca dulu [catatan upgrade](CHANGELOG.md#230---2026-12-23).
 
 ---
 
@@ -31,17 +31,17 @@
 
 **Deploy**
 * **Tiga mode per project:** `build` dari Git, `pull` image dari registry, atau `upload` tarball hasil `docker save` untuk server terisolasi. Upload dipecah per bagian, sehingga lolos batas 100 MB Cloudflare Tunnel.
-* **Satu push ke banyak server** 🆕: image di-build sekali di panel, dikirim ke registry, lalu ditarik oleh semua server secara paralel. Setiap server punya branch, folder, dan env sendiri. Lihat [Rilis ke banyak target](docs/prd/features/releases.md).
-* **Registry bebas pilih** 🆕: GHCR, Docker Hub, atau registry HTTPS lain, dengan login push dan pull yang terpisah.
-* **Matrix deployment** 🆕: hasil dan durasi setiap langkah di setiap server, dengan tombol untuk mengulang yang gagal saja atau rollback.
-* **Migrasi database per server** 🆕: mati, manual, atau otomatis sebelum versi baru dinyalakan.
+* **Satu push ke banyak server**: image di-build sekali di panel, dikirim ke registry, lalu ditarik oleh semua server secara paralel. Setiap server punya branch, folder, dan env sendiri. Lihat [Rilis ke banyak target](docs/prd/features/releases.md).
+* **Registry bebas pilih**: GHCR, Docker Hub, atau registry HTTPS lain, dengan login push dan pull yang terpisah.
+* **Matrix deployment**: hasil dan durasi setiap langkah di setiap server, dengan tombol untuk mengulang yang gagal saja atau rollback.
+* **Migrasi database per server**: mati, manual, atau otomatis sebelum versi baru dinyalakan.
 * **Webhook GitHub dan GitLab** untuk deploy otomatis saat push.
 
 **Operasional**
 * **Multi-server:** agent terhubung ke panel lewat WebSocket keluar, termasuk dari belakang NAT.
-* **Domain & SSL otomatis:** Cloudflare Tunnel, Caddy, atau Nginx. Setiap server bisa memakai tunnel sendiri 🆕.
-* **Daftar container aktif** 🆕 di setiap server, termasuk yang tidak dijalankan Dockotter.
-* **Bahasa Indonesia dan Inggris** 🆕 di seluruh panel.
+* **Domain & SSL otomatis:** Cloudflare Tunnel, Caddy, atau Nginx. Setiap server bisa memakai tunnel sendiri.
+* **Daftar container aktif** di setiap server, termasuk yang tidak dijalankan Dockotter.
+* **Bahasa Indonesia dan Inggris** di seluruh panel.
 * **Log langsung:** build, container, dan file aplikasi seperti `storage/logs/laravel.log`.
 * **Secret terenkripsi** dengan AES-256-GCM: env var, token Git, dan password registry.
 * **Pemilih folder** di form project, lengkap dengan deteksi file Compose.
@@ -77,19 +77,13 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | ✅ Selesai | [#5](https://github.com/amrylil/dockpilot/issues/5) |
 | — | `v2.1.0` | Domain & SSL otomatis (Cloudflare Tunnel, Caddy, Nginx) | ✅ Selesai | — |
 | — | `v2.2.0` | Rebrand Dockotter & pemilih folder | ✅ Selesai | — |
-| — | `v2.3.0` | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server | 🧪 Pra-rilis `v2.3.0-rc2` | — |
+| — | `v2.3.0` | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server, UI baru dalam dua bahasa | ✅ Selesai | — |
 
 ---
 
 ## Instalasi
 
 Image resmi ada di Docker Hub: [`ulilamry/dockotter`](https://hub.docker.com/r/ulilamry/dockotter) (`amd64` dan `arm64`). Tidak perlu clone repository. Yang dibutuhkan hanya Linux dengan **Docker Engine** dan **plugin Docker Compose**.
-
-> **Image tersedia mulai `v2.3.0-rc1`.** Perintah di bawah baru jalan apa adanya setelah `v2.3.0` stabil dirilis, karena `v2` dan `latest` hanya berisi rilis stabil. Untuk mencoba pra-rilis, sebutkan versinya:
->
-> ```bash
-> curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | PANEL_VERSION=v2.3.0-rc2 bash
-> ```
 
 ### Cara cepat
 
@@ -173,7 +167,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## Panduan: satu push ke banyak server
 
-> Memerlukan `v2.3.0-rc1` atau lebih baru, di panel maupun di semua agent.
+> Memerlukan `v2.3.0` atau lebih baru, di panel maupun di semua agent.
 
 Contoh: satu aplikasi dipakai beberapa instansi, masing-masing dengan server sendiri.
 
@@ -251,7 +245,7 @@ Semua tunnel harus berada di satu account Cloudflare.
 Push ke `staging` dulu, atau klik **Deploy now**. Hasil setiap server tampil di **Deployment history**. Server yang gagal tidak menghentikan server lain; setelah diperbaiki, klik **Retry failed**.
 
 ### Deploy dari GitHub Actions
-*Tersedia mulai v2.3.0-rc2.* Pakai cara ini jika workflow GitHub yang menjalankan test dan mem-build image. Dockotter hanya men-deploy hasilnya, dan workflow ikut merah kalau ada server yang gagal.
+Pakai cara ini jika workflow GitHub yang menjalankan test dan mem-build image. Dockotter hanya men-deploy hasilnya, dan workflow ikut merah kalau ada server yang gagal.
 
 1. Buat project dengan mode **`pull`**, bukan `build`. Isi **Registry** dan **Image reference** seperti di langkah 5.
 2. Di file Compose setiap server, pakai `image: ghcr.io/org/app:${IMAGE_TAG:-main}`.

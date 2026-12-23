@@ -6,19 +6,20 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.2.0**. Pra-rilis **v2.3.0-rc1** sudah terbit; **v2.3.0-rc2** sudah terbit, dengan tag image memakai `v`.
+- Rilis stabil terakhir: **v2.3.0**, disiapkan 2026-12-23. Terbit setelah tag `v2.3.0` di-push. Sebelumnya v2.2.0, v2.3.0-rc1, dan v2.3.0-rc2.
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
-- Pemeriksaan 2026-12-22: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
+- Pemeriksaan 2026-12-23: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki di v2.3.0-rc1. **Agent di semua worker harus ikut diperbarui.**
-- Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Image pertama adalah v2.3.0-rc1, terbit sebagai `2.3.0-rc1` tanpa `v`; tag `v2` dan `latest` baru ada setelah v2.3.0 stabil.
+- Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Tag `v2` dan `latest` mulai ada sejak v2.3.0.
 
 ## Sedang dikerjakan
 
-Tidak ada. Selesai tetapi belum dirilis: UI dipindah ke Flowbite v5 dengan halaman selebar layar, form Add project ditata ulang, kolom Git branch untuk mode `pull`, daftar container aktif di dashboard, pilihan bahasa Inggris/Indonesia, dan halaman login baru dengan animasi alur deploy. Agent di worker perlu diperbarui agar daftar container-nya tampil. Terakhir masuk v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
+Tidak ada. Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) belum pernah berjalan di GitHub Actions.
 
 ## Direncanakan
 
+- [ ] Berikutnya, setelah v2.3.0 terbit: merapikan backend. `internal/api` hanya mengurus HTTP, dan aturan bisnis pindah ke paket per fitur (`projects`, `registries`, `nodes`, `uploads`). Bertahap: (1) rute ke `routes.go` dan satu penanganan error, (2) project, target, env, (3) registry, node, upload, (4) pecah `handleRPC` di agent. URL, JSON, teks error, database, dan protokol agent tidak berubah.
 - [ ] Diusulkan, menunggu persetujuan pemilik repo: file Compose diambil dari repo Git dan dikirim ke semua target saat deploy, sebagai pilihan per project.
 - [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai dan masuk v2.3.0-rc1: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
 
@@ -40,7 +41,6 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ## Dokumentasi yang perlu dibereskan
 
-- [ ] Setelah v2.3.0 stabil: hapus tanda 🆕 dan catatan "tersedia mulai v2.3.0-rc1" dari README.
 - [ ] Nama lama masih tampil ke pengguna: label "DockPilot Panel" di API domain, serta header file `.env` dan config proxy.
 - [ ] Versi di `web/package.json` masih `2.0.0`.
 
