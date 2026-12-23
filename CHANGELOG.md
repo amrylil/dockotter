@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0-rc2] - 2026-12-23
+
+Before upgrading, make sure the Compose files of `pull` projects deployed with an image tag use `${IMAGE_TAG}`. There are no database migrations since `v2.3.0-rc1`, and workers can keep their `v2.3.0-rc1` agent.
+
 ### Added
 - `install.sh` asks how the panel will be opened: without a domain, through Cloudflare Tunnel, through Caddy with automatic HTTPS, or behind an existing Nginx or Apache, for which it writes a config file to install. Run it again to change the choice; the database, password, and master key are kept. Environment variables replace the questions in scripts.
 - Deploy images built by GitHub Actions or GitLab CI: webhooks accept an `image_tag` for `pull` projects, so each commit is recorded and can be rolled back to, and `POST /api/webhooks/{github,gitlab}/{slug}/status` tells the workflow whether every server succeeded. See `docs/examples/github-actions-deploy.yml`.

@@ -23,7 +23,7 @@
 
 **Dockotter** *(sebelumnya DockPilot)* adalah panel self-hosted untuk men-deploy aplikasi Docker Compose, baik di satu server maupun di banyak server sekaligus. Panel berupa satu binary Go dengan UI dan database SQLite di dalamnya. Server lain cukup menjalankan agent, yang menghubungi panel dari dalam, jadi tidak perlu membuka port masuk.
 
-> **Rilis stabil:** `v2.2.0`. **Pra-rilis:** `v2.3.0-rc1`, berisi fitur bertanda 🆕.
+> **Rilis stabil:** `v2.2.0`. **Pra-rilis:** `v2.3.0-rc2`, berisi fitur bertanda 🆕.
 
 ---
 
@@ -75,7 +75,7 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | ✅ Selesai | [#5](https://github.com/amrylil/dockpilot/issues/5) |
 | — | `v2.1.0` | Domain & SSL otomatis (Cloudflare Tunnel, Caddy, Nginx) | ✅ Selesai | — |
 | — | `v2.2.0` | Rebrand Dockotter & pemilih folder | ✅ Selesai | — |
-| — | `v2.3.0` | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server | 🧪 Pra-rilis `v2.3.0-rc1` | — |
+| — | `v2.3.0` | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server | 🧪 Pra-rilis `v2.3.0-rc2` | — |
 
 ---
 
@@ -83,10 +83,10 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 
 Image resmi ada di Docker Hub: [`ulilamry/dockotter`](https://hub.docker.com/r/ulilamry/dockotter) (`amd64` dan `arm64`). Tidak perlu clone repository. Yang dibutuhkan hanya Linux dengan **Docker Engine** dan **plugin Docker Compose**.
 
-> **Image tersedia mulai `v2.3.0-rc1`.** Perintah di bawah baru jalan apa adanya setelah `v2.3.0` stabil dirilis, karena `v2` dan `latest` hanya berisi rilis stabil. Untuk mencoba pra-rilis, sebutkan versinya. Khusus versi ini, **tanpa huruf `v`**:
+> **Image tersedia mulai `v2.3.0-rc1`.** Perintah di bawah baru jalan apa adanya setelah `v2.3.0` stabil dirilis, karena `v2` dan `latest` hanya berisi rilis stabil. Untuk mencoba pra-rilis, sebutkan versinya:
 >
 > ```bash
-> curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | PANEL_VERSION=2.3.0-rc1 bash
+> curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | PANEL_VERSION=v2.3.0-rc2 bash
 > ```
 
 ### Cara cepat
@@ -148,6 +148,8 @@ Panel listen di `127.0.0.1:8080`. Untuk akses dari luar, pakai proxy HTTPS atau 
 ```bash
 docker compose pull && docker compose up -d
 ```
+
+Jika memakai versi tetap, termasuk pra-rilis, ganti dulu `PANEL_VERSION` di `.env`. Perintah instalasi dengan `PANEL_VERSION` baru juga bisa dipakai; data dan password tidak berubah.
 
 | Tag | Isi |
 | --- | --- |

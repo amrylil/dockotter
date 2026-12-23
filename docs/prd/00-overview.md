@@ -73,3 +73,4 @@ Pembatasan berdasarkan role, manajemen user dari UI, notifikasi, backup terjadwa
 | v2.1.0 | Domain dan SSL otomatis, UI pindah ke Svelte 5 |
 | v2.2.0 | Rebrand ke Dockotter, directory picker |
 | v2.3.0-rc1 | Satu push ke banyak server, registry, migrasi database, tunnel per server, image Docker Hub |
+| v2.3.0-rc2 | Installer dengan pilihan akses, deploy dari workflow CI, perbaikan rollback mode `pull` |

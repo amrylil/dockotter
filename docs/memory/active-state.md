@@ -6,7 +6,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.2.0**. Pra-rilis **v2.3.0-rc1** sudah disiapkan; tag-nya di-push oleh pemilik repo.
+- Rilis stabil terakhir: **v2.2.0**. Pra-rilis **v2.3.0-rc1** sudah terbit; **v2.3.0-rc2** sudah disiapkan dan tag-nya di-push oleh pemilik repo.
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-22: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -15,7 +15,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Sedang dikerjakan
 
-Selesai, menunggu rilis v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
+Tidak ada. Yang terakhir selesai dan masuk v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
 
 ## Direncanakan
 
@@ -39,6 +39,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ## Dokumentasi yang perlu dibereskan
 
+- [ ] Setelah image v2.3.0-rc2 terbit, pastikan tag-nya memakai `v`.
 - [ ] Setelah v2.3.0 stabil: hapus tanda 🆕 dan catatan "tersedia mulai v2.3.0-rc1" dari README.
 - [ ] Nama lama masih tampil ke pengguna: label "DockPilot Panel" di API domain, serta header file `.env` dan config proxy.
 - [ ] Versi di `web/package.json` masih `2.0.0`.
