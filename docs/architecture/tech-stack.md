@@ -31,7 +31,7 @@ internal/
   crypto/             AES-256-GCM, masking, token acak dan hash-nya
   db/                 Koneksi, migrasi, semua query
   docker/             Docker SDK, compose CLI, penulis .env
-  domains/            Cloudflare, Caddy, Nginx
+  domains/            Interface Provider dan implementasinya: Cloudflare, Caddy, Nginx
   executor/           Interface Executor, LocalExecutor, Resolver
   gitrepo/            Clone, update, dan checkout repo project lewat CLI git
   httpx/              Baca request, tulis response, petakan error ke status
@@ -39,6 +39,7 @@ internal/
   metrics/            Metrik host
   modules/            Satu folder per fitur: handler.go, service.go, rules.go
     auth/             Login, session, batas percobaan login
+    domains/          Hostname panel dan project, konfigurasi provider
     envvars/          Env var project dan target
     files/            Menelusuri dan membuat folder kerja
     nodes/            Server dan worker, metrik, container aktif, WebSocket agent
@@ -73,7 +74,7 @@ Browser → chi middleware → RequireSession → handler → service (internal/
 - Bungkus error dengan konteks: `fmt.Errorf("list projects: %w", err)`. Kondisi yang perlu dibedakan pemanggil memakai sentinel (`db.ErrNotFound`, `db.ErrConflict`) dan `errors.Is`.
 - Handler hanya membaca request, memanggil service, dan menulis response lewat `internal/httpx`: `ReadID`, `ReadJSON`, `WriteJSON`, `WriteError`, dan `Fail`. `Read*` menulis response error sendiri dan mengembalikan `ok`.
 - Service mengembalikan `apperr.Invalid`, `NotFound`, `Conflict`, atau `Unavailable` jika pesannya boleh dilihat pengguna, dan `apperr.Internal(pesan, sebab)` atau error biasa jika tidak. `httpx.Fail` mengubahnya menjadi status HTTP, dan mencatat error internal beserta sebabnya di log.
-- Handler yang belum dipindah ke `modules/` masih method `*Server` di `internal/api`. Di sana error dipetakan dengan `s.fail(w, r, err, "failed to ...", httpx.NotFound("domain"), httpx.On(...))`.
+- Handler yang belum dipindah ke `modules/` masih method `*Server` di `internal/api`. Di sana error dipetakan dengan `s.fail(w, r, err, "failed to ...", httpx.NotFound("deployment"), httpx.On(...))`.
 - Logger tidak pernah `nil`.
 - Struct response terpisah dari struct DB, supaya kolom sensitif tidak ikut terkirim.
 - Pekerjaan yang harus selesai walau request terputus memakai context baru dengan timeout.

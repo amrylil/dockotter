@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amrylil/dockpilot/internal/modules/domains"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
 )
 
@@ -98,7 +99,7 @@ func TestDomainsProvidersCRUDAndPreview(t *testing.T) {
 		t.Fatalf("POST panel domain = %d (%s)", panelDomRec.Code, panelDomRec.Body.String())
 	}
 	var panelDomResp struct {
-		Domain domainResponse `json:"domain"`
+		Domain domains.Response `json:"domain"`
 	}
 	_ = json.Unmarshal(panelDomRec.Body.Bytes(), &panelDomResp)
 	if panelDomResp.Domain.Status != "active" || panelDomResp.Domain.ProviderRecordID != "dns-999" || panelDomResp.Domain.TargetLabel != "DockPilot Panel" {
@@ -143,7 +144,7 @@ func TestDomainsProvidersCRUDAndPreview(t *testing.T) {
 		t.Fatalf("POST nginx domain = %d (%s)", appDomRec.Code, appDomRec.Body.String())
 	}
 	var appDomResp struct {
-		Domain domainResponse `json:"domain"`
+		Domain domains.Response `json:"domain"`
 	}
 	_ = json.Unmarshal(appDomRec.Body.Bytes(), &appDomResp)
 

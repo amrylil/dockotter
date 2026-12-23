@@ -33,32 +33,6 @@ var (
 
 var fqdnLabelRegex = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
-// CloudflareConfig stores Cloudflare Zero Trust Tunnel + DNS API credentials.
-type CloudflareConfig struct {
-	APIToken   string `json:"api_token,omitempty"`
-	AccountID  string `json:"account_id"`
-	TunnelID   string `json:"tunnel_id"`
-	ZoneID     string `json:"zone_id"`
-	APIBaseURL string `json:"api_base_url,omitempty"`
-}
-
-// CaddyConfig stores local/mounted Caddy sites directory and reload command.
-type CaddyConfig struct {
-	SitesDir   string `json:"sites_dir"`
-	AdminURL   string `json:"admin_url,omitempty"`
-	ReloadCmd  string `json:"reload_cmd,omitempty"`
-	AutoReload bool   `json:"auto_reload"`
-}
-
-// NginxConfig stores Nginx vhost directory, optional TLS paths, and reload command.
-type NginxConfig struct {
-	SitesDir       string `json:"sites_dir"`
-	ReloadCmd      string `json:"reload_cmd,omitempty"`
-	DefaultSSLCert string `json:"default_ssl_cert,omitempty"`
-	DefaultSSLKey  string `json:"default_ssl_key,omitempty"`
-	AutoReload     bool   `json:"auto_reload"`
-}
-
 // ValidProvider reports whether p is a supported domain provider identifier.
 func ValidProvider(p string) bool {
 	switch p {

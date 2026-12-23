@@ -13,6 +13,7 @@ const (
 	KindNotFound
 	KindConflict
 	KindUnavailable
+	KindUpstream
 )
 
 // Error carries a message that is safe to show to the user. The cause, if any, is only for the log.
@@ -48,6 +49,9 @@ func Conflict(message string) error { return &Error{Kind: KindConflict, Message:
 
 // Unavailable reports that something needed for the request is not running.
 func Unavailable(message string) error { return &Error{Kind: KindUnavailable, Message: message} }
+
+// Upstream reports that another service, such as a domain provider, refused or failed.
+func Upstream(message string) error { return &Error{Kind: KindUpstream, Message: message} }
 
 // Internal reports a failure that is not the user's fault. cause is logged, never shown.
 func Internal(message string, cause error) error {

@@ -20,7 +20,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - [x] Rute di `routes.go`, `releases.go` dipisah dari `deployments.go` (dulu `deploy.go`), fondasi `httpx`, `apperr`, dan `validate`.
 - [x] `modules/projects` sebagai contoh, disetujui pemilik repo.
 - [x] `targets`, `envvars` (dipakai project dan target), `registries`, `nodes` (dengan container aktif, metrik host, dan WebSocket agent), `auth`, `files`.
-- [ ] `domains` dengan port provider; Cloudflare, Caddy, dan Nginx menjadi adapter.
+- [x] `domains` dengan interface `Provider`; Cloudflare, Caddy, dan Nginx menjadi implementasinya. Dibandingkan dengan v2.3.0 memakai API Cloudflare tiruan, belum yang asli.
 - [ ] `deployments` (deploy, rilis, upload, webhook, log), lalu `handleRPC` di agent dipecah per perintah.
 
 Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) belum pernah berjalan di GitHub Actions.
@@ -37,7 +37,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 ### Prioritas sedang
 
 - [ ] **Chunk upload yang ditinggalkan tidak pernah dibersihkan** dari `data/uploads/chunks/`. (`internal/api/upload.go`)
-- [ ] **Alasan gagal tes provider tidak tampil di UI.** Backend mengirim `message` tanpa `error` **[terbukti]**, sedangkan `apiFetch` membaca `error`, jadi yang muncul hanya "Request failed with status 502". (`internal/api/domains.go`, `web/src/lib/api.ts`)
+- [ ] **Alasan gagal tes provider tidak tampil di UI.** Backend mengirim `message` tanpa `error` **[terbukti]**, sedangkan `apiFetch` membaca `error`, jadi yang muncul hanya "Request failed with status 502". (`internal/modules/domains/handler.go`, `web/src/lib/api.ts`)
 - [ ] **Hapus project meninggalkan container, image snapshot, folder `data/builds/project-<id>`, dan file log** tanpa peringatan dari API. (`internal/modules/projects/service.go`)
 
 ### Prioritas rendah

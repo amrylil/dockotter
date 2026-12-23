@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -12,64 +13,108 @@ import (
 	"github.com/amrylil/dockpilot/internal/db"
 )
 
-// RenderCaddyConfig produces a standalone Caddy site snippet for d.
-func RenderCaddyConfig(d *db.Domain) string {
-	siteAddr := d.Hostname
-	if d.TLSMode == TLSModeOff {
-		siteAddr = "http://" + d.Hostname
-	}
-
-	var b strings.Builder
-	b.WriteString("# Managed by DockPilot — do not edit manually\n")
-	fmt.Fprintf(&b, "%s {\n", siteAddr)
-	fmt.Fprintf(&b, "\treverse_proxy %s", d.TargetURL)
-	if d.SSEEnabled {
-		b.WriteString(" {\n\t\tflush_interval -1\n\t}\n")
-	} else {
-		b.WriteString("\n")
-	}
-	b.WriteString("}\n")
-	return b.String()
+// ProxyConfig is the stored configuration of Caddy and Nginx.
+type ProxyConfig struct {
+	SitesDir       string `json:"sites_dir"`
+	AdminURL       string `json:"admin_url,omitempty"` // Caddy only
+	ReloadCmd      string `json:"reload_cmd,omitempty"`
+	DefaultSSLCert string `json:"default_ssl_cert,omitempty"` // Nginx only
+	DefaultSSLKey  string `json:"default_ssl_key,omitempty"`  // Nginx only
+	AutoReload     bool   `json:"auto_reload"`
 }
 
-// RenderNginxConfig produces an Nginx virtual host file supporting WebSocket, SSE, and optional custom TLS.
-func RenderNginxConfig(d *db.Domain, cfg NginxConfig) string {
-	var b strings.Builder
-	b.WriteString("# Managed by DockPilot — do not edit manually\n")
-	b.WriteString("server {\n")
-	b.WriteString("\tlisten 80;\n")
-	b.WriteString("\tlisten [::]:80;\n")
+// proxy is the provider for a reverse proxy that reads one config file per domain from a folder.
+// Caddy and Nginx differ only in the fields below.
+type proxy struct {
+	settings   settingsStore
+	name       string
+	title      string // for messages
+	format     string // of a preview
+	extension  string // of a config file
+	defaultDir string
+	configure  func(*ProxyConfig, SaveProviderInput)
+	render     func(*db.Domain, ProxyConfig) string
+}
 
-	if d.TLSMode == TLSModeCustom && strings.TrimSpace(cfg.DefaultSSLCert) != "" && strings.TrimSpace(cfg.DefaultSSLKey) != "" {
-		b.WriteString("\tlisten 443 ssl;\n")
-		b.WriteString("\tlisten [::]:443 ssl;\n")
-		fmt.Fprintf(&b, "\tssl_certificate %s;\n", strings.TrimSpace(cfg.DefaultSSLCert))
-		fmt.Fprintf(&b, "\tssl_certificate_key %s;\n", strings.TrimSpace(cfg.DefaultSSLKey))
+func (p *proxy) load(ctx context.Context) (ProxyConfig, savedState, error) {
+	var cfg ProxyConfig
+	state, err := p.settings.load(ctx, p.name, &cfg)
+	if strings.TrimSpace(cfg.SitesDir) == "" {
+		cfg.SitesDir = p.defaultDir
 	}
+	return cfg, state, err
+}
 
-	fmt.Fprintf(&b, "\tserver_name %s;\n\n", d.Hostname)
-	b.WriteString("\tclient_max_body_size 256m;\n\n")
-	b.WriteString("\tlocation / {\n")
-	fmt.Fprintf(&b, "\t\tproxy_pass %s;\n", d.TargetURL)
-	b.WriteString("\t\tproxy_http_version 1.1;\n")
-	b.WriteString("\t\tproxy_set_header Host $host;\n")
-	b.WriteString("\t\tproxy_set_header X-Real-IP $remote_addr;\n")
-	b.WriteString("\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n")
-	b.WriteString("\t\tproxy_set_header X-Forwarded-Proto $scheme;\n")
-
-	if d.WebSocketEnabled {
-		b.WriteString("\t\tproxy_set_header Upgrade $http_upgrade;\n")
-		b.WriteString("\t\tproxy_set_header Connection \"upgrade\";\n")
+func (p *proxy) Summary(ctx context.Context) (ProviderSummary, error) {
+	cfg, state, err := p.load(ctx)
+	if err != nil {
+		return ProviderSummary{}, err
 	}
-	if d.SSEEnabled {
-		b.WriteString("\t\tproxy_buffering off;\n")
-		b.WriteString("\t\tproxy_cache off;\n")
-		b.WriteString("\t\tproxy_read_timeout 3600s;\n")
-	}
+	return ProviderSummary{
+		Provider:       p.name,
+		Enabled:        state.enabled,
+		SitesDir:       cfg.SitesDir,
+		AdminURL:       cfg.AdminURL,
+		ReloadCmd:      cfg.ReloadCmd,
+		AutoReload:     cfg.AutoReload,
+		DefaultSSLCert: cfg.DefaultSSLCert,
+		DefaultSSLKey:  cfg.DefaultSSLKey,
+		UpdatedAt:      state.updatedAt,
+	}, nil
+}
 
-	b.WriteString("\t}\n")
-	b.WriteString("}\n")
-	return b.String()
+func (p *proxy) Configure(_ context.Context, in SaveProviderInput) (any, error) {
+	cfg := ProxyConfig{
+		SitesDir:   filepath.Clean(cmp.Or(strings.TrimSpace(in.SitesDir), p.defaultDir)),
+		ReloadCmd:  strings.TrimSpace(in.ReloadCmd),
+		AutoReload: in.AutoReload,
+	}
+	p.configure(&cfg, in)
+	return cfg, nil
+}
+
+func (p *proxy) Test(ctx context.Context) (string, error) {
+	cfg, _, err := p.load(ctx)
+	if err != nil {
+		return "", err
+	}
+	if err := TestProxySitesDir(cfg.SitesDir); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s sites directory writable: %s", p.title, cfg.SitesDir), nil
+}
+
+func (p *proxy) Apply(ctx context.Context, d *db.Domain) error {
+	cfg, state, err := p.load(ctx)
+	if err != nil {
+		return err
+	}
+	if !state.enabled {
+		return ErrProviderDisabled
+	}
+	d.ProviderRecordID, err = ApplyProxyFile(ctx, cfg.SitesDir, d.Hostname+p.extension, p.render(d, cfg), cfg.ReloadCmd, cfg.AutoReload)
+	return err
+}
+
+func (p *proxy) Remove(ctx context.Context, d *db.Domain) error {
+	cfg, _, err := p.load(ctx)
+	if err != nil {
+		return err
+	}
+	return RemoveProxyFile(ctx, cfg.SitesDir, d.Hostname+p.extension, cfg.ReloadCmd, cfg.AutoReload)
+}
+
+func (p *proxy) Preview(ctx context.Context, d *db.Domain) (PreviewResult, error) {
+	cfg, _, err := p.load(ctx)
+	if err != nil {
+		return PreviewResult{}, err
+	}
+	return PreviewResult{
+		Provider:   p.name,
+		Format:     p.format,
+		TargetPath: filepath.Join(cfg.SitesDir, d.Hostname+p.extension),
+		ConfigText: p.render(d, cfg),
+	}, nil
 }
 
 // ApplyProxyFile atomically writes content into sitesDir/filename and optionally triggers reloadCmd.

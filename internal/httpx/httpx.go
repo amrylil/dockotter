@@ -45,6 +45,7 @@ var statusOf = map[apperr.Kind]int{
 	apperr.KindNotFound:     http.StatusNotFound,
 	apperr.KindConflict:     http.StatusConflict,
 	apperr.KindUnavailable:  http.StatusServiceUnavailable,
+	apperr.KindUpstream:     http.StatusBadGateway,
 }
 
 // Fail answers a request that failed with err: as the first matching case, or as the kind of an

@@ -201,7 +201,7 @@ func TestProxyRenderAndAtomicRollback(t *testing.T) {
 	}
 
 	dom.TLSMode = TLSModeCustom
-	nginxText := RenderNginxConfig(dom, NginxConfig{
+	nginxText := RenderNginxConfig(dom, ProxyConfig{
 		DefaultSSLCert: "/etc/ssl/cert.pem",
 		DefaultSSLKey:  "/etc/ssl/key.pem",
 	})

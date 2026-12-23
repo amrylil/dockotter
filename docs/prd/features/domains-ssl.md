@@ -1,7 +1,7 @@
 # Domain & SSL
 
 **Tujuan:** memasang hostname ke panel atau project tanpa mengedit config proxy secara manual.
-**Kode:** `internal/domains/` (tunnel per target: `tunnels.go`), `internal/api/domains.go`, `internal/db/domains.go`, `web/src/pages/Domains.svelte`
+**Kode:** `internal/modules/domains/` (API dan alur), `internal/domains/` (provider; tunnel per target ada di `cloudflare.go`), `internal/db/domains.go`, `web/src/pages/Domains.svelte`
 
 ## Endpoint
 
@@ -24,6 +24,8 @@
 | `nginx` | Menulis `<hostname>.conf` ke `sites_dir` | `custom` memakai sertifikat default provider; `auto` dan `off` hanya port 80 |
 
 `sites_dir` default: `<PANEL_DATA_DIR>/proxy/<provider>`.
+
+Setiap provider mengimplementasikan interface `Provider` di `internal/domains/provider.go`. Caddy dan Nginx memakai implementasi yang sama (`proxy.go`) dan hanya berbeda di isi file config. Untuk menambah provider: buat implementasinya, daftarkan di `NewManager` dan `GetProvidersSummary`, tambahkan namanya di `ValidProvider` dan pesan error `cleanProvider`, buat migrasi untuk `CHECK(provider IN ...)` di tabel domain, lalu lengkapi UI.
 
 ## Perilaku
 

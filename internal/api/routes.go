@@ -5,6 +5,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/amrylil/dockpilot/internal/modules/auth"
+	"github.com/amrylil/dockpilot/internal/modules/domains"
 	"github.com/amrylil/dockpilot/internal/modules/envvars"
 	"github.com/amrylil/dockpilot/internal/modules/files"
 	"github.com/amrylil/dockpilot/internal/modules/nodes"
@@ -38,7 +39,7 @@ func (s *Server) routes() {
 		projects.NewHandler(s.projects, s.logger).Routes(r)
 		targets.NewHandler(s.targets, s.projects, s.logger).Routes(r)
 		envvars.NewHandler(envvars.NewService(s.db, s.cfg), s.projects, s.targets, s.logger).Routes(r)
-		s.domainRoutes(r)
+		domains.NewHandler(domains.NewService(s.db, s.domains, s.logger), s.logger).Routes(r)
 		s.deploymentRoutes(r)
 		s.logRoutes(r)
 	})
@@ -51,19 +52,6 @@ func (s *Server) webhookRoutes(r chi.Router) {
 	r.Post("/api/webhooks/gitlab/{slug}", s.handleGitLabWebhook)
 	r.Post("/api/webhooks/github/{slug}/status", s.handleWebhookStatus(s.readGitHubWebhook))
 	r.Post("/api/webhooks/gitlab/{slug}/status", s.handleWebhookStatus(s.readGitLabWebhook))
-}
-
-func (s *Server) domainRoutes(r chi.Router) {
-	r.Get("/api/domains/providers", s.handleListDomainProviders)
-	r.Put("/api/domains/providers/{provider}", s.handleSaveDomainProvider)
-	r.Post("/api/domains/providers/{provider}/test", s.handleTestDomainProvider)
-
-	r.Get("/api/domains", s.handleListDomains)
-	r.Post("/api/domains", s.handleCreateDomain)
-	r.Put("/api/domains/{id}", s.handleUpdateDomain)
-	r.Post("/api/domains/{id}/sync", s.handleSyncDomain)
-	r.Get("/api/domains/{id}/preview", s.handlePreviewDomain)
-	r.Delete("/api/domains/{id}", s.handleDeleteDomain)
 }
 
 func (s *Server) deploymentRoutes(r chi.Router) {

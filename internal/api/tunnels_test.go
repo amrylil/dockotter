@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/modules/domains"
 	"github.com/amrylil/dockpilot/internal/modules/projects"
 	"github.com/amrylil/dockpilot/internal/modules/targets"
 )
@@ -175,8 +176,8 @@ func (e *tunnelEnv) target(name string, body map[string]any, wantStatus int) str
 }
 
 type domainReply struct {
-	Domain    domainResponse `json:"domain"`
-	SyncError string         `json:"sync_error"`
+	Domain    domains.Response `json:"domain"`
+	SyncError string           `json:"sync_error"`
 }
 
 // attach adds host to a target, or to the panel's own tunnel if target is empty.

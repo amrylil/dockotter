@@ -1,399 +1,292 @@
 package domains
 
 import (
-	"bytes"
+	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"strings"
-	"time"
+	"sync"
 
 	"github.com/amrylil/dockpilot/internal/db"
 )
 
-const defaultCloudflareAPIBase = "https://api.cloudflare.com/client/v4"
+// ErrTunnelInUse indicates a tunnel that already runs on another server. Cloudflare may send a request to
+// any server connected to a tunnel, so sharing one would answer with the wrong server's app.
+var ErrTunnelInUse = errors.New("each server needs its own tunnel")
 
-// CloudflareClient communicates with Cloudflare Tunnel and DNS REST APIs.
-type CloudflareClient struct {
-	cfg        CloudflareConfig
-	baseURL    string
+// cloudflare is the provider that sends domains through a Cloudflare Tunnel.
+type cloudflare struct {
+	db         *sql.DB
+	settings   settingsStore
 	httpClient *http.Client
+	// mu keeps two syncs from overwriting each other: a tunnel's rules are read, changed, and written back whole.
+	mu sync.Mutex
 }
 
-// NewCloudflareClient constructs a Cloudflare API client using cfg.
-func NewCloudflareClient(cfg CloudflareConfig, httpClient *http.Client) (*CloudflareClient, error) {
-	if strings.TrimSpace(cfg.APIToken) == "" {
-		return nil, errors.New("cloudflare api_token is required")
-	}
-	if strings.TrimSpace(cfg.AccountID) == "" {
-		return nil, errors.New("cloudflare account_id is required")
-	}
-	if strings.TrimSpace(cfg.TunnelID) == "" {
-		return nil, errors.New("cloudflare tunnel_id is required")
-	}
-	if strings.TrimSpace(cfg.ZoneID) == "" {
-		return nil, errors.New("cloudflare zone_id is required")
-	}
+func (c *cloudflare) load(ctx context.Context) (CloudflareConfig, savedState, error) {
+	var cfg CloudflareConfig
+	state, err := c.settings.load(ctx, ProviderCloudflare, &cfg)
+	return cfg, state, err
+}
 
-	base := strings.TrimRight(strings.TrimSpace(cfg.APIBaseURL), "/")
-	if base == "" {
-		base = defaultCloudflareAPIBase
+func (c *cloudflare) Summary(ctx context.Context) (ProviderSummary, error) {
+	cfg, state, err := c.load(ctx)
+	if err != nil {
+		return ProviderSummary{}, err
 	}
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 20 * time.Second}
-	}
-
-	return &CloudflareClient{
-		cfg:        cfg,
-		baseURL:    base,
-		httpClient: httpClient,
+	return ProviderSummary{
+		Provider:    ProviderCloudflare,
+		Enabled:     state.enabled,
+		HasAPIToken: strings.TrimSpace(cfg.APIToken) != "",
+		AccountID:   cfg.AccountID,
+		TunnelID:    cfg.TunnelID,
+		ZoneID:      cfg.ZoneID,
+		APIBaseURL:  cfg.APIBaseURL,
+		UpdatedAt:   state.updatedAt,
 	}, nil
 }
 
-type cfEnvelope struct {
-	Success bool            `json:"success"`
-	Errors  []cfAPIError    `json:"errors"`
-	Result  json.RawMessage `json:"result"`
-}
-
-// cfHTTPError is an error answer from the Cloudflare API.
-type cfHTTPError struct {
-	StatusCode int
-	Detail     string
-}
-
-func (e *cfHTTPError) Error() string {
-	return fmt.Sprintf("cloudflare api HTTP %d: %s", e.StatusCode, e.Detail)
-}
-
-// ignoreGone drops the error for something that no longer exists on Cloudflare.
-func ignoreGone(err error) error {
-	var httpErr *cfHTTPError
-	if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound {
-		return nil
+func (c *cloudflare) Configure(ctx context.Context, in SaveProviderInput) (any, error) {
+	existing, _, _ := c.load(ctx) // saving again repairs a configuration that cannot be read
+	next := CloudflareConfig{
+		APIToken:   cmp.Or(strings.TrimSpace(in.APIToken), existing.APIToken),
+		AccountID:  strings.TrimSpace(in.AccountID),
+		TunnelID:   strings.TrimSpace(in.TunnelID),
+		ZoneID:     strings.TrimSpace(in.ZoneID),
+		APIBaseURL: strings.TrimSpace(in.APIBaseURL),
 	}
-	return err
-}
-
-type cfAPIError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-}
-
-type cfTunnelInfo struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Status string `json:"status"`
-}
-
-type cfDNSRecord struct {
-	ID      string `json:"id"`
-	Type    string `json:"type"`
-	Name    string `json:"name"`
-	Content string `json:"content"`
-	Proxied bool   `json:"proxied"`
-}
-
-// tunnelHost is the DNS name that leads to the configured tunnel.
-func (c *CloudflareClient) tunnelHost() string {
-	return c.cfg.TunnelID + ".cfargotunnel.com"
-}
-
-func (c *CloudflareClient) tunnelInfo(ctx context.Context) (cfTunnelInfo, error) {
-	path := fmt.Sprintf("/accounts/%s/cfd_tunnel/%s", url.PathEscape(c.cfg.AccountID), url.PathEscape(c.cfg.TunnelID))
-	var info cfTunnelInfo
-	raw, err := c.doJSON(ctx, http.MethodGet, path, nil)
-	if err == nil && len(raw) > 0 && string(raw) != "null" {
-		_ = json.Unmarshal(raw, &info)
+	if in.ClearAPIToken {
+		next.APIToken = ""
 	}
-	return info, err
+	if in.Enabled && (next.APIToken == "" || next.AccountID == "" || next.TunnelID == "" || next.ZoneID == "") {
+		return nil, errors.New("api_token, account_id, tunnel_id, and zone_id are required to enable cloudflare")
+	}
+	if next.TunnelID != "" && !strings.EqualFold(next.TunnelID, existing.TunnelID) {
+		// Target tunnels are stored in lower case.
+		if err := c.checkOtherNodes(ctx, &db.Target{TunnelID: strings.ToLower(next.TunnelID), NodeID: 1}); err != nil {
+			return nil, err
+		}
+	}
+	return next, nil
 }
 
-// TestConnection verifies credentials by fetching the configured Cloudflare Tunnel metadata.
-func (c *CloudflareClient) TestConnection(ctx context.Context) (string, error) {
-	info, err := c.tunnelInfo(ctx)
+func (c *cloudflare) Test(ctx context.Context) (string, error) {
+	cfg, _, err := c.load(ctx)
 	if err != nil {
 		return "", err
 	}
-	if info.Name != "" {
-		if info.Status != "" {
-			return fmt.Sprintf("Connected to Cloudflare Tunnel %q (status: %s)", info.Name, info.Status), nil
-		}
-		return fmt.Sprintf("Connected to Cloudflare Tunnel %q", info.Name), nil
-	}
-	return "Connected to Cloudflare Tunnel API", nil
-}
-
-// CheckRunning verifies that cloudflared is connected to the tunnel and that the token reaches the DNS zone.
-func (c *CloudflareClient) CheckRunning(ctx context.Context) (string, error) {
-	info, err := c.tunnelInfo(ctx)
+	client, err := NewCloudflareClient(cfg, c.httpClient)
 	if err != nil {
-		return "", fmt.Errorf("read tunnel: %w", err)
+		return "", err
 	}
-	if info.Status != "healthy" && info.Status != "degraded" {
-		return "", fmt.Errorf("tunnel %q exists, but cloudflared is not connected to it (status: %s)", info.Name, info.Status)
-	}
-	if _, err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/zones/%s/dns_records?per_page=1", url.PathEscape(c.cfg.ZoneID)), nil); err != nil {
-		return "", fmt.Errorf("read dns zone: %w", err)
-	}
-	return fmt.Sprintf("Tunnel %q is %s, and the DNS zone is reachable", info.Name, info.Status), nil
+	return client.TestConnection(ctx)
 }
 
-// UpsertDomain adds or updates the hostname in Tunnel ingress rules and ensures a proxied CNAME DNS record exists.
-func (c *CloudflareClient) UpsertDomain(ctx context.Context, d *db.Domain) (string, error) {
-	if err := c.upsertTunnelIngress(ctx, d.Hostname, d.TargetURL, d.TLSMode); err != nil {
-		return "", fmt.Errorf("update tunnel ingress: %w", err)
-	}
-
-	dnsID, err := c.upsertCNAME(ctx, d.Hostname)
+func (c *cloudflare) Preview(ctx context.Context, d *db.Domain) (PreviewResult, error) {
+	cfg, _, err := c.load(ctx)
 	if err != nil {
-		return "", fmt.Errorf("upsert dns cname record: %w", err)
+		return PreviewResult{}, err
 	}
-	return dnsID, nil
+	place, err := c.placementOf(ctx, cfg, d.TargetID)
+	if err != nil {
+		return PreviewResult{}, err
+	}
+	raw, _ := json.MarshalIndent(map[string]any{
+		"tunnel_ingress_rule": map[string]any{
+			"hostname": d.Hostname,
+			"service":  d.TargetURL,
+		},
+		"dns_cname_record": map[string]any{
+			"type":    "CNAME",
+			"name":    d.Hostname,
+			"content": cmp.Or(strings.TrimSpace(place.tunnelID), "<tunnel-id>") + ".cfargotunnel.com",
+			"proxied": true,
+		},
+	}, "", "  ")
+	return PreviewResult{Provider: ProviderCloudflare, Format: "json", ConfigText: string(raw) + "\n"}, nil
 }
 
-// RemoveDomain removes hostname from Tunnel ingress rules and deletes its DNS CNAME record if present.
-func (c *CloudflareClient) RemoveDomain(ctx context.Context, hostname, dnsRecordID string) error {
-	if err := c.removeTunnelIngress(ctx, hostname); err != nil {
-		return fmt.Errorf("remove tunnel ingress: %w", err)
+// placement is the tunnel that serves a Cloudflare domain and the DNS zone that holds its record.
+type placement struct {
+	tunnelID, zoneID string
+}
+
+func (c *cloudflare) client(cfg CloudflareConfig, p placement) (*CloudflareClient, error) {
+	cfg.TunnelID, cfg.ZoneID = p.tunnelID, p.zoneID
+	return NewCloudflareClient(cfg, c.httpClient)
+}
+
+// checkTunnel returns ErrTunnelInUse if the tunnel of t already runs on another server.
+func (c *cloudflare) checkTunnel(ctx context.Context, t *db.Target) error {
+	if t.TunnelID == "" {
+		return nil
 	}
-	if err := c.deleteCNAME(ctx, hostname, dnsRecordID); err != nil {
-		return fmt.Errorf("delete dns cname record: %w", err)
+	cfg, _, err := c.load(ctx)
+	if err != nil {
+		return err
+	}
+	if t.NodeID > 1 && strings.EqualFold(t.TunnelID, cfg.TunnelID) {
+		return fmt.Errorf("%w: this one is the panel's own tunnel", ErrTunnelInUse)
+	}
+	return c.checkOtherNodes(ctx, t)
+}
+
+// checkOtherNodes returns ErrTunnelInUse if a target on another server has the tunnel of t.
+func (c *cloudflare) checkOtherNodes(ctx context.Context, t *db.Target) error {
+	other, err := db.TunnelOnOtherNode(ctx, c.db, t)
+	if err != nil {
+		return err
+	}
+	if other != nil {
+		return fmt.Errorf("%w: this one is used by target %s on another server", ErrTunnelInUse, other.Name)
 	}
 	return nil
 }
 
-func (c *CloudflareClient) getTunnelConfig(ctx context.Context) (map[string]any, error) {
-	path := fmt.Sprintf("/accounts/%s/cfd_tunnel/%s/configurations", url.PathEscape(c.cfg.AccountID), url.PathEscape(c.cfg.TunnelID))
-	raw, err := c.doJSON(ctx, http.MethodGet, path, nil)
+// placementOf returns where the domains of a target belong. Without a target, that is the panel's own tunnel.
+func (c *cloudflare) placementOf(ctx context.Context, cfg CloudflareConfig, targetID int64) (placement, error) {
+	place := placement{tunnelID: cfg.TunnelID, zoneID: cfg.ZoneID}
+	if targetID == 0 {
+		return place, nil
+	}
+	target, err := db.GetTargetByID(ctx, c.db, targetID)
 	if err != nil {
-		return nil, err
+		return placement{}, fmt.Errorf("load target: %w", err)
 	}
-
-	var wrapper struct {
-		Config map[string]any `json:"config"`
-	}
-	if len(raw) > 0 && string(raw) != "null" {
-		if err := json.Unmarshal(raw, &wrapper); err != nil {
-			return nil, fmt.Errorf("decode tunnel configuration: %w", err)
+	place.zoneID = cmp.Or(target.ZoneID, cfg.ZoneID)
+	if target.TunnelID == "" {
+		if target.NodeID > 1 {
+			return placement{}, fmt.Errorf("target %s has no Cloudflare tunnel; set its tunnel ID on the Targets page", target.Name)
 		}
+		return place, nil
 	}
-	if wrapper.Config == nil {
-		wrapper.Config = make(map[string]any)
+	if err := c.checkTunnel(ctx, target); err != nil {
+		return placement{}, err
 	}
-	return wrapper.Config, nil
+	place.tunnelID = target.TunnelID
+	return place, nil
 }
 
-func (c *CloudflareClient) putTunnelConfig(ctx context.Context, cfgMap map[string]any) error {
-	path := fmt.Sprintf("/accounts/%s/cfd_tunnel/%s/configurations", url.PathEscape(c.cfg.AccountID), url.PathEscape(c.cfg.TunnelID))
-	_, err := c.doJSON(ctx, http.MethodPut, path, map[string]any{
-		"config": cfgMap,
-	})
-	return err
+// appliedPlacement returns where d was last set up, or false if it never was.
+func appliedPlacement(cfg CloudflareConfig, d *db.Domain) (placement, bool) {
+	switch {
+	case d.AppliedTunnelID != "":
+		return placement{tunnelID: d.AppliedTunnelID, zoneID: d.AppliedZoneID}, true
+	case d.ProviderRecordID != "":
+		// Set up before targets had tunnels, when there was only the panel's own.
+		return placement{tunnelID: cfg.TunnelID, zoneID: cfg.ZoneID}, true
+	default:
+		return placement{}, false
+	}
 }
 
-func (c *CloudflareClient) upsertTunnelIngress(ctx context.Context, hostname, targetURL, tlsMode string) error {
-	cfgMap, err := c.getTunnelConfig(ctx)
+// testTunnelOf verifies that the tunnel serving a target's domains is connected and its zone reachable.
+func (c *cloudflare) testTunnelOf(ctx context.Context, targetID int64) (string, error) {
+	cfg, state, err := c.load(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !state.enabled {
+		return "", ErrProviderDisabled
+	}
+	place, err := c.placementOf(ctx, cfg, targetID)
+	if err != nil {
+		return "", err
+	}
+	client, err := c.client(cfg, place)
+	if err != nil {
+		return "", err
+	}
+	return client.CheckRunning(ctx)
+}
+
+// Apply sets d up on its tunnel and zone, then removes it from the ones it was on before.
+// On success it records the new place in d.
+func (c *cloudflare) Apply(ctx context.Context, d *db.Domain) error {
+	cfg, state, err := c.load(ctx)
+	if err != nil {
+		return err
+	}
+	if !state.enabled {
+		return ErrProviderDisabled
+	}
+	place, err := c.placementOf(ctx, cfg, d.TargetID)
+	if err != nil {
+		return err
+	}
+	client, err := c.client(cfg, place)
 	if err != nil {
 		return err
 	}
 
-	filtered, catchAll := partitionIngressRules(cfgMap["ingress"], hostname)
-	newRule := map[string]any{
-		"hostname": hostname,
-		"service":  targetURL,
-	}
-	if strings.HasPrefix(targetURL, "https://") && tlsMode == TLSModeAuto {
-		newRule["originRequest"] = map[string]any{
-			"noTLSVerify": false,
-		}
-	}
-
-	updated := make([]any, 0, len(filtered)+2)
-	for _, r := range filtered {
-		updated = append(updated, r)
-	}
-	updated = append(updated, newRule, catchAll)
-	cfgMap["ingress"] = updated
-
-	return c.putTunnelConfig(ctx, cfgMap)
-}
-
-func (c *CloudflareClient) removeTunnelIngress(ctx context.Context, hostname string) error {
-	cfgMap, err := c.getTunnelConfig(ctx)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	recordID, err := client.UpsertDomain(ctx, d)
 	if err != nil {
 		return err
 	}
-
-	filtered, catchAll := partitionIngressRules(cfgMap["ingress"], hostname)
-	updated := make([]any, 0, len(filtered)+1)
-	for _, r := range filtered {
-		updated = append(updated, r)
-	}
-	updated = append(updated, catchAll)
-	cfgMap["ingress"] = updated
-
-	return c.putTunnelConfig(ctx, cfgMap)
-}
-
-func partitionIngressRules(raw any, excludeHostname string) ([]map[string]any, map[string]any) {
-	var hostRules []map[string]any
-	var catchAll map[string]any
-
-	if items, ok := raw.([]any); ok {
-		for _, item := range items {
-			rule, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			hn, _ := rule["hostname"].(string)
-			hnLower := strings.ToLower(strings.TrimSpace(hn))
-			if hnLower == "" {
-				catchAll = rule
-				continue
-			}
-			if hnLower == strings.ToLower(strings.TrimSpace(excludeHostname)) {
-				continue
-			}
-			hostRules = append(hostRules, rule)
-		}
-	}
-
-	if catchAll == nil {
-		catchAll = map[string]any{"service": "http_status:404"}
-	}
-	return hostRules, catchAll
-}
-
-func (c *CloudflareClient) lookupCNAME(ctx context.Context, hostname string) (*cfDNSRecord, error) {
-	path := fmt.Sprintf(
-		"/zones/%s/dns_records?type=CNAME&name=%s",
-		url.PathEscape(c.cfg.ZoneID),
-		url.QueryEscape(hostname),
-	)
-	raw, err := c.doJSON(ctx, http.MethodGet, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	var records []cfDNSRecord
-	if len(raw) > 0 && string(raw) != "null" {
-		if err := json.Unmarshal(raw, &records); err != nil {
-			return nil, fmt.Errorf("decode dns records: %w", err)
-		}
-	}
-	if len(records) == 0 {
-		return nil, nil
-	}
-	return &records[0], nil
-}
-
-func (c *CloudflareClient) upsertCNAME(ctx context.Context, hostname string) (string, error) {
-	existing, err := c.lookupCNAME(ctx, hostname)
-	if err != nil {
-		return "", err
-	}
-
-	payload := map[string]any{
-		"type":    "CNAME",
-		"name":    hostname,
-		"content": c.tunnelHost(),
-		"proxied": true,
-		"ttl":     1,
-	}
-
-	var path, method string
-	if existing != nil && existing.ID != "" {
-		method = http.MethodPut
-		path = fmt.Sprintf("/zones/%s/dns_records/%s", url.PathEscape(c.cfg.ZoneID), url.PathEscape(existing.ID))
-	} else {
-		method = http.MethodPost
-		path = fmt.Sprintf("/zones/%s/dns_records", url.PathEscape(c.cfg.ZoneID))
-	}
-
-	raw, err := c.doJSON(ctx, method, path, payload)
-	if err != nil {
-		return "", err
-	}
-
-	var saved cfDNSRecord
-	if len(raw) > 0 && string(raw) != "null" {
-		_ = json.Unmarshal(raw, &saved)
-	}
-	if saved.ID != "" {
-		return saved.ID, nil
-	}
-	if existing != nil {
-		return existing.ID, nil
-	}
-	return "", nil
-}
-
-func (c *CloudflareClient) deleteCNAME(ctx context.Context, hostname, dnsRecordID string) error {
-	targetID := strings.TrimSpace(dnsRecordID)
-	if targetID == "" {
-		existing, err := c.lookupCNAME(ctx, hostname)
+	if old, ok := appliedPlacement(cfg, d); ok && old != place {
+		oldClient, err := c.client(cfg, old)
 		if err != nil {
 			return err
 		}
-		// A record that points elsewhere was not created for this domain.
-		if existing == nil || existing.ID == "" || !strings.EqualFold(existing.Content, c.tunnelHost()) {
-			return nil
+		if old.tunnelID != place.tunnelID {
+			if err := ignoreGone(oldClient.removeTunnelIngress(ctx, d.Hostname)); err != nil {
+				return fmt.Errorf("the domain moved, but its rule on the previous tunnel remains: %w", err)
+			}
 		}
-		targetID = existing.ID
+		if old.zoneID != place.zoneID {
+			if err := oldClient.deleteCNAME(ctx, d.Hostname, d.ProviderRecordID); err != nil {
+				return fmt.Errorf("the domain moved, but its record in the previous zone remains: %w", err)
+			}
+		}
 	}
-
-	path := fmt.Sprintf("/zones/%s/dns_records/%s", url.PathEscape(c.cfg.ZoneID), url.PathEscape(targetID))
-	_, err := c.doJSON(ctx, http.MethodDelete, path, nil)
-	return ignoreGone(err)
+	d.ProviderRecordID, d.AppliedTunnelID, d.AppliedZoneID = recordID, place.tunnelID, place.zoneID
+	return nil
 }
 
-func (c *CloudflareClient) doJSON(ctx context.Context, method, path string, body any) (json.RawMessage, error) {
-	var reader io.Reader
-	if body != nil {
-		encoded, err := json.Marshal(body)
+// Remove removes d from where it was set up, and from where an unfinished sync may have put it.
+func (c *cloudflare) Remove(ctx context.Context, d *db.Domain) error {
+	cfg, state, err := c.load(ctx)
+	if err != nil {
+		return err
+	}
+	if !state.enabled {
+		return nil
+	}
+	applied, wasApplied := appliedPlacement(cfg, d)
+	wanted, wantedErr := c.placementOf(ctx, cfg, d.TargetID)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !wasApplied {
+		if wantedErr != nil {
+			return nil // it could not have been set up anywhere
+		}
+		applied = wanted
+	} else if wantedErr == nil && wanted != applied {
+		client, err := c.client(cfg, wanted)
 		if err != nil {
-			return nil, fmt.Errorf("marshal request body: %w", err)
+			return err
 		}
-		reader = bytes.NewReader(encoded)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+c.cfg.APIToken)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("cloudflare api request failed: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if err != nil {
-		return nil, fmt.Errorf("read cloudflare response: %w", err)
-	}
-
-	var env cfEnvelope
-	if len(respBytes) > 0 {
-		_ = json.Unmarshal(respBytes, &env)
-	}
-
-	if resp.StatusCode >= 400 || !env.Success {
-		if len(env.Errors) > 0 {
-			msgs := make([]string, 0, len(env.Errors))
-			for _, e := range env.Errors {
-				msgs = append(msgs, fmt.Sprintf("[%d] %s", e.Code, e.Message))
+		if wanted.tunnelID != applied.tunnelID {
+			if err := ignoreGone(client.removeTunnelIngress(ctx, d.Hostname)); err != nil {
+				return fmt.Errorf("remove tunnel ingress: %w", err)
 			}
-			return nil, &cfHTTPError{StatusCode: resp.StatusCode, Detail: strings.Join(msgs, "; ")}
 		}
-		return nil, &cfHTTPError{StatusCode: resp.StatusCode, Detail: strings.TrimSpace(string(respBytes))}
+		if wanted.zoneID != applied.zoneID {
+			if err := client.deleteCNAME(ctx, d.Hostname, ""); err != nil {
+				return fmt.Errorf("delete dns cname record: %w", err)
+			}
+		}
 	}
-
-	return env.Result, nil
+	client, err := c.client(cfg, applied)
+	if err != nil {
+		return err
+	}
+	return client.RemoveDomain(ctx, d.Hostname, d.ProviderRecordID)
 }
