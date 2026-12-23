@@ -230,7 +230,7 @@ func (s *Server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, db.ErrLocalNodeProtected):
 			writeError(w, http.StatusBadRequest, "local node cannot be deleted")
 		case errors.Is(err, db.ErrNodeInUse):
-			writeError(w, http.StatusConflict, "node still has assigned projects; reassign or delete them first")
+			writeError(w, http.StatusConflict, "node still has assigned projects or targets; reassign or delete them first")
 		default:
 			if s.logger != nil {
 				s.logger.Error("delete node failed", "node_id", id, "error", err)

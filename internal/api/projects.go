@@ -162,6 +162,10 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, "project with the same name or slug already exists")
 			return
 		}
+		if errors.Is(err, db.ErrComposeNameInUse) || errors.Is(err, db.ErrWorkDirInUse) {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
 		if s.logger != nil {
 			s.logger.Error("create project failed", "error", err)
 		}
@@ -259,6 +263,10 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, db.ErrConflict) {
 			writeError(w, http.StatusConflict, "project with the same name or slug already exists")
+			return
+		}
+		if errors.Is(err, db.ErrComposeNameInUse) || errors.Is(err, db.ErrWorkDirInUse) {
+			writeError(w, http.StatusConflict, err.Error())
 			return
 		}
 		if s.logger != nil {

@@ -141,13 +141,19 @@ func GetProjectBySlug(ctx context.Context, database *sql.DB, slug string) (*Proj
 	return p, nil
 }
 
-// CreateProject inserts a new project and returns the persisted record.
+// CreateProject inserts a new project with its primary target and returns the persisted record.
 func CreateProject(ctx context.Context, database *sql.DB, p *Project) (*Project, error) {
 	nodeID := p.NodeID
 	if nodeID <= 0 {
 		nodeID = 1
 	}
-	res, err := database.ExecContext(ctx, `
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin create project tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `
 		INSERT INTO projects (
 			name, slug, deploy_mode, work_dir, compose_file,
 			git_repo_url, git_branch, git_token_enc, webhook_secret,
@@ -171,12 +177,24 @@ func CreateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 	if err != nil {
 		return nil, fmt.Errorf("read inserted project id: %w", err)
 	}
+	if err := syncPrimaryTarget(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit create project tx: %w", err)
+	}
 	return GetProjectByID(ctx, database, id)
 }
 
-// UpdateProject updates an existing project and returns the updated record.
+// UpdateProject updates an existing project and its primary target, and returns the updated record.
 func UpdateProject(ctx context.Context, database *sql.DB, p *Project) (*Project, error) {
-	res, err := database.ExecContext(ctx, `
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin update project tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `
 		UPDATE projects SET
 			name = ?,
 			slug = ?,
@@ -215,6 +233,12 @@ func UpdateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 	}
 	if affected == 0 {
 		return nil, ErrNotFound
+	}
+	if err := syncPrimaryTarget(ctx, tx, p.ID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit update project tx: %w", err)
 	}
 	return GetProjectByID(ctx, database, p.ID)
 }

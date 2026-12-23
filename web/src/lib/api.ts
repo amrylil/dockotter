@@ -16,6 +16,8 @@ import type {
   Project,
   ProjectPayload,
   SaveDomainProviderPayload,
+  Target,
+  TargetPayload,
   User,
 } from './types';
 
@@ -224,6 +226,35 @@ export const api = {
 
   putProjectEnv: (id: number | string, envVars: EnvVarItem[]) =>
     apiFetch<{ count: number; env_vars: EnvVarItem[] }>(`/api/projects/${id}/env`, {
+      method: 'PUT',
+      body: JSON.stringify({ env_vars: envVars }),
+    }),
+
+  listTargets: (projectId: number | string) =>
+    apiFetch<{ targets: Target[] }>(`/api/projects/${projectId}/targets`),
+
+  createTarget: (projectId: number | string, payload: TargetPayload) =>
+    apiFetch<{ target: Target }>(`/api/projects/${projectId}/targets`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateTarget: (id: number | string, payload: TargetPayload) =>
+    apiFetch<{ target: Target }>(`/api/targets/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteTarget: (id: number | string) =>
+    apiFetch<{ status: string }>(`/api/targets/${id}`, {
+      method: 'DELETE',
+    }),
+
+  getTargetEnv: (id: number | string, reveal = true) =>
+    apiFetch<{ env_vars: EnvVarItem[] }>(`/api/targets/${id}/env?reveal=${reveal ? 'true' : 'false'}`),
+
+  putTargetEnv: (id: number | string, envVars: EnvVarItem[]) =>
+    apiFetch<{ count: number; env_vars: EnvVarItem[] }>(`/api/targets/${id}/env`, {
       method: 'PUT',
       body: JSON.stringify({ env_vars: envVars }),
     }),

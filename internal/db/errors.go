@@ -14,6 +14,12 @@ var (
 	ErrLocalNodeProtected = errors.New("local node cannot be modified or deleted")
 	// ErrNodeInUse indicates a node still has assigned projects and cannot be deleted.
 	ErrNodeInUse = errors.New("node is still assigned to projects")
+	// ErrComposeNameInUse indicates another target on the same node uses the Compose project name.
+	ErrComposeNameInUse = errors.New("compose name is already used on this node")
+	// ErrWorkDirInUse indicates another target of the project uses the same folder on the same node.
+	ErrWorkDirInUse = errors.New("work_dir is already used by another target on this node")
+	// ErrPrimaryTargetProtected indicates the primary target cannot be deleted.
+	ErrPrimaryTargetProtected = errors.New("primary target cannot be deleted")
 )
 
 func isUniqueConstraintErr(err error) bool {

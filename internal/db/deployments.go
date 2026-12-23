@@ -12,6 +12,8 @@ import (
 type Deployment struct {
 	ID            int64      `json:"id"`
 	ProjectID     int64      `json:"project_id"`
+	TargetID      int64      `json:"target_id,omitempty"`  // 0 once the target is deleted
+	ReleaseID     int64      `json:"release_id,omitempty"` // 0 on deployments older than releases
 	TriggerType   string     `json:"trigger_type"`
 	DeployMode    string     `json:"deploy_mode"`
 	CommitHash    string     `json:"commit_hash,omitempty"`
@@ -28,7 +30,8 @@ type Deployment struct {
 const deploymentSelectColumns = `
 	id, project_id, trigger_type, deploy_mode,
 	commit_hash, commit_message, image_tag,
-	status, log_file_path, started_at, finished_at
+	status, log_file_path, started_at, finished_at,
+	target_id, release_id
 `
 
 func scanDeployment(scanner rowScanner) (*Deployment, error) {
@@ -36,6 +39,7 @@ func scanDeployment(scanner rowScanner) (*Deployment, error) {
 	var commitHash, commitMsg, imageTag, logFilePath sql.NullString
 	var startedAtRaw string
 	var finishedAtRaw sql.NullString
+	var targetID, releaseID sql.NullInt64
 
 	err := scanner.Scan(
 		&d.ID,
@@ -49,11 +53,15 @@ func scanDeployment(scanner rowScanner) (*Deployment, error) {
 		&logFilePath,
 		&startedAtRaw,
 		&finishedAtRaw,
+		&targetID,
+		&releaseID,
 	)
 	if err != nil {
 		return nil, err
 	}
 
+	d.TargetID = targetID.Int64
+	d.ReleaseID = releaseID.Int64
 	d.CommitHash = commitHash.String
 	d.CommitMessage = commitMsg.String
 	d.ImageTag = imageTag.String
@@ -68,18 +76,33 @@ func scanDeployment(scanner rowScanner) (*Deployment, error) {
 	return &d, nil
 }
 
-// CreateDeployment inserts a new deployment record and returns the persisted row.
+// CreateDeployment records a new release with one deployment to the project's primary target.
 func CreateDeployment(ctx context.Context, database *sql.DB, d *Deployment) (*Deployment, error) {
-	res, err := database.ExecContext(ctx, `
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin create deployment tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	release, err := tx.ExecContext(ctx, `INSERT INTO releases (project_id, trigger_type) VALUES (?, ?)`, d.ProjectID, d.TriggerType)
+	if err != nil {
+		return nil, fmt.Errorf("create release: %w", err)
+	}
+	releaseID, err := release.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("read inserted release id: %w", err)
+	}
+
+	res, err := tx.ExecContext(ctx, `
 		INSERT INTO deployments (
 			project_id, trigger_type, deploy_mode,
 			commit_hash, commit_message, image_tag,
-			status, log_file_path
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			status, log_file_path, release_id, target_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM targets WHERE project_id = ? AND is_primary = 1))
 	`,
 		d.ProjectID, d.TriggerType, d.DeployMode,
 		d.CommitHash, d.CommitMessage, d.ImageTag,
-		defaultString(d.Status, "pending"), d.LogFilePath,
+		defaultString(d.Status, "pending"), d.LogFilePath, releaseID, d.ProjectID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create deployment: %w", err)
@@ -87,6 +110,9 @@ func CreateDeployment(ctx context.Context, database *sql.DB, d *Deployment) (*De
 	id, err := res.LastInsertId()
 	if err != nil {
 		return nil, fmt.Errorf("read inserted deployment id: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit create deployment tx: %w", err)
 	}
 	return GetDeploymentByID(ctx, database, id)
 }

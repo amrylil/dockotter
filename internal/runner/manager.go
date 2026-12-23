@@ -296,6 +296,18 @@ func (m *Manager) prepareEnvFile(ctx context.Context, project *db.Project, overr
 	if err != nil {
 		return fmt.Errorf("load env vars: %w", err)
 	}
+	// Deployments run on the primary target, whose own values win over the shared ones.
+	targets, err := db.ListTargets(ctx, m.db, project.ID)
+	if err != nil {
+		return fmt.Errorf("load targets: %w", err)
+	}
+	if len(targets) > 0 && targets[0].IsPrimary {
+		own, err := db.ListTargetEnvVars(ctx, m.db, targets[0].ID)
+		if err != nil {
+			return fmt.Errorf("load target env vars: %w", err)
+		}
+		vars = append(vars, own...)
+	}
 
 	byKey := make(map[string]string, len(vars)+len(overrides))
 	for _, v := range vars {

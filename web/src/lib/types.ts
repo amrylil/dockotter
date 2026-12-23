@@ -201,6 +201,33 @@ export interface DomainPreview {
   config_text: string;
 }
 
+/** One place a project is deployed to. The primary target follows the project settings. */
+export interface Target {
+  id: number;
+  project_id: number;
+  name: string;
+  node_id: number;
+  branch: string;
+  work_dir: string;
+  compose_file: string;
+  compose_name: string;
+  is_primary: boolean;
+  /** Number of environment variables overridden for this target. */
+  env_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Fields left out keep their current value, or the project's value on a new target. */
+export interface TargetPayload {
+  name?: string;
+  node_id?: number;
+  branch?: string;
+  work_dir?: string;
+  compose_file?: string;
+  compose_name?: string;
+}
+
 export interface EnvVarItem {
   key: string;
   value: string;
@@ -221,6 +248,10 @@ export interface DeploymentStep {
 export interface Deployment {
   id: number;
   project_id: number;
+  /** Absent once the target is deleted. */
+  target_id?: number;
+  /** Absent on deployments recorded before releases existed. */
+  release_id?: number;
   trigger_type: string;
   deploy_mode: DeployMode;
   commit_hash?: string;

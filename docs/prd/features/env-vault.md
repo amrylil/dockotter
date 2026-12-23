@@ -20,6 +20,7 @@ Body PUT: `{"env_vars": [{"key": "...", "value": "...", "is_secret": true}]}`
 - Key harus cocok dengan `^[A-Za-z_][A-Za-z0-9_]*$` dan tidak boleh ganda.
 - Perubahan baru berlaku pada deploy berikutnya. Menyimpan env var atau menekan restart tidak menulis ulang `.env`.
 - `.env` ditulis ke file sementara dengan permission `0600`, lalu di-rename secara atomik. Isi `.env` lama di `work_dir` **ditimpa** pada setiap deploy.
+- Setiap target bisa menimpa nilai project. Lihat [Deploy target](targets.md#env).
 - Pada mode `pull` dengan `image_tag`, `IMAGE_TAG` di `.env` ditimpa nilai tersebut.
 
 ## Aturan penting

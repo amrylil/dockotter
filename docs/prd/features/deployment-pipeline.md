@@ -1,6 +1,6 @@
 # Pipeline & Matrix Deployment
 
-> **Status:** Tahap 1–4 selesai (belum dirilis). Tahap 5 belum diputuskan.
+> **Status:** Tahap 1–4 dan 5a selesai (belum dirilis). Berikutnya: 5b.
 
 **Kode:** `internal/runner/steps.go`, `verify.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
 
@@ -15,7 +15,7 @@
 | Matrix riwayat (deployment × langkah) | Mengulang dari langkah yang gagal |
 | Pemeriksaan container setelah `up` | Pemeriksaan HTTP ke aplikasi |
 
-Deploy ke beberapa target ada di [Tahap 5](#tahap-5--matrix-multi-target-belum-diputuskan) dan butuh keputusan terpisah.
+Deploy ke beberapa target ada di [Tahap 5](#tahap-5--matrix-multi-target).
 
 ## Langkah per mode
 
@@ -91,17 +91,60 @@ Konsekuensi: setiap deployment bertambah sekitar 10 detik (paling lama 20), dan 
 
 Batasan: crash setelah masa pantau tidak terdeteksi, dan server web yang keluar dengan kode 0 dianggap job yang selesai.
 
-### Tahap 5 — Matrix multi-target (belum diputuskan)
+### Tahap 5 — Matrix multi-target
 
-Satu project memiliki beberapa target. Tiap target punya node, branch, dan env sendiri, dan satu deploy menghasilkan status per target.
+**Kebutuhan:** satu aplikasi dipakai beberapa pemda, masing-masing dengan server sendiri. Push ke `main` di-deploy paralel ke semua server pemda. Push ke `staging` hanya di-deploy ke server kami.
 
-Yang harus diputuskan sebelum dirancang:
-- Kebutuhan utama: aplikasi yang sama di beberapa server, atau staging dan production?
-- Deploy dijalankan serentak atau berurutan?
-- Jika sebagian target gagal, apakah sisanya dilanjutkan, dihentikan, atau di-rollback?
-- Bagaimana domain dibagi antar target?
+```text
+push staging ─► panel: build ─► target staging (server panel)
+push main ────► panel: build sekali ─► registry ────┬─► target pemda A
+                                                    ├─► target pemda B
+                                                    └─► target pemda ...
+```
 
-Dampaknya besar: `node_id`, branch, dan env pindah dari project ke target, dan data yang ada harus dimigrasikan. Tabel `deployment_steps` tetap bisa dipakai.
+**Istilah:** *target* adalah satu tempat deploy (node, branch, folder, env). *Rilis* adalah satu push atau satu klik deploy yang menghasilkan satu deployment per target.
+
+#### Keputusan
+
+| Topik | Keputusan |
+| --- | --- |
+| Build | Sekali per rilis, di node panel. Server pemda tidak menerima source code |
+| Nama image | Satu nama untuk semua target; versi dibedakan dengan tag commit, misalnya `app:a1b2c3d4`. Perbedaan antar pemda lewat env, bukan image; tidak ada nilai per pemda yang ditanam saat build |
+| Pengiriman | Panel push ke registry privat, lalu tiap target pull. Hanya layer yang berubah yang ditransfer; image terbesar saat ini sekitar 1,5 GB |
+| File Compose | Disiapkan manual di tiap server. File memakai `image:` tetap, dan panel mengarahkan tag itu ke versi yang di-deploy |
+| Env | Nilai bersama di project, bisa ditimpa per target |
+| Urutan | Paralel. Kegagalan satu target tidak menghentikan target lain |
+| Target offline | Ditandai gagal. Diulang manual, hanya untuk target yang gagal |
+| Rollback | Per target atau semua target dalam satu rilis |
+| Migrasi database | Perintah opsional per project; tiap target memilih `off`, `manual`, atau `auto` |
+| Domain | Manual, kecuali Cloudflare Tunnel |
+
+#### Migrasi database
+
+- Dijalankan dengan image baru **sebelum** `up`, sebagai container sekali jalan (`docker compose run --rm`). Jika gagal, versi lama tetap berjalan.
+- `manual`: deployment tidak menjalankan migrasi; admin menekan tombol **Run migration** pada target.
+- Rollback aplikasi tidak mengembalikan database. Migrasi harus tetap cocok dengan versi sebelumnya, dan backup menjadi tanggung jawab admin target.
+
+#### Cloudflare Tunnel
+
+Provider Cloudflare sekarang hanya menyimpan satu `tunnel_id` dan satu `zone_id` untuk seluruh panel. Satu tunnel tidak boleh dipakai bersama oleh beberapa server, karena Cloudflare bisa meneruskan permintaan ke server mana pun yang terhubung ke tunnel itu. Jadi `tunnel_id` dan `zone_id` harus bisa diatur per target, dan `cloudflared` berjalan di tiap server.
+
+#### Tahapan
+
+- [x] **5a — Target.** Tabel target dan rilis, env per target, dan halaman pengaturannya. Project lama menjadi satu project dengan satu target, dengan nama Compose, folder, dan webhook yang tetap sama. Perilakunya ada di [Deploy target](targets.md).
+- [ ] **5b — Build sekali, kirim ke semua.** Pemilihan target dari branch pada webhook, push ke registry, login registry di worker (saat ini belum didukung), pull paralel, matrix target × langkah, dan tombol ulangi yang gagal.
+- [ ] **5c — Migrasi database.** Perintah per project, mode per target, dan RPC agent untuk menjalankannya.
+- [ ] **5d — Tunnel per target.**
+
+**Selesai jika:** satu push ke `main` memperbarui semua target yang online dengan image yang identik, target yang offline terlihat gagal dan bisa diulang sendiri, dan push ke `staging` tidak pernah menyentuh target `main`.
+
+#### Batasan
+
+- Server pemda harus bisa mengakses registry. Token yang dipakai di sana cukup izin baca.
+- Arsitektur CPU semua server harus sama dengan server panel.
+- Nilai yang ditanam saat build, misalnya `VITE_*`, sama untuk semua target.
+- Perubahan file Compose harus disalin manual ke tiap server.
+- Versi pertama hanya mengirim satu image per project (`image_ref`).
 
 ## Risiko
 
@@ -115,4 +158,5 @@ Dampaknya besar: `node_id`, branch, dan env pindah dari project ke target, dan d
 
 - **Tahap 1:** `TestBuildSteps`, `TestBuildStepWarnings`, `TestUploadSteps`, `TestPullSteps`, `TestDeploymentSucceedsWhenStepsCannotBeRecorded`, `TestDeploymentStepsRecoverAndCascade`.
 - **Tahap 2–3:** `npm run check`, lalu dicoba di browser. Proyek ini belum punya test komponen UI.
+- **Tahap 5a:** lihat [Deploy target](targets.md).
 - **Tahap 4:** `TestWatchContainers`, `TestDeploymentFailsWhenContainerCrashes` (remote), `TestVerifyWithDocker`. Test lain memperpendek masa pantau dengan `SetVerifyWindow`.

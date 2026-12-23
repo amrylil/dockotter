@@ -1,7 +1,8 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { parseDotEnvText, toDotEnvText } from '../lib/format';
-  import type { EnvVarItem } from '../lib/types';
+  import { router } from '../lib/router.svelte';
+  import type { EnvVarItem, Target } from '../lib/types';
 
   interface Props {
     projectId: string;
@@ -17,27 +18,61 @@
   let saving = $state(false);
   let notice = $state('');
   let error = $state('');
+  let loadFailed = $state(false);
+
+  let targets = $state<Target[]>([]);
+  let shared = $state<EnvVarItem[]>([]);
+
+  // Empty means the values shared by every target.
+  let targetId = $derived(router.queryParam('target'));
+  let target = $derived(targets.find((t) => String(t.id) === targetId) ?? null);
+  // A project with one target has nothing to choose, unless that target already has its own values.
+  let showScope = $derived(targetId !== '' || targets.length > 1 || targets.some((t) => t.env_count > 0));
+  let inherited = $derived(targetId ? shared.filter((s) => !vars.some((v) => v.key.trim() === s.key)) : []);
 
   $effect(() => {
     if (!projectId) return;
+    const scope = targetId;
+    let active = true;
     loading = true;
+    loadFailed = false;
     error = '';
     notice = '';
+    revealedRows = {};
     // Load revealed values so saving never overwrites secrets with masked placeholders.
-    api
-      .getProjectEnv(projectId, true)
-      .then((res) => {
-        const list = res.env_vars ?? [];
+    Promise.all([
+      api.getProjectEnv(projectId, true),
+      api.listTargets(projectId),
+      scope ? api.getTargetEnv(scope, true) : null,
+    ])
+      .then(([sharedRes, targetRes, ownRes]) => {
+        if (!active) return;
+        targets = targetRes.targets;
+        if (scope && !targets.some((t) => String(t.id) === scope)) {
+          throw new Error('This target does not belong to the project');
+        }
+        shared = sharedRes.env_vars ?? [];
+        const list = (ownRes ?? sharedRes).env_vars ?? [];
         vars = list;
         rawText = toDotEnvText(list);
       })
       .catch((err) => {
+        if (!active) return;
+        // Without the stored values, saving would replace them with an empty list.
+        loadFailed = true;
         error = err instanceof Error ? err.message : 'Failed to load environment variables';
       })
       .finally(() => {
-        loading = false;
+        if (active) loading = false;
       });
+    return () => {
+      active = false;
+    };
   });
+
+  function overrideShared(item: EnvVarItem) {
+    vars = [...vars, { key: item.key, value: item.value, is_secret: item.is_secret }];
+  }
 
   function switchMode(next: 'table' | 'raw') {
     if (next === mode) return;
@@ -86,7 +121,7 @@
     }
 
     try {
-      const res = await api.putProjectEnv(projectId, payloadVars);
+      const res = targetId ? await api.putTargetEnv(targetId, payloadVars) : await api.putProjectEnv(projectId, payloadVars);
       notice = `Saved ${res.count} encrypted environment variable(s). Changes apply on next deploy.`;
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to save environment variables';
@@ -110,13 +145,33 @@
 
       <button
         type="button"
-        disabled={saving}
+        disabled={saving || loadFailed}
         onclick={handleSave}
         class="rounded-md bg-[var(--accent-solid)] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors duration-150"
       >
         {saving ? 'Saving...' : 'Save variables'}
       </button>
     </div>
+
+    {#if showScope}
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <label for="env-scope" class="text-[13px] font-medium text-[var(--ink-primary)]">Values for</label>
+        <select
+          id="env-scope"
+          value={targetId}
+          onchange={(e) => router.setQuery({ target: e.currentTarget.value })}
+          class="min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--bg-page)] px-3 py-1.5 text-[14px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+        >
+          <option value="">All targets (shared)</option>
+          {#each targets as t (t.id)}
+            <option value={String(t.id)}>{t.name} only</option>
+          {/each}
+        </select>
+        {#if target}
+          <span class="text-[13px] text-[var(--ink-secondary)]">These values replace the shared ones on this target.</span>
+        {/if}
+      </div>
+    {/if}
 
     <div class="border-b border-[var(--border)] flex items-center gap-6" role="tablist" aria-label="Env editor mode">
       <button
@@ -159,7 +214,9 @@
         <div class="divide-y divide-[var(--border)]">
           {#if vars.length === 0}
             <div class="p-8 text-center text-[14px] text-[var(--ink-muted)]">
-              No environment variables configured. Add a row or switch to Bulk .env to paste directly.
+              {targetId
+                ? 'This target uses the shared values as they are. Add a row to give it its own.'
+                : 'No environment variables configured. Add a row or switch to Bulk .env to paste directly.'}
             </div>
           {:else}
             {#each vars as item, idx (idx)}
@@ -217,6 +274,27 @@
           </button>
         </div>
       </section>
+
+      {#if inherited.length > 0}
+        <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden">
+          <h2 class="px-4 py-3 border-b border-[var(--border)]">From the shared values</h2>
+          <ul class="divide-y divide-[var(--border)]">
+            {#each inherited as item (item.key)}
+              <li class="flex items-center justify-between gap-3 px-4 py-2">
+                <span class="min-w-0 truncate font-mono text-[13px] text-[var(--ink-primary)]">{item.key}</span>
+                <button
+                  type="button"
+                  aria-label="Override {item.key}"
+                  onclick={() => overrideShared(item)}
+                  class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150"
+                >
+                  Override
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
     {:else}
       <section class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4 space-y-3">
         <p class="text-[13px] text-[var(--ink-secondary)]">

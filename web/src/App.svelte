@@ -12,6 +12,7 @@
   import ProjectDetail from './pages/ProjectDetail.svelte';
   import ProjectForm from './pages/ProjectForm.svelte';
   import Settings from './pages/Settings.svelte';
+  import Targets from './pages/Targets.svelte';
 
   let user = $state<User | null>(null);
   let checkingAuth = $state(true);
@@ -60,6 +61,8 @@
     {:else if projectMatch}
       {#if projectMatch.subpage === 'logs'}
         <Logs projectId={projectMatch.id} />
+      {:else if projectMatch.subpage === 'targets'}
+        <Targets projectId={projectMatch.id} />
       {:else if projectMatch.subpage === 'env'}
         <EnvEditor projectId={projectMatch.id} />
       {:else if projectMatch.subpage === 'settings'}

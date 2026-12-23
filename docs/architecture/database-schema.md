@@ -8,7 +8,13 @@ SQLite, satu file di `PANEL_DB_PATH`. Sumber kebenaran: `internal/db/migrations/
 users 1──n sessions            (CASCADE)
 nodes 1──n projects            (tanpa cascade; node terpakai tidak bisa dihapus)
 projects 1──n env_vars         (CASCADE)
+projects 1──n targets          (CASCADE)
+nodes 1──n targets             (tanpa cascade; node terpakai tidak bisa dihapus)
+targets 1──n target_env_vars   (CASCADE)
+projects 1──n releases         (CASCADE)
 projects 1──n deployments      (CASCADE)
+releases 1──n deployments      (CASCADE; NULL pada deployment lama)
+targets 1──n deployments       (SET NULL saat target dihapus)
 deployments 1──n deployment_steps (CASCADE)
 projects 1──n domains          (CASCADE; project_id NULL = domain panel)
 domain_providers               (berdiri sendiri, key: nama provider)
@@ -24,7 +30,10 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `nodes` | `name` unik, `is_local`, `agent_token_hash`, `status`, `last_seen_at` | `id=1` adalah node lokal, dibuat saat startup |
 | `projects` | `name` dan `slug` unik, `deploy_mode`, `work_dir`, `node_id`, `status` | Lihat kolom sensitif di bawah |
 | `env_vars` | unik (`project_id`, `key`), `value_enc`, `is_secret` | Selalu terenkripsi |
-| `deployments` | `project_id`, `trigger_type`, `status`, `commit_hash`, `image_tag`, `log_file_path` | Isi log ada di disk |
+| `targets` | unik (`project_id`, `name`), (`node_id`, `compose_name`), (`project_id`, `node_id`, `work_dir`); `branch`, `is_primary` | Satu target utama per project, disinkronkan dari `projects` oleh `syncPrimaryTarget` |
+| `target_env_vars` | PK (`target_id`, `key`), `value_enc`, `is_secret` | Menimpa `env_vars`; selalu terenkripsi |
+| `releases` | `project_id`, `trigger_type` | Satu push atau satu klik deploy |
+| `deployments` | `project_id`, `target_id`, `release_id`, `trigger_type`, `status`, `commit_hash`, `image_tag`, `log_file_path` | Isi log ada di disk |
 | `deployment_steps` | PK (`deployment_id`, `position`), `name`, `status`, `error`, `started_at`, `finished_at` | Waktu dalam milidetik; deployment lama tidak punya baris |
 | `domain_providers` | `provider` (PK), `enabled`, `config_json_enc` | Seluruh JSON terenkripsi |
 | `domains` | `hostname` unik, `provider`, `target_url`, `tls_mode`, `status`, `provider_record_id` | `provider_record_id`: ID DNS Cloudflare atau path file |
@@ -51,7 +60,7 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 
 ## Index
 
-`sessions(token_hash)`, `sessions(expires_at)`, `env_vars(project_id)`, `deployments(project_id)`, `domains(project_id)`, ditambah index otomatis dari UNIQUE.
+`sessions(token_hash)`, `sessions(expires_at)`, `env_vars(project_id)`, `deployments(project_id)`, `deployments(target_id)`, `deployments(release_id)`, `releases(project_id)`, `targets(project_id)` khusus target utama, `domains(project_id)`, ditambah index otomatis dari UNIQUE.
 
 Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom yang sering dicari.
 
@@ -65,7 +74,7 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 
 ## Aturan migrasi
 
-1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `004`).
+1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `005`).
 2. Jangan mengubah file yang sudah dirilis. Nama file tercatat di `schema_migrations`, jadi perubahan tidak akan dijalankan ulang di instalasi lama.
 3. Migrasi berjalan otomatis saat startup, satu transaksi per file, urut nama file. Tidak ada migrasi turun.
 4. Kolom baru harus punya default atau boleh NULL, supaya data lama tetap valid.

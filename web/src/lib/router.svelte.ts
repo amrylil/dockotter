@@ -1,4 +1,4 @@
-export type ProjectSubpage = 'detail' | 'logs' | 'env' | 'settings';
+export type ProjectSubpage = 'detail' | 'logs' | 'targets' | 'env' | 'settings';
 
 export interface ProjectRouteMatch {
   id: string;
@@ -56,7 +56,7 @@ class RouterState {
 
   matchProject(): ProjectRouteMatch | null {
     const clean = this.pathname.replace(/\/+$/, '');
-    const m = /^\/projects\/([^/]+)(?:\/(logs|env|settings))?$/.exec(clean);
+    const m = /^\/projects\/([^/]+)(?:\/(logs|targets|env|settings))?$/.exec(clean);
     if (!m || m[1] === 'new') return null;
     const sub = (m[2] as ProjectSubpage | undefined) ?? 'detail';
     return { id: m[1], subpage: sub };

@@ -109,6 +109,13 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 
 		r.Get("/api/projects/{id}/env", s.handleGetProjectEnv)
 		r.Put("/api/projects/{id}/env", s.handlePutProjectEnv)
+
+		r.Get("/api/projects/{id}/targets", s.handleListTargets)
+		r.Post("/api/projects/{id}/targets", s.handleCreateTarget)
+		r.Put("/api/targets/{id}", s.handleUpdateTarget)
+		r.Delete("/api/targets/{id}", s.handleDeleteTarget)
+		r.Get("/api/targets/{id}/env", s.handleGetTargetEnv)
+		r.Put("/api/targets/{id}/env", s.handlePutTargetEnv)
 	})
 
 	spa := newSPAHandler()

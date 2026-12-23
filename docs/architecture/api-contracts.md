@@ -31,6 +31,7 @@ Data dibungkus dengan nama resource:
 
 - List kosong dikirim sebagai `[]`, bukan `null`.
 - Pengecualian: `steps` pada detail dan riwayat deployment tidak dikirim jika kosong (masih antre, atau deployment lama). Isinya `name`, `status`, `error`, `started_at`, `finished_at`.
+- `target_id` dan `release_id` pada deployment tidak dikirim jika tidak ada (target sudah dihapus, atau deployment lama).
 - Waktu memakai format RFC 3339 dalam UTC.
 - Pengecualian yang tidak dibungkus: `/api/health`, metrik host dan node, `/api/fs/dirs`, serta preview domain.
 
@@ -57,13 +58,13 @@ Dua kasus menyimpang dari pola umum:
 | Kode | Arti |
 | --- | --- |
 | 200 | Berhasil |
-| 201 | Dibuat (project, node, domain, folder, sesi upload) |
+| 201 | Dibuat (project, target, node, domain, folder, sesi upload) |
 | 202 | Deployment masuk antrean |
 | 400 | Input tidak valid |
 | 401 | Belum login, session habis, atau signature/token salah |
 | 403 | Folder tidak bisa dibaca |
 | 404 | Tidak ditemukan |
-| 409 | Konflik: nama ganda atau node masih dipakai |
+| 409 | Konflik: nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, atau node masih dipakai |
 | 426 | Versi MAJOR agent tidak cocok |
 | 429 | Terlalu banyak percobaan login; lihat `Retry-After` |
 | 500 | Kesalahan internal |

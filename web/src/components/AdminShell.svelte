@@ -59,6 +59,7 @@
       const subLabel: Record<string, string> = {
         detail: 'Overview',
         logs: 'Live logs',
+        targets: 'Targets',
         env: 'Env vault',
         settings: 'Settings',
       };
@@ -162,6 +163,7 @@
           {#each [
             { sub: 'detail', label: 'Overview', href: `/projects/${projectMatch.id}` },
             { sub: 'logs', label: 'Live logs', href: `/projects/${projectMatch.id}/logs` },
+            { sub: 'targets', label: 'Targets', href: `/projects/${projectMatch.id}/targets` },
             { sub: 'env', label: 'Env vault', href: `/projects/${projectMatch.id}/env` },
             { sub: 'settings', label: 'Settings', href: `/projects/${projectMatch.id}/settings` },
           ] as item (item.sub)}
@@ -186,6 +188,13 @@
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">
                   <polyline points="4 17 10 11 4 5" />
                   <line x1="12" x2="20" y1="19" y2="19" />
+                </svg>
+              {:else if item.sub === 'targets'}
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">
+                  <circle cx="12" cy="5" r="3" />
+                  <circle cx="5" cy="19" r="3" />
+                  <circle cx="19" cy="19" r="3" />
+                  <path d="M12 8v4M5 16v-1a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v1" />
                 </svg>
               {:else if item.sub === 'env'}
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">

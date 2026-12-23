@@ -2,7 +2,7 @@
 
 Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di git dan CHANGELOG.
 
-**Terakhir diperbarui:** 2026-12-22
+**Terakhir diperbarui:** 2026-12-23
 
 ## Posisi sekarang
 
@@ -20,7 +20,7 @@ Tidak ada.
 
 ## Direncanakan
 
-- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4 selesai, belum dirilis. Tahap 5 (matrix multi-target) menunggu keputusan.
+- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4 dan 5a ([target](../prd/features/targets.md)) selesai, belum dirilis. Berikutnya 5b: build sekali, push ke registry privat, lalu deploy ke semua target.
 
 ## Bug dan celah terbuka
 

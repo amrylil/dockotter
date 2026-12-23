@@ -178,7 +178,7 @@ func RotateNodeTokenHash(ctx context.Context, database *sql.DB, id int64, newTok
 	return nil
 }
 
-// DeleteNode removes a remote node provided no projects are assigned to it.
+// DeleteNode removes a remote node provided no projects or targets are assigned to it.
 func DeleteNode(ctx context.Context, database *sql.DB, id int64) error {
 	node, err := GetNodeByID(ctx, database, id)
 	if err != nil {
@@ -190,8 +190,9 @@ func DeleteNode(ctx context.Context, database *sql.DB, id int64) error {
 
 	var count int
 	if err := database.QueryRowContext(ctx, `
-		SELECT COUNT(1) FROM projects WHERE node_id = ?
-	`, id).Scan(&count); err != nil {
+		SELECT (SELECT COUNT(1) FROM projects WHERE node_id = ?)
+			+ (SELECT COUNT(1) FROM targets WHERE node_id = ?)
+	`, id, id).Scan(&count); err != nil {
 		return fmt.Errorf("check projects using node: %w", err)
 	}
 	if count > 0 {

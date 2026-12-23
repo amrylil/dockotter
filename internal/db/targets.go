@@ -1,0 +1,191 @@
+package db
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Target is one place a project is deployed to.
+type Target struct {
+	ID          int64
+	ProjectID   int64
+	Name        string
+	NodeID      int64
+	Branch      string
+	WorkDir     string
+	ComposeFile string
+	ComposeName string
+	// IsPrimary marks the target whose location mirrors the project's own settings.
+	IsPrimary bool
+	// EnvCount is the number of environment variables overridden for this target.
+	EnvCount  int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+const targetSelect = `
+	SELECT id, project_id, name, node_id, branch, work_dir, compose_file, compose_name, is_primary,
+		(SELECT COUNT(*) FROM target_env_vars WHERE target_id = targets.id), created_at, updated_at
+	FROM targets
+`
+
+func scanTarget(scanner rowScanner) (*Target, error) {
+	var t Target
+	var isPrimary int
+	var createdAtRaw, updatedAtRaw string
+	if err := scanner.Scan(
+		&t.ID, &t.ProjectID, &t.Name, &t.NodeID, &t.Branch, &t.WorkDir, &t.ComposeFile, &t.ComposeName,
+		&isPrimary, &t.EnvCount, &createdAtRaw, &updatedAtRaw,
+	); err != nil {
+		return nil, err
+	}
+	t.IsPrimary = isPrimary != 0
+	t.CreatedAt = parseSQLiteTime(createdAtRaw)
+	t.UpdatedAt = parseSQLiteTime(updatedAtRaw)
+	return &t, nil
+}
+
+// targetWriteErr names the uniqueness rule a write to targets violated.
+func targetWriteErr(action string, err error) error {
+	if !isUniqueConstraintErr(err) {
+		return fmt.Errorf("%s: %w", action, err)
+	}
+	switch {
+	case strings.Contains(err.Error(), "targets.compose_name"):
+		return ErrComposeNameInUse
+	case strings.Contains(err.Error(), "targets.work_dir"):
+		return ErrWorkDirInUse
+	default:
+		return ErrConflict
+	}
+}
+
+// ListTargets returns the targets of a project, primary first.
+func ListTargets(ctx context.Context, database *sql.DB, projectID int64) ([]Target, error) {
+	rows, err := database.QueryContext(ctx, targetSelect+` WHERE project_id = ? ORDER BY is_primary DESC, id ASC`, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("list targets: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	targets := make([]Target, 0)
+	for rows.Next() {
+		t, err := scanTarget(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan target: %w", err)
+		}
+		targets = append(targets, *t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate targets: %w", err)
+	}
+	return targets, nil
+}
+
+// GetTargetByID returns a target or ErrNotFound.
+func GetTargetByID(ctx context.Context, database *sql.DB, id int64) (*Target, error) {
+	t, err := scanTarget(database.QueryRowContext(ctx, targetSelect+` WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get target by id: %w", err)
+	}
+	return t, nil
+}
+
+// CreateTarget adds a target next to the project's primary one.
+func CreateTarget(ctx context.Context, database *sql.DB, t *Target) (*Target, error) {
+	res, err := database.ExecContext(ctx, `
+		INSERT INTO targets (project_id, name, node_id, branch, work_dir, compose_file, compose_name)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, t.ProjectID, t.Name, t.NodeID, t.Branch, t.WorkDir, t.ComposeFile, t.ComposeName)
+	if err != nil {
+		return nil, targetWriteErr("create target", err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("read inserted target id: %w", err)
+	}
+	return GetTargetByID(ctx, database, id)
+}
+
+// UpdateTarget saves a target. For the primary target only the name is written;
+// its location changes through UpdateProject.
+func UpdateTarget(ctx context.Context, database *sql.DB, t *Target) (*Target, error) {
+	query := `
+		UPDATE targets SET
+			name = ?, node_id = ?, branch = ?, work_dir = ?, compose_file = ?, compose_name = ?,
+			updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND is_primary = 0`
+	args := []any{t.Name, t.NodeID, t.Branch, t.WorkDir, t.ComposeFile, t.ComposeName, t.ID}
+	if t.IsPrimary {
+		query = `UPDATE targets SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND is_primary = 1`
+		args = []any{t.Name, t.ID}
+	}
+	res, err := database.ExecContext(ctx, query, args...)
+	if err != nil {
+		return nil, targetWriteErr("update target", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("check updated target rows: %w", err)
+	}
+	if affected == 0 {
+		return nil, ErrNotFound
+	}
+	return GetTargetByID(ctx, database, t.ID)
+}
+
+// DeleteTarget removes a target and its environment overrides. The primary target is protected.
+func DeleteTarget(ctx context.Context, database *sql.DB, id int64) error {
+	t, err := GetTargetByID(ctx, database, id)
+	if err != nil {
+		return err
+	}
+	if t.IsPrimary {
+		return ErrPrimaryTargetProtected
+	}
+	if _, err := database.ExecContext(ctx, `DELETE FROM targets WHERE id = ? AND is_primary = 0`, id); err != nil {
+		return fmt.Errorf("delete target: %w", err)
+	}
+	return nil
+}
+
+// syncPrimaryTarget copies the project's location to its primary target, creating it if needed.
+func syncPrimaryTarget(ctx context.Context, tx *sql.Tx, projectID int64) error {
+	res, err := tx.ExecContext(ctx, `
+		UPDATE targets SET
+			node_id = p.node_id,
+			branch = COALESCE(NULLIF(p.git_branch, ''), 'main'),
+			work_dir = p.work_dir,
+			compose_file = COALESCE(NULLIF(p.compose_file, ''), 'docker-compose.yml'),
+			compose_name = p.slug,
+			updated_at = CURRENT_TIMESTAMP
+		FROM projects p
+		WHERE p.id = ? AND targets.project_id = p.id AND targets.is_primary = 1
+	`, projectID)
+	if err != nil {
+		return targetWriteErr("sync primary target", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check synced primary target rows: %w", err)
+	}
+	if affected > 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO targets (project_id, name, node_id, branch, work_dir, compose_file, compose_name, is_primary)
+		SELECT id, 'primary', node_id, COALESCE(NULLIF(git_branch, ''), 'main'), work_dir,
+			COALESCE(NULLIF(compose_file, ''), 'docker-compose.yml'), slug, 1
+		FROM projects WHERE id = ?
+	`, projectID); err != nil {
+		return targetWriteErr("create primary target", err)
+	}
+	return nil
+}
