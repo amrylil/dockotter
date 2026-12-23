@@ -1,4 +1,4 @@
-# Stage 1: Build React/Vite/Tailwind Web UI
+# Stage 1: Build Svelte/Vite/Tailwind Web UI
 FROM --platform=$BUILDPLATFORM node:22-alpine AS ui
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./

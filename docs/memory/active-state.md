@@ -42,8 +42,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 ## Dokumentasi yang perlu dibereskan
 
 - [ ] `CHANGELOG.md` belum punya entri v2.2.0 dan profil `cloudflared`.
-- [ ] README dan komentar `Dockerfile` masih menyebut React; README juga masih menyebut DockPilot di bagian roadmap.
-- [ ] README belum menyebut batasan node remote (lihat tabel di PRD deployment).
+- [ ] Setelah rilis berikutnya: hapus tanda 🆕 dan catatan "tersedia mulai rilis setelah v2.2.0" dari README.
 - [ ] Nama lama masih tampil ke pengguna: label "DockPilot Panel" di API domain, serta header file `.env` dan config proxy.
 - [ ] Versi di `web/package.json` masih `2.0.0`.
 

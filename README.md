@@ -13,31 +13,36 @@
 </p>
 
 <p align="center">
-  <a href="./design/brand/BRAND_GUIDELINES.md">Brand Guidelines</a> ·
+  <a href="#instalasi">Instalasi</a> ·
+  <a href="#panduan-satu-push-ke-banyak-server">Panduan multi-server</a> ·
   <a href="./CHANGELOG.md">Changelog</a> ·
-  <a href="./PLAN.md">Roadmap</a>
+  <a href="./design/brand/BRAND_GUIDELINES.md">Brand Guidelines</a>
 </p>
 
 ---
 
-**Dockotter** *(sebelumnya DockPilot)* adalah platform **Self-Hosted PaaS & CI/CD Control Panel** ringan berbasis **Go** yang berkomunikasi langsung dengan Docker Socket (`/var/run/docker.sock`) dan `docker compose`. Dirancang untuk berjalan efisien di server Linux tunggal (VPS, Proxmox VM, maupun server di belakang NAT/Cloudflare Tunnel) dengan target konsumsi RAM idle ~20–45 MB, serta siap berkembang ke arsitektur Multi-Server Agent.
+**Dockotter** *(sebelumnya DockPilot)* adalah panel self-hosted untuk men-deploy aplikasi Docker Compose, baik di satu server maupun di banyak server sekaligus. Panel berupa satu binary Go dengan UI dan database SQLite di dalamnya. Server lain cukup menjalankan agent, yang menghubungi panel dari dalam, jadi tidak perlu membuka port masuk.
 
-> **Status Saat Ini:** `v2.2.0` (Rebrand Dockotter + Porthole Otter Logo + Directory Picker Modal + Svelte 5 Dark-Default Dashboard + Multi-Server Agent Mode + Automatic Domain & SSL Management).
+> **Rilis terakhir:** `v2.2.0`. Fitur bertanda 🆕 sudah ada di branch `main` dan ikut rilis berikutnya.
 
 ---
 
 ## Fitur Utama
 
-* **Ringan & Single-Binary:** Dibangun dengan Go (`CGO_ENABLED=0`), SQLite (WAL mode), dan frontend Svelte 5 + Tailwind CSS v4 yang di-embed via `//go:embed`.
-* **Directory Picker Modal:** File manager langsung di form project & settings untuk memilih `work_dir` di bawah `PANEL_ALLOWED_BASE_DIR`, lengkap dengan deteksi otomatis file Compose (`docker-compose.yml` / `compose.yaml`) dan buat folder baru.
-* **3 Mode Deployment (Per Project):**
-  * **`build`** — `git pull` + inject `.env` + `docker compose build` + `up -d` (untuk server dengan CPU/RAM lega).
-  * **`pull`** — `docker compose pull` dari GHCR / Docker Hub / Private Registry + `up -d` (untuk VM hemat RAM & rollback cepat).
-  * **`upload`** — Upload tarball `.tar`/`.tar.gz` hasil `docker save` (termasuk dukungan **chunked upload** untuk menembus batas 100 MB Cloudflare Tunnel) + `docker load` + `up -d` (untuk server terisolasi / air-gapped).
-* **Encrypted Secrets Vault:** Enkripsi **AES-256-GCM** dengan nonce acak per record untuk `.env`, token Git, dan password registry.
-* **Unified Observability (SSE):** Pantau live build logs, container logs (`stdout`/`stderr`), dan file-based application logs seperti `storage/logs/laravel.log` (lengkap dengan pengelompokan stack trace multi-baris).
-* **Single-Server First, Multi-Server Agent (`v2.0.0`):** Control Plane terhubung ke satu atau lebih worker VM di belakang NAT melalui outbound WebSocket (`panel server` + `panel agent`) dengan validasi SemVer `MAJOR`, RPC multiplexing, streaming log, dan chunked image upload.
-* **Automatic Domain & SSL (`v2.1.0`):** Pasang domain langsung dari Admin Panel untuk Dockotter Panel maupun project aplikasi melalui **Cloudflare Tunnel + DNS API**, **Caddy**, atau **Nginx** (lengkap dengan pratinjau config, WebSocket/SSE headers, enkripsi token, dan rollback otomatis saat reload gagal).
+**Deploy**
+* **Tiga mode per project:** `build` dari Git, `pull` image dari registry, atau `upload` tarball hasil `docker save` untuk server terisolasi. Upload dipecah per bagian, sehingga lolos batas 100 MB Cloudflare Tunnel.
+* **Satu push ke banyak server** 🆕: image di-build sekali di panel, dikirim ke registry, lalu ditarik oleh semua server secara paralel. Setiap server punya branch, folder, dan env sendiri. Lihat [Rilis ke banyak target](docs/prd/features/releases.md).
+* **Registry bebas pilih** 🆕: GHCR, Docker Hub, atau registry HTTPS lain, dengan login push dan pull yang terpisah.
+* **Matrix deployment** 🆕: hasil dan durasi setiap langkah di setiap server, dengan tombol untuk mengulang yang gagal saja atau rollback.
+* **Migrasi database per server** 🆕: mati, manual, atau otomatis sebelum versi baru dinyalakan.
+* **Webhook GitHub dan GitLab** untuk deploy otomatis saat push.
+
+**Operasional**
+* **Multi-server:** agent terhubung ke panel lewat WebSocket keluar, termasuk dari belakang NAT.
+* **Domain & SSL otomatis:** Cloudflare Tunnel, Caddy, atau Nginx. Setiap server bisa memakai tunnel sendiri 🆕.
+* **Log langsung:** build, container, dan file aplikasi seperti `storage/logs/laravel.log`.
+* **Secret terenkripsi** dengan AES-256-GCM: env var, token Git, dan password registry.
+* **Pemilih folder** di form project, lengkap dengan deteksi file Compose.
 
 ---
 
@@ -45,19 +50,19 @@
 
 | Layer | Teknologi |
 | --- | --- |
-| **Backend & Runner** | Go (1.22+, static build `CGO_ENABLED=0`) |
+| **Backend & Runner** | Go 1.27 (static build `CGO_ENABLED=0`) |
 | **HTTP Router** | `github.com/go-chi/chi/v5` |
 | **Database** | SQLite via `modernc.org/sqlite` (WAL mode, foreign keys, busy timeout) |
 | **Enkripsi & Auth** | AES-256-GCM, `bcrypt`, HttpOnly Session Cookie (`dockpilot_session`) |
 | **Host Monitoring** | `github.com/shirou/gopsutil/v4` |
-| **Docker & Logs** | Docker Go SDK + `docker compose` CLI (`v0.3.0`), Unified SSE Log Engine + Laravel parser (`v0.5.0`) |
+| **Docker & Logs** | Docker Go SDK + `docker compose` CLI, log real-time lewat SSE |
 | **Web UI** | Svelte 5 + Vite + TypeScript + Tailwind CSS v4 (embedded via `//go:embed`) |
 
 ---
 
 ## Roadmap & Status Progres (SemVer)
 
-DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MINOR.PATCH`):
+Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MINOR.PATCH`):
 
 | Tahap | Versi | Milestone | Status | Issue |
 | --- | --- | --- | --- | --- |
@@ -66,14 +71,19 @@ DockPilot mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | **Tahap 2** | `v0.3.0` | Integrasi Docker Engine SDK, Compose CLI Wrapper, Atomic `.env` & Abstraksi `Executor` | ✅ Selesai | [#1](https://github.com/amrylil/dockpilot/issues/1) |
 | **Tahap 3** | `v0.4.0` | Deployment Runner (`build`/`pull`/`upload` + Chunked Upload), Rollback & Webhooks GitHub/GitLab | ✅ Selesai | [#2](https://github.com/amrylil/dockpilot/issues/2) |
 | **Tahap 4** | `v0.5.0` | Unified Real-Time Log Engine via SSE (Build, Container, `laravel.log`/Custom File) | ✅ Selesai | [#3](https://github.com/amrylil/dockpilot/issues/3) |
-| **Tahap 5** | `v1.0.0` | Embedded Web UI (React + Vite + Tailwind), Multi-Stage `Dockerfile` & `docker-compose.yml` | ✅ Selesai | [#4](https://github.com/amrylil/dockpilot/issues/4) |
+| **Tahap 5** | `v1.0.0` | Embedded Web UI (sekarang Svelte 5), Multi-Stage `Dockerfile` & `docker-compose.yml` | ✅ Selesai | [#4](https://github.com/amrylil/dockpilot/issues/4) |
 | **Tahap 6** | `v2.0.0` | Multi-Server Agent Mode (`panel server` / `panel agent` via Outbound WebSocket) | ✅ Selesai | [#5](https://github.com/amrylil/dockpilot/issues/5) |
+| — | `v2.1.0` | Domain & SSL otomatis (Cloudflare Tunnel, Caddy, Nginx) | ✅ Selesai | — |
+| — | `v2.2.0` | Rebrand Dockotter & pemilih folder | ✅ Selesai | — |
+| — | Rilis berikutnya | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server | Selesai di `main`, belum dirilis | — |
 
 ---
 
 ## Instalasi
 
 Image resmi ada di Docker Hub: [`ulilamry/dockotter`](https://hub.docker.com/r/ulilamry/dockotter) (`amd64` dan `arm64`). Tidak perlu clone repository. Yang dibutuhkan hanya Linux dengan **Docker Engine** dan **plugin Docker Compose**.
+
+> **Image baru tersedia mulai rilis setelah `v2.2.0`.** Sebelum itu, pakai [Build dari source](#build-dari-source). Untuk mencoba versi pra-rilis, misalnya `v2.3.0-rc1`, set `PANEL_VERSION` ke tag itu, karena `v2` dan `latest` hanya berisi rilis stabil.
 
 ### Cara cepat
 
@@ -126,11 +136,96 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ---
 
+## Panduan: satu push ke banyak server
+
+> Memerlukan rilis setelah `v2.2.0`, di panel maupun di semua agent.
+
+Contoh: satu aplikasi dipakai beberapa instansi, masing-masing dengan server sendiri.
+
+```text
+push ke staging ──► panel build & push image ──► server panel
+push ke main ─────► panel build & push image ──► server A, B, C (paralel)
+```
+
+Server A, B, dan C hanya menarik image. Source code, token Git, dan login push tidak pernah dikirim ke sana.
+
+### 1. Pasang panel
+Ikuti [Instalasi](#instalasi) di server utama, lalu buat panel bisa diakses lewat HTTPS. Agent dan webhook memakai alamat ini.
+
+### 2. Hubungkan setiap server
+1. Buka panel lewat alamat HTTPS-nya, bukan `localhost`, karena alamat itu ikut tertulis di perintah agent.
+2. Di **Cluster nodes**, isi nama di **Register worker node**, lalu salin **Worker run command**. Token hanya tampil sekali.
+3. Jalankan perintah itu di server tujuan. Server itu juga butuh Docker, dan status node harus menjadi online.
+
+### 3. Tambahkan registry
+Di **Registries**, klik **Add registry**, lalu isi dua login:
+
+| Login | Dipakai di | Izin token |
+| --- | --- | --- |
+| Push login | Panel saja | Tulis |
+| Pull login | Semua server | Baca saja |
+
+Klik **Test login** dari setiap node. Tes ini memastikan server bisa menjangkau registry.
+
+### 4. Siapkan file Compose di setiap server
+Letakkan sendiri file Compose di folder aplikasi, di bawah `/var/www`:
+
+```yaml
+# /var/www/app/docker-compose.yml
+services:
+  app:
+    image: ghcr.io/org/app:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env          # ditulis oleh Dockotter
+    ports:
+      - "127.0.0.1:3000:3000"
+```
+
+Bagian sebelum tag pada `image:` harus sama dengan **Image reference** di project. File Compose di dalam repo Git juga harus punya service dengan `build:`, karena panel mem-build dari sana.
+
+### 5. Buat project
+Di **Add a project**, pilih mode `build`, lalu isi:
+* **Target node** `local`, **Work directory** aplikasi di server panel, dan **Git branch** `staging`. Ini menjadi target utama.
+* **Git repository URL**, dan **Git token** jika repo privat.
+* **Registry** dari langkah 3 dan **Image reference**, misalnya `ghcr.io/org/app`.
+
+### 6. Tambahkan target
+Di **Targets** pada project, klik **Add target** untuk setiap server: pilih node-nya, isi branch `main`, dan isi folder aplikasinya.
+
+Nilai yang sama untuk semua server diisi di **Env vault**. Nilai yang berbeda, misalnya password database, diisi lewat **Own env values** pada setiap target.
+
+### 7. Atur migrasi database (opsional)
+Di **Settings → Database migration**, isi nama service dan perintahnya, misalnya `php artisan migrate --force`. Lalu pilih mode untuk setiap target. Bawaannya mati, dan **Dockotter tidak membuat backup database**. Lihat [Migrasi database](docs/prd/features/migrations.md).
+
+### 8. Pasang webhook
+Di **Settings → Webhooks**, salin URL dan secret ke pengaturan webhook repo:
+* **GitHub:** content type `application/json`, event `push`.
+* **GitLab:** isi secret sebagai *secret token*, trigger *push events*.
+
+### 9. Pasang domain dengan Cloudflare Tunnel (opsional)
+1. Buat **satu tunnel untuk setiap server**, dan jalankan `cloudflared` di server itu. Perintahnya ada di [Tunnel per target](docs/prd/features/domains-ssl.md#tunnel-per-target).
+2. Di **Domains & SSL → Provider settings**, isi API token, account ID, serta tunnel dan zona milik panel.
+3. Di **Targets**, isi **Cloudflare tunnel ID** setiap server, lalu klik **Test tunnel**.
+4. Di **Domains & SSL**, pasang hostname dan pilih servernya di kolom **Tunnel**.
+
+Semua tunnel harus berada di satu account Cloudflare.
+
+### 10. Coba deploy
+Push ke `staging` dulu, atau klik **Deploy now**. Hasil setiap server tampil di **Deployment history**. Server yang gagal tidak menghentikan server lain; setelah diperbaiki, klik **Retry failed**.
+
+### Batasan
+* Log container serta tombol start, stop, dan restart hanya berlaku untuk target utama.
+* Rollback tidak mengembalikan database.
+* Image versi lama tidak dihapus otomatis, baik di server maupun di registry.
+* Batasan mode lain di server remote ada di [Deployment](docs/prd/features/deployment.md#batasan-di-node-remote).
+
+---
+
 ## Quick Start (Local Development)
 
 ### Prasyarat
-* **Go** 1.22+ (dikembangkan pada Go 1.27)
-* **Docker Engine** & **Docker Compose** (diperlukan mulai Tahap 2)
+* **Go** 1.27 dan **Node.js** 22
+* **Docker Engine** & **Docker Compose**
 * `make` dan `openssl`
 
 ### Menjalankan Secara Lokal
@@ -164,7 +259,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 make dev      # Jalankan server development dengan metadata versi via -ldflags
 make test     # Jalankan seluruh unit & integration test (go test -v -race ./...)
 make lint     # Jalankan go vet ./...
-make build-ui # Build produksi frontend React ke web/dist
+make build-ui # Build produksi frontend Svelte ke web/dist
 make build    # Build Web UI lalu compile single binary statis ke bin/panel (CGO_ENABLED=0)
 make clean    # Hapus bin/ dan coverage.out
 ```
@@ -174,9 +269,9 @@ Cek metadata build pada binary hasil compile:
 ./bin/panel version
 ```
 
-### Multi-Server Agent Mode (`v2.0.0`)
+### Menjalankan dan memperbarui agent
 
-1. Buka halaman **Nodes** di Web UI (`POST /api/nodes`) untuk mendaftarkan worker baru dan salin `agent_token` serta perintah jalannya.
+1. Buka halaman **Cluster nodes** untuk mendaftarkan worker baru, lalu salin perintah jalannya.
 2. Di server worker (meski di belakang NAT tanpa inbound port), jalankan perintah yang tampil di halaman itu. Bentuknya:
    ```bash
    docker run -d --name dockpilot-agent --restart unless-stopped \
@@ -205,14 +300,14 @@ Cek metadata build pada binary hasil compile:
 
 ---
 
-## Endpoint API (`v2.2.0`)
+## Endpoint API
 
 ### Public
 * `GET /api/health` — Cek kesehatan server, koneksi SQLite, dan metadata versi (`version`, `commit`, `build_date`).
 * `POST /api/auth/login` — Autentikasi username/password; menerbitkan HttpOnly session cookie `dockpilot_session` (dilengkapi rate limiter per-IP).
 * `POST /api/auth/logout` — Menghapus session di DB dan menghapus cookie.
-* `POST /api/webhooks/github/{slug}` — Receiver webhook GitHub (verifikasi HMAC-SHA256 `X-Hub-Signature-256` & filter branch).
-* `POST /api/webhooks/gitlab/{slug}` — Receiver webhook GitLab (verifikasi `X-Gitlab-Token` & filter branch).
+* `POST /api/webhooks/github/{slug}` — Receiver webhook GitHub (verifikasi HMAC-SHA256 `X-Hub-Signature-256`; men-deploy semua target di branch itu).
+* `POST /api/webhooks/gitlab/{slug}` — Receiver webhook GitLab (verifikasi `X-Gitlab-Token`; men-deploy semua target di branch itu).
 
 ### Authenticated (membutuhkan cookie `dockpilot_session`)
 * `GET /api/auth/me` — Profil user yang sedang login.
@@ -223,7 +318,16 @@ Cek metadata build pada binary hasil compile:
 * `PUT /api/projects/{id}` — Update konfigurasi project (termasuk opsi `rotate_webhook_secret`, `clear_git_token`, `clear_registry_pass`).
 * `DELETE /api/projects/{id}` — Hapus project (beserta `env_vars` & `deployments` secara cascade).
 * `POST /api/projects/{id}/actions/{action}` — Jalankan aksi stack Docker Compose (`start`, `stop`, atau `restart`) dan sinkronkan status project.
-* `POST /api/projects/{id}/deploy` — Trigger deploy manual (`build` / `pull`, opsional `image_tag`).
+* `POST /api/projects/{id}/deploy` — Deploy manual (opsional `branch` atau `target_ids`, dan `image_tag`).
+* `GET /api/projects/{id}/releases` — Riwayat per rilis, lengkap dengan hasil setiap target dan langkahnya.
+* `POST /api/releases/{id}/retry` & `POST /api/releases/{id}/rollback` — Ulangi target yang gagal, atau rollback seluruh rilis.
+* `GET /api/projects/{id}/targets` & `POST /api/projects/{id}/targets` — Daftar & tambah target deploy.
+* `PUT /api/targets/{id}` & `DELETE /api/targets/{id}` — Ubah & hapus target.
+* `GET /api/targets/{id}/env` & `PUT /api/targets/{id}/env` — Env var khusus target.
+* `POST /api/targets/{id}/migrate` — Jalankan migrasi database di target.
+* `POST /api/targets/{id}/tunnel/test` — Tes Cloudflare Tunnel milik target.
+* `GET /api/registries` & `POST /api/registries` — Daftar & tambah registry (token tidak pernah dikirim ke client).
+* `PUT /api/registries/{id}`, `DELETE /api/registries/{id}`, `POST /api/registries/{id}/test` — Ubah, hapus, dan tes login registry.
 * `POST /api/projects/{id}/rollback` — Rollback ke `deployment_id` atau `image_tag` sebelumnya.
 * `POST /api/projects/{id}/upload-image` — Streaming upload tarball `.tar`/`.tar.gz` untuk mode `upload`.
 * `POST /api/projects/{id}/upload-image/init` — Inisialisasi sesi chunked upload tarball.
@@ -239,7 +343,7 @@ Cek metadata build pada binary hasil compile:
 * `GET /api/nodes` — Daftar controller lokal dan worker node remote (`online`/`offline`, `agent_version`, `last_seen_at`).
 * `POST /api/nodes` — Daftarkan worker node baru dan terbitkan one-time `agent_token` + `install_command`.
 * `POST /api/nodes/{id}/rotate-token` — Putar ulang token agent worker dan putuskan sesi lama.
-* `DELETE /api/nodes/{id}` — Hapus worker node (melindungi node lokal `#1` dan node yang masih dipakai project).
+* `DELETE /api/nodes/{id}` — Hapus worker node (melindungi node lokal `#1` dan node yang masih dipakai target).
 * `GET /api/nodes/{id}/metrics` & `GET /api/host/metrics?node_id=...` — Ambil telemetri host lokal atau remote node via WebSocket RPC.
 * `GET /ws/agent` — Endpoint outbound WebSocket worker agent (Bearer agent token + pengecekan SemVer `MAJOR`).
 * `GET /api/domains/providers` — Ringkasan status & konfigurasi provider domain (`cloudflare`, `caddy`, `nginx`; `api_token` tidak pernah dikirim ke client).
@@ -255,7 +359,8 @@ Cek metadata build pada binary hasil compile:
 ## Struktur Repository
 
 ```text
-dockpilot/
+dockotter/
+├── .github/workflows/            # Rilis image ke Docker Hub
 ├── cmd/panel/main.go             # Entrypoint binary & graceful shutdown
 ├── internal/
 │   ├── agent/                    # WebSocket Hub, Outbound Client, RPC protocol, RemoteExecutor
@@ -264,6 +369,7 @@ dockpilot/
 │   ├── crypto/                   # Helper enkripsi AES-256-GCM & masking secret
 │   ├── db/                       # SQLite connector (WAL), embedded SQL migrations, query layer
 │   ├── domains/                  # Cloudflare Tunnel + Caddy/Nginx proxy domain automation
+│   ├── gitrepo/                  # Clone & sinkronisasi repository Git
 │   ├── metrics/                  # Host resource collector (gopsutil/v4)
 │   ├── version/                  # Build metadata (Version, Commit, BuildDate) & SemVer compatibility
 │   ├── docker/                   # Docker SDK & Compose wrapper
@@ -272,21 +378,28 @@ dockpilot/
 │   ├── webhook/                  # Verifier webhook GitHub & GitLab
 │   └── logtail/                  # Container & file app log streamer/parser
 ├── web/                          # Embedded Svelte 5 + Vite + Tailwind Web UI (`//go:embed all:dist`)
+├── docs/                         # PRD fitur, arsitektur, dan panduan kontributor
 ├── .dockerignore
+├── AGENTS.md
 ├── .env.example
 ├── CHANGELOG.md
 ├── Dockerfile
 ├── Makefile
 ├── PLAN.md
 ├── blueprint-self-hosted-paas-ci-cd-control-panel-go.md
-└── docker-compose.yml
+├── docker-compose.build.yml      # Build panel dari source
+├── docker-compose.yml
+└── install.sh
 ```
 
 ---
 
 ## Referensi Dokumen
 
-* [Rencana Implementasi Detail (`PLAN.md`)](./PLAN.md)
-* [Blueprint Arsitektur (`blueprint-self-hosted-paas-ci-cd-control-panel-go.md`)](./blueprint-self-hosted-paas-ci-cd-control-panel-go.md)
+* [Dokumentasi fitur](./docs/prd/features/) dan [gambaran produk](./docs/prd/00-overview.md)
+* [Kontrak API](./docs/architecture/api-contracts.md) dan [skema database](./docs/architecture/database-schema.md)
+* [Panduan kontributor (`AGENTS.md`)](./AGENTS.md)
+* [Rencana awal (`PLAN.md`)](./PLAN.md), sebagian sudah usang
+* [Blueprint awal](./blueprint-self-hosted-paas-ci-cd-control-panel-go.md), sebagian sudah usang
 * [Riwayat Perubahan (`CHANGELOG.md`)](./CHANGELOG.md)
 * [Lisensi (`LICENSE`)](./LICENSE)
