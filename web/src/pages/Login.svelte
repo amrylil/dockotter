@@ -45,9 +45,9 @@
   <ServerSkyline class="pointer-events-none absolute inset-x-0 bottom-0 -z-10 dark:opacity-60" />
 
   <header class="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-12 xl:px-24">
-    <div class="flex items-center gap-2.5">
-      <BrandMark variant={theme.isDark ? 'dark' : 'light'} size={28} />
-      <span class="font-brand text-lg font-bold tracking-[-0.03em] text-heading">Dockotter</span>
+    <div>
+      <BrandMark wordmark size={26} />
+      <span class="sr-only">Dockotter</span>
     </div>
     <div class="flex items-center gap-3">
       <LanguageSwitch />

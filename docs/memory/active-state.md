@@ -12,6 +12,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki di v2.3.0-rc1. **Agent di semua worker harus ikut diperbarui.**
 - Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Tag `v2` dan `latest` mulai ada sejak v2.3.0.
+- Logo baru (huruf D dengan berang-berang) sudah dipasang di panel, favicon, dan README, belum dirilis. Kemiripan dengan merek lain belum dicek. Panduannya di [BRAND_GUIDELINES.md](../../design/brand/BRAND_GUIDELINES.md).
 
 ## Sedang dikerjakan
 

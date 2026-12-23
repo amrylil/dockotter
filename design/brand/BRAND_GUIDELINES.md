@@ -1,49 +1,46 @@
-# Dockotter Brand Guidelines
+# Panduan Logo Dockotter
 
-**Concept:** Porthole Otter (Concept A)
-**Meaning:** A calm, agile river/sea otter peering straight through a ship's porthole ring — pairing approachable warmth with harbor-grade container reliability.
+**Ide:** huruf D dengan siluet berang-berang di ruang kosongnya. Nama, hewan, dan ikon menjadi satu bentuk.
 
-## 1. Logo Variants
+Contoh pemakaian: [brand-preview.png](brand-preview.png)
 
-| File | Usage |
+## Pilih file
+
+| Kebutuhan | File |
 | --- | --- |
-| `dockotter-symbol-color.svg` | Primary mark on light backgrounds (`#FFFFFF`, `#F8FAFC`) |
-| `dockotter-symbol-dark.svg` | Primary mark on dark backgrounds (`#0B111B`, `#0E1522`) |
-| `dockotter-symbol-mono.svg` | Single-color master (`evenodd` negative space) |
-| `dockotter-symbol-small.svg` | Simplified small-size cut (`16–24 px`, bold ring, larger eyes, no smile stem) |
-| `variants/dockotter-symbol-mono-black.svg` | Print / monochrome dark |
-| `variants/dockotter-symbol-mono-white.svg` | Monochrome reversed on dark or photo |
-| `variants/dockotter-symbol-mono-mono-0b57d0.svg` | Brand cobalt single-color mark |
-| `variants/dockotter-symbol-mono-square.svg` | Centered square badge |
-| `variants/dockotter-symbol-mono-favicon.svg` | Single-color small-size favicon source |
-| `variants/dockotter-symbol-mono-app-icon.svg` | Rounded-square app icon on `#0E1522` |
+| Logo utama | `dockotter-horizontal-color.svg` di latar terang, `-dark.svg` di latar gelap |
+| Ruang sempit atau hampir persegi | `dockotter-stacked-*.svg` |
+| Hanya simbol, 32 px ke atas | `dockotter-symbol-*.svg` |
+| Hanya simbol, di bawah 32 px | `dockotter-symbol-small.svg` |
+| Cetak satu warna, stempel, bordir | `*-mono.svg` |
+| Ikon aplikasi dan avatar | `dockotter-app-icon.svg`; `-maskable.svg` untuk Android dan iOS |
+| PNG siap pakai | `png/` |
+| Favicon dan ikon yang dipakai panel | [`web/public/`](../../web/public/) |
 
-## 2. Colour Palette
+Logo di dalam panel ada di `web/src/components/BrandMark.svelte`. Jika gambarnya berubah, perbarui keduanya.
 
-| Role | Light Mode | Dark Mode | Usage |
+Pada logo horizontal, simbolnya **adalah** huruf D. Jangan menulis "Dockotter" lengkap di sebelahnya.
+
+## Warna
+
+| Nama | HEX | RGB | Dipakai untuk |
 | --- | --- | --- | --- |
-| **Harbour Cobalt** | `#0B57D0` | `#3B82F6` | Outer porthole ring, primary CTA accents |
-| **Harbour Slate** | `#0F1F33` | `#0F172A` | Otter head (light mode), eyes/nose/smile (dark mode) |
-| **Mist Silver** | — | `#CBD5E1` | Otter head on dark surfaces |
-| **Muzzle White** | transparent (`evenodd`) | `#FFFFFF` | Bright otter muzzle contrast on dark surfaces |
-| **Carbon Surface** | `#FFFFFF` | `#0E1522` | Default panel & app-icon backdrop |
+| Harbour Cobalt | `#0B57D0` | 11, 87, 208 | D di latar terang, ikon aplikasi |
+| Harbour Sky | `#3B82F6` | 59, 130, 246 | D di latar gelap |
+| Harbour Slate | `#0F1F33` | 15, 31, 51 | Tulisan di latar terang |
+| White | `#FFFFFF` | 255, 255, 255 | Berang-berang dan tulisan di latar gelap |
 
-## 3. Clear Space & Minimum Size
+Versi kecil memakai `#2563EB`, supaya satu file terbaca di tab browser terang maupun gelap. Nilai CMYK dan Pantone belum ditentukan; minta contoh cetak sebelum mencetak banyak.
 
-- **Clear space:** Leave at least `0.25 × symbol height` (equal to the porthole ring width + margin) on all sides.
-- **Minimum size:**
-  - Standard symbol (`dockotter-symbol-color.svg` / `dark.svg`): `24 px` digital.
-  - Small-size cut (`dockotter-symbol-small.svg` / `web/public/favicon.svg`): `16 px` digital.
+## Jarak dan ukuran minimum
 
-## 4. Typography
+- Sisakan ruang kosong selebar **seperempat tinggi D** di semua sisi.
+- Logo horizontal: paling kecil 100 px lebarnya. Di bawah itu, pakai simbol.
+- Simbol kecil: paling kecil 16 px.
 
-- **Wordmark:** `Plus Jakarta Sans` (Bold `700`, tracking `-0.03em`).
-- **Panel UI:** `Inter`, the font of the Flowbite theme.
-- **Technical / Monospace:** `JetBrains Mono`.
-- Note: For external print/trademark masters, convert the `Dockotter` wordmark to outlined paths.
+## Jangan
 
-## 5. Misuse
-
-- Do not invert the dark-mode mark with transparent holes against dark backgrounds (use `dockotter-symbol-dark.svg` so the muzzle stays bright and the eyes/nose stay dark).
-- Do not stretch, rotate, add drop shadows, or place whiskers/gradients on the otter face.
-- Do not place the light-mode cobalt ring over low-contrast saturated blue backgrounds.
+- Memutar, meregangkan, atau membalik arah berang-berang.
+- Memberi bayangan, gradasi, atau garis tepi.
+- Memakai versi `color` di latar gelap atau berwarna, karena berang-berangnya transparan. Pakai versi `dark` atau ikon aplikasi.
+- Mengetik ulang tulisannya dengan font. Hurufnya digambar khusus.

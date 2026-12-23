@@ -1,12 +1,10 @@
-<p align="center">
+<h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./design/brand/dockotter-symbol-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./design/brand/dockotter-symbol-color.svg" />
-    <img alt="Dockotter logo" src="./design/brand/dockotter-symbol-color.svg" width="112" height="112" />
+    <source media="(prefers-color-scheme: dark)" srcset="./design/brand/dockotter-horizontal-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./design/brand/dockotter-horizontal-color.svg" />
+    <img alt="Dockotter" src="./design/brand/dockotter-horizontal-color.svg" width="420" />
   </picture>
-</p>
-
-<h1 align="center">Dockotter</h1>
+</h1>
 
 <p align="center">
   <strong>Self-Hosted PaaS &amp; CI/CD Control Panel</strong> ringan berbasis <strong>Go</strong> + <strong>Svelte 5</strong> untuk Docker &amp; Docker Compose.

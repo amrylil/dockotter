@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- New logo: an otter in the negative space of the letter D, in the sidebar, on the sign-in page, as the favicon and app icon, and in the README.
+
 ## [2.3.1] - 2026-12-24
 
 Same code as `2.3.1-rc1` below, which lists the changes. There are no database migrations since `v2.3.0`, and workers can keep their `v2.3.0` agent.

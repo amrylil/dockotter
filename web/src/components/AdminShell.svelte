@@ -233,8 +233,9 @@
         onclick={(e) => go(e, '/')}
         class="flex min-w-0 items-center px-2 rounded-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:group-data-collapsed/sidebar:px-1.5"
       >
-        <BrandMark variant={theme.isDark ? 'dark' : 'light'} size={28} />
-        <span class="ms-2.5 font-brand text-lg font-bold tracking-[-0.03em] text-heading sm:group-data-collapsed/sidebar:sr-only">Dockotter</span>
+        <BrandMark wordmark size={26} class="sm:group-data-collapsed/sidebar:hidden" />
+        <BrandMark size={28} class="hidden sm:group-data-collapsed/sidebar:block" />
+        <span class="sr-only">Dockotter</span>
       </a>
       <button type="button" onclick={closeDrawer} class="{iconButtonCls} sm:hidden">
         <span class="sr-only">{tr('Close sidebar')}</span>
