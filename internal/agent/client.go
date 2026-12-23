@@ -336,6 +336,14 @@ func (c *Client) handleRPC(
 		destPath, err := c.cfg.Exec.WriteEnvFile(ctx, p.WorkDir, p.Vars)
 		replyUnary(WriteEnvFileResult{Path: destPath}, err)
 
+	case MethodRegistryLogin:
+		var p docker.RegistryAuth
+		if err := unmarshalParams(req.Params, &p); err != nil {
+			replyUnary(nil, err)
+			return
+		}
+		replyUnary(nil, c.cfg.Exec.RegistryLogin(ctx, p))
+
 	case MethodHostMetrics:
 		snap, err := c.cfg.Exec.HostMetrics(ctx)
 		replyUnary(snap, err)
@@ -376,7 +384,7 @@ func (c *Client) handleRPC(
 			replyStreamEnd(nil, errors.New("project payload is required"))
 			return
 		}
-		err := c.cfg.Exec.ComposePull(ctx, p.Project, p.ExtraEnv, sendLine)
+		err := c.cfg.Exec.ComposePull(ctx, p.Project, p.Auth, p.ExtraEnv, sendLine)
 		replyStreamEnd(nil, err)
 
 	case MethodComposeUp:

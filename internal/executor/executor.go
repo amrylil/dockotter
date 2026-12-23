@@ -24,7 +24,10 @@ type Executor interface {
 	ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error
 	WriteEnvFile(ctx context.Context, workDir string, vars []docker.EnvPair) (string, error)
 	ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error
-	ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error
+	// RegistryLogin checks that the node can reach the registry and that it accepts auth. Nothing is stored.
+	RegistryLogin(ctx context.Context, auth docker.RegistryAuth) error
+	// ComposePull uses auth for this pull only. With nil, the node's own Docker logins apply.
+	ComposePull(ctx context.Context, project *db.Project, auth *docker.RegistryAuth, extraEnv []string, onLine func(line string)) error
 	ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error
 	LoadImage(ctx context.Context, tarPath string, onLine func(line string)) ([]string, error)
 	// GitSync clones or fast-forwards the project workspace on the node.

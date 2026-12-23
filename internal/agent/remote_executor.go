@@ -89,13 +89,22 @@ func (e *RemoteExecutor) ComposeBuild(ctx context.Context, project *db.Project, 
 	}, dispatchLine(onLine), nil)
 }
 
+// RegistryLogin checks a registry login from the remote node.
+func (e *RemoteExecutor) RegistryLogin(ctx context.Context, auth docker.RegistryAuth) error {
+	if err := e.ensureHub(); err != nil {
+		return err
+	}
+	return explainUnsupported(e.hub.Call(ctx, e.nodeID, MethodRegistryLogin, auth, nil))
+}
+
 // ComposePull executes docker compose pull on the remote node and streams output lines.
-func (e *RemoteExecutor) ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
+func (e *RemoteExecutor) ComposePull(ctx context.Context, project *db.Project, auth *docker.RegistryAuth, extraEnv []string, onLine func(line string)) error {
 	if err := e.ensureHub(); err != nil {
 		return err
 	}
 	return e.hub.CallStream(ctx, e.nodeID, MethodComposePull, ComposePullParams{
 		Project:  project,
+		Auth:     auth,
 		ExtraEnv: extraEnv,
 	}, dispatchLine(onLine), nil)
 }

@@ -23,6 +23,7 @@ type Project struct {
 	RegistryURL     string
 	RegistryUser    string
 	RegistryPassEnc string
+	RegistryID      int64 // 0 uses the login stored on the project itself
 	ImageRef        string
 	CustomLogPath   string
 	LogParserType   string
@@ -37,7 +38,7 @@ const projectSelectColumns = `
 	git_repo_url, git_branch, git_token_enc, webhook_secret,
 	registry_url, registry_user, registry_pass_enc, image_ref,
 	custom_log_path, log_parser_type, node_id, status,
-	created_at, updated_at
+	created_at, updated_at, registry_id
 `
 
 type rowScanner interface {
@@ -50,6 +51,7 @@ func scanProject(scanner rowScanner) (*Project, error) {
 	var registryURL, registryUser, registryPassEnc, imageRef sql.NullString
 	var customLogPath, logParserType, status sql.NullString
 	var createdAtRaw, updatedAtRaw string
+	var registryID sql.NullInt64
 
 	err := scanner.Scan(
 		&p.ID,
@@ -72,6 +74,7 @@ func scanProject(scanner rowScanner) (*Project, error) {
 		&status,
 		&createdAtRaw,
 		&updatedAtRaw,
+		&registryID,
 	)
 	if err != nil {
 		return nil, err
@@ -84,6 +87,7 @@ func scanProject(scanner rowScanner) (*Project, error) {
 	p.RegistryURL = registryURL.String
 	p.RegistryUser = registryUser.String
 	p.RegistryPassEnc = registryPassEnc.String
+	p.RegistryID = registryID.Int64
 	p.ImageRef = imageRef.String
 	p.CustomLogPath = customLogPath.String
 	p.LogParserType = logParserType.String
@@ -158,13 +162,14 @@ func CreateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 			name, slug, deploy_mode, work_dir, compose_file,
 			git_repo_url, git_branch, git_token_enc, webhook_secret,
 			registry_url, registry_user, registry_pass_enc, image_ref,
-			custom_log_path, log_parser_type, node_id, status
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			custom_log_path, log_parser_type, node_id, status, registry_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0))
 	`,
 		p.Name, p.Slug, p.DeployMode, p.WorkDir, defaultString(p.ComposeFile, "docker-compose.yml"),
 		p.GitRepoURL, defaultString(p.GitBranch, "main"), p.GitTokenEnc, p.WebhookSecret,
 		p.RegistryURL, p.RegistryUser, p.RegistryPassEnc, p.ImageRef,
 		p.CustomLogPath, defaultString(p.LogParserType, "plain"), nodeID, defaultString(p.Status, "idle"),
+		p.RegistryID,
 	)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
@@ -212,13 +217,14 @@ func UpdateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 			custom_log_path = ?,
 			log_parser_type = ?,
 			node_id = ?,
+			registry_id = NULLIF(?, 0),
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`,
 		p.Name, p.Slug, p.DeployMode, p.WorkDir, p.ComposeFile,
 		p.GitRepoURL, p.GitBranch, p.GitTokenEnc, p.WebhookSecret,
 		p.RegistryURL, p.RegistryUser, p.RegistryPassEnc, p.ImageRef,
-		p.CustomLogPath, p.LogParserType, p.NodeID, p.ID,
+		p.CustomLogPath, p.LogParserType, p.NodeID, p.RegistryID, p.ID,
 	)
 	if err != nil {
 		if isUniqueConstraintErr(err) {

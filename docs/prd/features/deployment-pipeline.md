@@ -1,6 +1,6 @@
 # Pipeline & Matrix Deployment
 
-> **Status:** Tahap 1–4 dan 5a selesai (belum dirilis). Berikutnya: 5b.
+> **Status:** Tahap 1–4, 5a, dan 5b-1 selesai (belum dirilis). Berikutnya: 5b-2.
 
 **Kode:** `internal/runner/steps.go`, `verify.go`, `internal/db/deployment_steps.go`, `web/src/lib/steps.ts`, `web/src/components/DeploymentPipeline.svelte`, `DeploymentMatrix.svelte`
 
@@ -32,7 +32,7 @@ Deploy ke beberapa target ada di [Tahap 5](#tahap-5--matrix-multi-target).
 - Setelah satu langkah gagal, sisanya menjadi `skipped`.
 - `snapshot` pada mode `build` menghasilkan `warning` jika gagal, karena rollback masih bisa lewat commit. `git_sync` menghasilkan `warning` jika worker membangun folder tanpa repo git.
 - Deployment yang ditolak sebelum langkah pertama, misalnya target rollback tidak valid, tidak punya langkah.
-- `registry_login` menjadi `skipped` jika tidak ada kredensial atau project ada di node remote.
+- `registry_login` menjadi `skipped` jika tidak ada login yang bisa dipakai node itu, dan `warning` jika login milik project ditolak di worker.
 
 ## Keputusan rancangan
 
@@ -111,6 +111,7 @@ push main ────► panel: build sekali ─► registry ────┬─
 | Build | Sekali per rilis, di node panel. Server pemda tidak menerima source code |
 | Nama image | Satu nama untuk semua target; versi dibedakan dengan tag commit, misalnya `app:a1b2c3d4`. Perbedaan antar pemda lewat env, bukan image; tidak ada nilai per pemda yang ditanam saat build |
 | Pengiriman | Panel push ke registry privat, lalu tiap target pull. Hanya layer yang berubah yang ditransfer; image terbesar saat ini sekitar 1,5 GB |
+| Pilihan registry | Bebas, tidak dikunci ke satu penyedia. Registry disimpan sekali di panel (alamat, user, token push, token pull) dan tiap project memilih salah satu. Form menyediakan isian awal untuk GHCR dan Docker Hub, plus **Custom** untuk registry lain yang memakai HTTPS |
 | File Compose | Disiapkan manual di tiap server. File memakai `image:` tetap, dan panel mengarahkan tag itu ke versi yang di-deploy |
 | Env | Nilai bersama di project, bisa ditimpa per target |
 | Urutan | Paralel. Kegagalan satu target tidak menghentikan target lain |
@@ -132,7 +133,8 @@ Provider Cloudflare sekarang hanya menyimpan satu `tunnel_id` dan satu `zone_id`
 #### Tahapan
 
 - [x] **5a — Target.** Tabel target dan rilis, env per target, dan halaman pengaturannya. Project lama menjadi satu project dengan satu target, dengan nama Compose, folder, dan webhook yang tetap sama. Perilakunya ada di [Deploy target](targets.md).
-- [ ] **5b — Build sekali, kirim ke semua.** Pemilihan target dari branch pada webhook, push ke registry, login registry di worker (saat ini belum didukung), pull paralel, matrix target × langkah, dan tombol ulangi yang gagal.
+- [x] **5b-1 — Registry.** Halaman registry dengan tombol tes login, pilihan registry di project, dan login registry di worker. Perilakunya ada di [Registry](registries.md).
+- [ ] **5b-2 — Build sekali, kirim ke semua.** Pemilihan target dari branch pada webhook, push ke registry, pull paralel, matrix target × langkah, dan tombol ulangi yang gagal.
 - [ ] **5c — Migrasi database.** Perintah per project, mode per target, dan RPC agent untuk menjalankannya.
 - [ ] **5d — Tunnel per target.**
 
@@ -158,5 +160,5 @@ Provider Cloudflare sekarang hanya menyimpan satu `tunnel_id` dan satu `zone_id`
 
 - **Tahap 1:** `TestBuildSteps`, `TestBuildStepWarnings`, `TestUploadSteps`, `TestPullSteps`, `TestDeploymentSucceedsWhenStepsCannotBeRecorded`, `TestDeploymentStepsRecoverAndCascade`.
 - **Tahap 2–3:** `npm run check`, lalu dicoba di browser. Proyek ini belum punya test komponen UI.
-- **Tahap 5a:** lihat [Deploy target](targets.md).
+- **Tahap 5a dan 5b-1:** lihat [Deploy target](targets.md) dan [Registry](registries.md).
 - **Tahap 4:** `TestWatchContainers`, `TestDeploymentFailsWhenContainerCrashes` (remote), `TestVerifyWithDocker`. Test lain memperpendek masa pantau dengan `SetVerifyWindow`.

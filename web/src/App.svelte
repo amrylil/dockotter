@@ -10,6 +10,7 @@
   import Nodes from './pages/Nodes.svelte';
   import Overview from './pages/Overview.svelte';
   import ProjectDetail from './pages/ProjectDetail.svelte';
+  import Registries from './pages/Registries.svelte';
   import ProjectForm from './pages/ProjectForm.svelte';
   import Settings from './pages/Settings.svelte';
   import Targets from './pages/Targets.svelte';
@@ -54,6 +55,8 @@
   <AdminShell {user} onLogout={() => (user = null)}>
     {#if router.pathname === '/nodes'}
       <Nodes />
+    {:else if router.pathname === '/registries'}
+      <Registries />
     {:else if router.pathname === '/domains'}
       <Domains />
     {:else if router.pathname === '/projects/new'}

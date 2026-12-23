@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/amrylil/dockpilot/internal/crypto"
@@ -16,25 +15,25 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 	var extraEnv []string
 	steps.plan(stepRegistryLogin, stepEnv, stepPull, stepUp, stepVerify)
 
-	if project.NodeID <= 1 && project.RegistryURL != "" && project.RegistryUser != "" && project.RegistryPassEnc != "" {
-		steps.begin(stepRegistryLogin)
-		regPass, err := crypto.Decrypt(project.RegistryPassEnc, m.cfg.MasterKey)
-		if err != nil {
-			return fmt.Errorf("decrypt registry password: %w", err)
-		}
-		tmpDockerCfg, err := os.MkdirTemp("", "dockpilot-docker-cfg-*")
-		if err != nil {
-			return fmt.Errorf("create temp DOCKER_CONFIG: %w", err)
-		}
-		defer func() { _ = os.RemoveAll(tmpDockerCfg) }()
-
-		log.Logf("Logging into registry %s as %s", project.RegistryURL, project.RegistryUser)
-		if err := docker.DockerLogin(ctx, tmpDockerCfg, project.RegistryURL, project.RegistryUser, regPass); err != nil {
-			return err
-		}
-		extraEnv = append(extraEnv, "DOCKER_CONFIG="+tmpDockerCfg)
-	} else {
+	auth, err := m.pullAuth(ctx, project, log)
+	if err != nil {
+		return err
+	}
+	if auth == nil {
 		steps.skip(stepRegistryLogin)
+	} else {
+		steps.begin(stepRegistryLogin)
+		log.Logf("Logging into registry %s as %s", auth.Host, auth.Username)
+		if err := exec.RegistryLogin(ctx, *auth); err != nil {
+			// Workers used to ignore the login stored on a project, so it may be stale there
+			// while a manual docker login on the worker is what makes the pull work.
+			if project.RegistryID > 0 || project.NodeID <= 1 || ctx.Err() != nil {
+				return err
+			}
+			log.Logf("Warning: %v; pulling with the logins already on the node", err)
+			steps.warn(err.Error())
+			auth = nil
+		}
 	}
 
 	overrides := make(map[string]string)
@@ -53,7 +52,7 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 
 	steps.begin(stepPull)
 	log.Log("Running docker compose pull")
-	if err := exec.ComposePull(ctx, project, extraEnv, log.Log); err != nil {
+	if err := exec.ComposePull(ctx, project, auth, extraEnv, log.Log); err != nil {
 		return fmt.Errorf("docker compose pull: %w", err)
 	}
 
@@ -61,4 +60,30 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 		_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", resolvedTag)
 	}
 	return m.upAndVerify(ctx, exec, project, true, extraEnv, steps, log)
+}
+
+// pullAuth returns the login the project's node uses to pull, or nil to pull without one.
+func (m *Manager) pullAuth(ctx context.Context, project *db.Project, log *DeploymentLogger) (*docker.RegistryAuth, error) {
+	host, user, tokenEnc := project.RegistryURL, project.RegistryUser, project.RegistryPassEnc
+	if project.RegistryID > 0 {
+		reg, err := db.GetRegistryByID(ctx, m.db, project.RegistryID)
+		if err != nil {
+			return nil, fmt.Errorf("load registry: %w", err)
+		}
+		host, user, tokenEnc = reg.Host, reg.PullUser, reg.PullTokenEnc
+		if user == "" && project.NodeID <= 1 {
+			user, tokenEnc = reg.PushUser, reg.PushTokenEnc
+		}
+		if user == "" {
+			log.Logf("Registry %s has no pull login; the push login is never sent to a worker, so pulling without one", reg.Name)
+		}
+	}
+	if host == "" || user == "" || tokenEnc == "" {
+		return nil, nil
+	}
+	token, err := crypto.Decrypt(tokenEnc, m.cfg.MasterKey)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt registry password: %w", err)
+	}
+	return &docker.RegistryAuth{Host: host, Username: user, Password: token}, nil
 }

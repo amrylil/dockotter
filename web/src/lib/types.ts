@@ -83,6 +83,8 @@ export interface Project {
   registry_url: string;
   registry_user: string;
   has_registry_pass: boolean;
+  /** 0 uses the login stored on the project itself. */
+  registry_id: number;
   image_ref: string;
   custom_log_path: string;
   log_parser_type: LogParserType;
@@ -108,6 +110,7 @@ export interface ProjectPayload {
   registry_user?: string;
   registry_pass?: string;
   clear_registry_pass?: boolean;
+  registry_id?: number;
   image_ref?: string;
   custom_log_path?: string;
   log_parser_type?: LogParserType;
@@ -199,6 +202,37 @@ export interface DomainPreview {
   format: string;
   target_path?: string;
   config_text: string;
+}
+
+export interface Registry {
+  id: number;
+  name: string;
+  host: string;
+  /** Used on the panel only. */
+  push_user: string;
+  has_push_token: boolean;
+  /** Sent to every node that pulls. */
+  pull_user: string;
+  has_pull_token: boolean;
+  project_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** An empty user removes that login; an empty token keeps the stored one. */
+export interface RegistryPayload {
+  name: string;
+  host: string;
+  push_user: string;
+  push_token?: string;
+  pull_user: string;
+  pull_token?: string;
+}
+
+export interface RegistryTestResult {
+  login: 'push' | 'pull';
+  ok: boolean;
+  error?: string;
 }
 
 /** One place a project is deployed to. The primary target follows the project settings. */

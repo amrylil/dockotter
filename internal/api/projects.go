@@ -26,6 +26,7 @@ type projectPayload struct {
 	RegistryUser        string `json:"registry_user"`
 	RegistryPass        string `json:"registry_pass"`
 	ClearRegistryPass   bool   `json:"clear_registry_pass"`
+	RegistryID          *int64 `json:"registry_id"` // omitted keeps the current choice, 0 clears it
 	ImageRef            string `json:"image_ref"`
 	CustomLogPath       string `json:"custom_log_path"`
 	LogParserType       string `json:"log_parser_type"`
@@ -47,6 +48,7 @@ type projectResponse struct {
 	RegistryURL      string                  `json:"registry_url"`
 	RegistryUser     string                  `json:"registry_user"`
 	HasRegistryPass  bool                    `json:"has_registry_pass"`
+	RegistryID       int64                   `json:"registry_id"`
 	ImageRef         string                  `json:"image_ref"`
 	CustomLogPath    string                  `json:"custom_log_path"`
 	LogParserType    string                  `json:"log_parser_type"`
@@ -76,6 +78,7 @@ func toProjectResponse(p *db.Project, containers []docker.ContainerInfo) project
 		RegistryURL:      p.RegistryURL,
 		RegistryUser:     p.RegistryUser,
 		HasRegistryPass:  p.RegistryPassEnc != "",
+		RegistryID:       p.RegistryID,
 		ImageRef:         p.ImageRef,
 		CustomLogPath:    p.CustomLogPath,
 		LogParserType:    p.LogParserType,
@@ -138,6 +141,10 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	project, errMsg := s.validateAndBuildProject(&req, nil)
 	if errMsg != "" {
 		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+	if status, msg := s.checkProjectRegistry(r.Context(), project); msg != "" {
+		writeError(w, status, msg)
 		return
 	}
 	if _, err := db.GetNodeByID(r.Context(), s.db, project.NodeID); err != nil {
@@ -233,6 +240,10 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 	updatedModel, errMsg := s.validateAndBuildProject(&req, existing)
 	if errMsg != "" {
 		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+	if status, msg := s.checkProjectRegistry(r.Context(), updatedModel); msg != "" {
+		writeError(w, status, msg)
 		return
 	}
 	if _, err := db.GetNodeByID(r.Context(), s.db, updatedModel.NodeID); err != nil {
@@ -400,6 +411,13 @@ func (s *Server) validateAndBuildProject(req *projectPayload, existing *db.Proje
 		registryPassEnc = enc
 	}
 
+	var registryID int64
+	if req.RegistryID != nil {
+		registryID = max(*req.RegistryID, 0)
+	} else if existing != nil {
+		registryID = existing.RegistryID
+	}
+
 	return &db.Project{
 		Name:            name,
 		Slug:            slug,
@@ -412,6 +430,7 @@ func (s *Server) validateAndBuildProject(req *projectPayload, existing *db.Proje
 		RegistryURL:     strings.TrimSpace(req.RegistryURL),
 		RegistryUser:    strings.TrimSpace(req.RegistryUser),
 		RegistryPassEnc: registryPassEnc,
+		RegistryID:      registryID,
 		ImageRef:        strings.TrimSpace(req.ImageRef),
 		CustomLogPath:   customLogPath,
 		LogParserType:   logParserType,

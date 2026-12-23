@@ -15,6 +15,9 @@ import type {
   CreateNodeResult,
   Project,
   ProjectPayload,
+  Registry,
+  RegistryPayload,
+  RegistryTestResult,
   SaveDomainProviderPayload,
   Target,
   TargetPayload,
@@ -127,6 +130,31 @@ export const api = {
     }),
 
   getNodeMetrics: (id: number | string) => apiFetch<HostMetrics>(`/api/nodes/${id}/metrics`),
+
+  listRegistries: () => apiFetch<{ registries: Registry[] }>('/api/registries'),
+
+  createRegistry: (payload: RegistryPayload) =>
+    apiFetch<{ registry: Registry }>('/api/registries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateRegistry: (id: number | string, payload: RegistryPayload) =>
+    apiFetch<{ registry: Registry }>(`/api/registries/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteRegistry: (id: number | string) =>
+    apiFetch<{ status: string }>(`/api/registries/${id}`, {
+      method: 'DELETE',
+    }),
+
+  testRegistry: (id: number | string, nodeId: number) =>
+    apiFetch<{ results: RegistryTestResult[] }>(`/api/registries/${id}/test`, {
+      method: 'POST',
+      body: JSON.stringify({ node_id: nodeId }),
+    }),
 
   listDomainProviders: () => apiFetch<{ providers: DomainProviderInfo[] }>('/api/domains/providers'),
 

@@ -53,6 +53,7 @@
 
   let breadcrumb = $derived.by(() => {
     if (router.pathname === '/nodes') return 'Cluster nodes';
+    if (router.pathname === '/registries') return 'Registries';
     if (router.pathname === '/domains') return 'Domains & SSL';
     if (router.pathname === '/projects/new') return 'Add a project';
     if (projectMatch) {
@@ -80,6 +81,7 @@
     const baseRoutes: JumpItem[] = [
       { label: 'Overview', hint: 'Account Home', path: '/' },
       { label: 'Cluster nodes', hint: 'Hosts & WebSocket agents', path: '/nodes' },
+      { label: 'Registries', hint: 'GHCR, Docker Hub, custom', path: '/registries' },
       { label: 'Domains & SSL', hint: 'Cloudflare, Caddy, Nginx', path: '/domains' },
       { label: 'Add a project', hint: 'Create Compose stack', path: '/projects/new' },
     ];
@@ -252,6 +254,7 @@
           {#each [
             { path: '/', label: 'Overview' },
             { path: '/nodes', label: 'Cluster nodes' },
+            { path: '/registries', label: 'Registries' },
             { path: '/domains', label: 'Domains & SSL' },
             { path: '/projects/new', label: 'Add a project' },
           ] as item (item.path)}
@@ -279,6 +282,12 @@
                   <rect x="2" y="3" width="20" height="7" rx="2" />
                   <rect x="2" y="14" width="20" height="7" rx="2" />
                   <path d="M6 6.5h.01M6 17.5h.01" />
+                </svg>
+              {:else if item.path === '/registries'}
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">
+                  <ellipse cx="12" cy="5" rx="8" ry="3" />
+                  <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+                  <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
                 </svg>
               {:else if item.path === '/domains'}
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">

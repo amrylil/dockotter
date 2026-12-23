@@ -173,7 +173,7 @@ func (f *fakeSyncExecutor) ListContainers(_ context.Context, _ string) ([]docker
 	return []docker.ContainerInfo{{ID: "c1", ShortID: "c1", Name: "web-1", Service: "web", State: "running"}}, nil
 }
 
-func (f *fakeSyncExecutor) ComposePull(_ context.Context, p *db.Project, extraEnv []string, onLine func(string)) error {
+func (f *fakeSyncExecutor) ComposePull(_ context.Context, p *db.Project, _ *docker.RegistryAuth, extraEnv []string, onLine func(string)) error {
 	cur := atomic.AddInt32(&f.totalActive, 1)
 	defer atomic.AddInt32(&f.totalActive, -1)
 

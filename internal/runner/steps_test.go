@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/amrylil/dockpilot/internal/db"
+	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 )
 
@@ -105,7 +106,7 @@ type pullExec struct {
 	pullErr error
 }
 
-func (p *pullExec) ComposePull(context.Context, *db.Project, []string, func(string)) error {
+func (p *pullExec) ComposePull(context.Context, *db.Project, *docker.RegistryAuth, []string, func(string)) error {
 	return p.pullErr
 }
 

@@ -63,10 +63,10 @@ pending → running → success | failed
 
 | Kondisi | Perilaku |
 | --- | --- |
-| Login registry pada mode `pull` | Tidak dijalankan; login manual di mesin agent |
+| Login registry pada mode `pull` | Dijalankan di worker dengan pull login. Lihat [Registry](registries.md) |
 | Mode `build`, folder bukan repo git dan `git_repo_url` kosong | File yang ada di-build apa adanya, dengan peringatan di log. Di node lokal, kondisi ini gagal |
 | Rollback `upload` ke deployment lama yang belum punya snapshot | Ditolak, karena tag yang tercatat bisa sudah menunjuk ke versi lain. Upload ulang versi itu |
-| Agent versi lama yang belum mengenal RPC git dan image | Deploy `build`/`upload` dan rollback-nya gagal dengan pesan untuk memperbarui agent; aplikasi yang berjalan tidak disentuh |
+| Agent versi lama yang belum mengenal RPC git, image, dan registry | Deploy `build`/`upload`, rollback-nya, dan `pull` dengan registry tersimpan gagal dengan pesan untuk memperbarui agent; aplikasi yang berjalan tidak disentuh |
 
 ## Kriteria penerimaan
 

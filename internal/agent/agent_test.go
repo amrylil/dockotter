@@ -60,7 +60,14 @@ func (m *mockAgentExec) ComposeBuild(_ context.Context, _ *db.Project, _ []strin
 	return nil
 }
 
-func (m *mockAgentExec) ComposePull(_ context.Context, _ *db.Project, _ []string, onLine func(string)) error {
+func (m *mockAgentExec) RegistryLogin(_ context.Context, auth docker.RegistryAuth) error {
+	return fmt.Errorf("login %s@%s with %s", auth.Username, auth.Host, auth.Password)
+}
+
+func (m *mockAgentExec) ComposePull(_ context.Context, _ *db.Project, auth *docker.RegistryAuth, _ []string, onLine func(string)) error {
+	if auth != nil {
+		onLine("pull as " + auth.Username + ":" + auth.Password)
+	}
 	onLine("pull complete")
 	return nil
 }
@@ -267,6 +274,17 @@ func TestHubAndClientRPCStreamingAndReconnect(t *testing.T) {
 	}
 	if err := remote.TagImage(ctx, "a:1", "b:2"); err == nil || err.Error() != "tag a:1 -> b:2" {
 		t.Fatalf("TagImage error not propagated: %v", err)
+	}
+	auth := docker.RegistryAuth{Host: "ghcr.io", Username: "me", Password: "pw"}
+	if err := remote.RegistryLogin(ctx, auth); err == nil || err.Error() != "login me@ghcr.io with pw" {
+		t.Fatalf("RegistryLogin did not reach the agent: %v", err)
+	}
+	var pullLines []string
+	if err := remote.ComposePull(ctx, &db.Project{Slug: "demo"}, &auth, nil, func(line string) { pullLines = append(pullLines, line) }); err != nil {
+		t.Fatalf("ComposePull: %v", err)
+	}
+	if fmt.Sprint(pullLines) != "[pull as me:pw pull complete]" {
+		t.Fatalf("ComposePull did not receive the login: %v", pullLines)
 	}
 
 	// 4. Context cancel propagation over WebSocket

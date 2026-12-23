@@ -18,6 +18,8 @@ var (
 	ErrComposeNameInUse = errors.New("compose name is already used on this node")
 	// ErrWorkDirInUse indicates another target of the project uses the same folder on the same node.
 	ErrWorkDirInUse = errors.New("work_dir is already used by another target on this node")
+	// ErrRegistryInUse indicates a registry is still selected by projects and cannot be deleted.
+	ErrRegistryInUse = errors.New("registry is still used by projects")
 	// ErrPrimaryTargetProtected indicates the primary target cannot be deleted.
 	ErrPrimaryTargetProtected = errors.New("primary target cannot be deleted")
 )

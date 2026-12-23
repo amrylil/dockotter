@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { router } from '../lib/router.svelte';
+  import RegistrySelect from '../components/RegistrySelect.svelte';
   import DirectoryPickerModal from '../components/DirectoryPickerModal.svelte';
   import type { DeployMode, LogParserType, NodeInfo, Project } from '../lib/types';
 
@@ -26,6 +27,8 @@
   let gitToken = $state('');
   let clearGitToken = $state(false);
 
+  let registryId = $state(0);
+  let registryHost = $state('');
   let registryUrl = $state('');
   let registryUser = $state('');
   let registryPass = $state('');
@@ -55,6 +58,7 @@
     gitBranch = p.git_branch || 'main';
     gitToken = '';
     clearGitToken = false;
+    registryId = p.registry_id || 0;
     registryUrl = p.registry_url || '';
     registryUser = p.registry_user || '';
     registryPass = '';
@@ -106,6 +110,7 @@
         git_branch: gitBranch.trim() || 'main',
         git_token: gitToken || undefined,
         clear_git_token: clearGitToken || undefined,
+        registry_id: registryId,
         registry_url: registryUrl.trim(),
         registry_user: registryUser.trim(),
         registry_pass: registryPass || undefined,
@@ -274,37 +279,40 @@
           </div>
         {:else if deployMode === 'pull'}
           <div class="space-y-4">
+            <RegistrySelect bind:value={registryId} bind:host={registryHost} class={inputCls} />
             <label class="block space-y-1.5">
               <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Image reference</span>
-              <input type="text" bind:value={imageRef} class="{inputCls} font-mono" />
+              <input type="text" bind:value={imageRef} placeholder={`${registryHost || 'ghcr.io'}/org/app`} class="{inputCls} font-mono" />
             </label>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <label class="block space-y-1.5">
-                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry URL</span>
-                <input type="text" bind:value={registryUrl} class="{inputCls} font-mono" />
-              </label>
-              <label class="block space-y-1.5">
-                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry user</span>
-                <input type="text" bind:value={registryUser} class={inputCls} />
-              </label>
-              <div class="space-y-1.5">
-                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">
-                  Registry password {project.has_registry_pass ? '(saved)' : ''}
-                </span>
-                <input
-                  type="password"
-                  bind:value={registryPass}
-                  placeholder={project.has_registry_pass ? 'Leave empty to keep' : 'Enter password'}
-                  class={inputCls}
-                />
-                {#if project.has_registry_pass}
-                  <label class="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)]">
-                    <input type="checkbox" bind:checked={clearRegistryPass} />
-                    Clear stored password
-                  </label>
-                {/if}
+            {#if registryId === 0}
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <label class="block space-y-1.5">
+                  <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry URL</span>
+                  <input type="text" bind:value={registryUrl} class="{inputCls} font-mono" />
+                </label>
+                <label class="block space-y-1.5">
+                  <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry user</span>
+                  <input type="text" bind:value={registryUser} class={inputCls} />
+                </label>
+                <div class="space-y-1.5">
+                  <span class="block text-[13px] font-medium text-[var(--ink-primary)]">
+                    Registry password {project.has_registry_pass ? '(saved)' : ''}
+                  </span>
+                  <input
+                    type="password"
+                    bind:value={registryPass}
+                    placeholder={project.has_registry_pass ? 'Leave empty to keep' : 'Enter password'}
+                    class={inputCls}
+                  />
+                  {#if project.has_registry_pass}
+                    <label class="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)]">
+                      <input type="checkbox" bind:checked={clearRegistryPass} />
+                      Clear stored password
+                    </label>
+                  {/if}
+                </div>
               </div>
-            </div>
+            {/if}
           </div>
         {:else}
           <div class="space-y-3">

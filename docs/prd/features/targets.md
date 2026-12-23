@@ -3,7 +3,7 @@
 **Tujuan:** satu project bisa punya beberapa tempat deploy, masing-masing dengan server, branch, folder, dan env sendiri.
 **Kode:** `internal/api/targets.go`, `internal/db/targets.go`, `internal/db/env_vars.go`, `prepareEnvFile` di `internal/runner/manager.go`, `web/src/pages/Targets.svelte`, `web/src/pages/EnvEditor.svelte`
 
-> **Batasan saat ini:** deploy, webhook, rollback, log, dan aksi container hanya menyentuh target utama. Target lain sudah bisa disimpan, tetapi baru di-deploy pada [tahap 5b](deployment-pipeline.md#tahapan-1).
+> **Batasan saat ini:** deploy, webhook, rollback, log, dan aksi container hanya menyentuh target utama. Target lain sudah bisa disimpan, tetapi baru di-deploy pada [tahap 5b-2](deployment-pipeline.md#tahapan-1).
 
 ## Endpoint
 

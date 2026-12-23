@@ -568,7 +568,7 @@ func (m *mockRunnerExecutor) ListContainers(_ context.Context, _ string) ([]dock
 	return []docker.ContainerInfo{{ID: "c1", ShortID: "c1", Name: "web-1", Service: "web", State: "running"}}, nil
 }
 
-func (m *mockRunnerExecutor) ComposePull(_ context.Context, _ *db.Project, _ []string, onLine func(string)) error {
+func (m *mockRunnerExecutor) ComposePull(_ context.Context, _ *db.Project, _ *docker.RegistryAuth, _ []string, onLine func(string)) error {
 	if onLine != nil {
 		onLine("mock pull done")
 	}

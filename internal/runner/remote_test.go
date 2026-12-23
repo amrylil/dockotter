@@ -41,6 +41,11 @@ type workerExec struct {
 	upCalls   int
 	lastToken string
 	crashed   bool // containers exit with an error after compose up
+
+	logins     []docker.RegistryAuth
+	loginErr   error
+	pulledWith *docker.RegistryAuth
+	pullEnv    []string
 }
 
 func (w *workerExec) path(workDir string) string { return filepath.Join(w.root, workDir) }

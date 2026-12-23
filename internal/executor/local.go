@@ -3,6 +3,7 @@ package executor
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/amrylil/dockpilot/internal/db"
 	"github.com/amrylil/dockpilot/internal/docker"
@@ -57,8 +58,18 @@ func (l *LocalExecutor) ComposeBuild(ctx context.Context, project *db.Project, e
 	return docker.ComposeBuild(ctx, composeSpecFromProject(project, extraEnv), onLine)
 }
 
-func (l *LocalExecutor) ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
-	return docker.ComposePull(ctx, composeSpecFromProject(project, extraEnv), onLine)
+func (l *LocalExecutor) RegistryLogin(ctx context.Context, auth docker.RegistryAuth) error {
+	return docker.WithRegistryLogin(ctx, auth, func(string) error { return nil })
+}
+
+func (l *LocalExecutor) ComposePull(ctx context.Context, project *db.Project, auth *docker.RegistryAuth, extraEnv []string, onLine func(line string)) error {
+	if auth == nil {
+		return docker.ComposePull(ctx, composeSpecFromProject(project, extraEnv), onLine)
+	}
+	return docker.WithRegistryLogin(ctx, *auth, func(dockerConfigDir string) error {
+		env := append(slices.Clone(extraEnv), "DOCKER_CONFIG="+dockerConfigDir)
+		return docker.ComposePull(ctx, composeSpecFromProject(project, env), onLine)
+	})
 }
 
 func (l *LocalExecutor) ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error {

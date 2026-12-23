@@ -20,7 +20,7 @@ Tidak ada.
 
 ## Direncanakan
 
-- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4 dan 5a ([target](../prd/features/targets.md)) selesai, belum dirilis. Berikutnya 5b: build sekali, push ke registry privat, lalu deploy ke semua target.
+- [ ] Pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Tahap 1–4, 5a ([target](../prd/features/targets.md)), dan 5b-1 ([registry](../prd/features/registries.md)) selesai, belum dirilis. Berikutnya 5b-2: build sekali, push ke registry, lalu deploy paralel ke semua target.
 
 ## Bug dan celah terbuka
 
@@ -28,7 +28,6 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ### Prioritas sedang
 
-- [ ] **Mode `pull` di node remote tidak login ke registry privat.** (`internal/runner/mode_pull.go`)
 - [ ] **Rollback mode `pull` bisa memakai tag yang salah.** Deploy tanpa `image_tag` mencatat `image_ref` utuh (misalnya `ghcr.io/org/app:latest`), lalu rollback memakainya sebagai `IMAGE_TAG`. (`internal/runner/mode_pull.go`, `rollback.go`)
 - [ ] **Chunk upload yang ditinggalkan tidak pernah dibersihkan** dari `data/uploads/chunks/`. (`internal/api/upload.go`)
 - [ ] **Alasan gagal tes provider tidak tampil di UI.** Backend mengirim `message` tanpa `error` **[terbukti]**, sedangkan `apiFetch` membaca `error`, jadi yang muncul hanya "Request failed with status 502". (`internal/api/domains.go`, `web/src/lib/api.ts`)

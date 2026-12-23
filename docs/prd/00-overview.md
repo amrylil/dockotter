@@ -50,6 +50,7 @@ Login → Buat project → Isi env var → Deploy → Pantau log → Pasang doma
 | Project, aksi stack, directory picker | [project-management.md](features/project-management.md) |
 | Env var terenkripsi | [env-vault.md](features/env-vault.md) |
 | Deploy target dan env per server | [targets.md](features/targets.md) |
+| Registry image | [registries.md](features/registries.md) |
 | Deploy dan rollback | [deployment.md](features/deployment.md) |
 | Webhook GitHub dan GitLab | [webhooks.md](features/webhooks.md) |
 | Streaming log | [log-streaming.md](features/log-streaming.md) |

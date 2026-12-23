@@ -78,6 +78,12 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 		r.Delete("/api/nodes/{id}", s.handleDeleteNode)
 		r.Get("/api/nodes/{id}/metrics", s.handleNodeMetrics)
 
+		r.Get("/api/registries", s.handleListRegistries)
+		r.Post("/api/registries", s.handleCreateRegistry)
+		r.Put("/api/registries/{id}", s.handleUpdateRegistry)
+		r.Delete("/api/registries/{id}", s.handleDeleteRegistry)
+		r.Post("/api/registries/{id}/test", s.handleTestRegistry)
+
 		r.Get("/api/domains/providers", s.handleListDomainProviders)
 		r.Put("/api/domains/providers/{provider}", s.handleSaveDomainProvider)
 		r.Post("/api/domains/providers/{provider}/test", s.handleTestDomainProvider)

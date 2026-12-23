@@ -2,6 +2,7 @@
   import { api } from '../lib/api';
   import { slugify } from '../lib/format';
   import { router } from '../lib/router.svelte';
+  import RegistrySelect from '../components/RegistrySelect.svelte';
   import DirectoryPickerModal from '../components/DirectoryPickerModal.svelte';
   import type { DeployMode, LogParserType, NodeInfo, ProjectPayload } from '../lib/types';
 
@@ -20,6 +21,8 @@
   let gitBranch = $state('main');
   let gitToken = $state('');
 
+  let registryId = $state(0);
+  let registryHost = $state('');
   let registryUrl = $state('');
   let registryUser = $state('');
   let registryPass = $state('');
@@ -65,6 +68,7 @@
       git_repo_url: gitRepoUrl.trim() || undefined,
       git_branch: gitBranch.trim() || 'main',
       git_token: gitToken || undefined,
+      registry_id: registryId,
       registry_url: registryUrl.trim() || undefined,
       registry_user: registryUser.trim() || undefined,
       registry_pass: registryPass || undefined,
@@ -245,29 +249,32 @@
         </div>
       {:else if deployMode === 'pull'}
         <div class="space-y-4">
+          <RegistrySelect bind:value={registryId} bind:host={registryHost} class={inputCls} />
           <label class="block space-y-1.5">
             <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Image reference</span>
             <input
               type="text"
               bind:value={imageRef}
-              placeholder="ghcr.io/org/app:latest"
+              placeholder={`${registryHost || 'ghcr.io'}/org/app`}
               class="{inputCls} font-mono"
             />
           </label>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <label class="block space-y-1.5">
-              <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry URL</span>
-              <input type="text" bind:value={registryUrl} placeholder="ghcr.io" class="{inputCls} font-mono" />
-            </label>
-            <label class="block space-y-1.5">
-              <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry user</span>
-              <input type="text" bind:value={registryUser} placeholder="username" class={inputCls} />
-            </label>
-            <label class="block space-y-1.5">
-              <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry password</span>
-              <input type="password" bind:value={registryPass} placeholder="token or password" class={inputCls} />
-            </label>
-          </div>
+          {#if registryId === 0}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label class="block space-y-1.5">
+                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry URL</span>
+                <input type="text" bind:value={registryUrl} placeholder="ghcr.io" class="{inputCls} font-mono" />
+              </label>
+              <label class="block space-y-1.5">
+                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry user</span>
+                <input type="text" bind:value={registryUser} placeholder="username" class={inputCls} />
+              </label>
+              <label class="block space-y-1.5">
+                <span class="block text-[13px] font-medium text-[var(--ink-primary)]">Registry password</span>
+                <input type="password" bind:value={registryPass} placeholder="token or password" class={inputCls} />
+              </label>
+            </div>
+          {/if}
         </div>
       {:else}
         <div class="space-y-3">

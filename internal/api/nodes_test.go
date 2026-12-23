@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -44,7 +45,13 @@ func (s *stubRemoteHostExec) WriteEnvFile(_ context.Context, dir string, _ []doc
 func (s *stubRemoteHostExec) ComposeBuild(context.Context, *db.Project, []string, func(string)) error {
 	return nil
 }
-func (s *stubRemoteHostExec) ComposePull(context.Context, *db.Project, []string, func(string)) error {
+func (s *stubRemoteHostExec) RegistryLogin(_ context.Context, auth docker.RegistryAuth) error {
+	if auth.Password != "good" {
+		return errors.New("unauthorized")
+	}
+	return nil
+}
+func (s *stubRemoteHostExec) ComposePull(context.Context, *db.Project, *docker.RegistryAuth, []string, func(string)) error {
 	return nil
 }
 func (s *stubRemoteHostExec) ComposeUp(context.Context, *db.Project, bool, []string, func(string)) error {

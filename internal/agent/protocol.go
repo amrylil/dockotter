@@ -32,6 +32,7 @@ const (
 	MethodProjectAction       = "ProjectAction"
 	MethodWriteEnvFile        = "WriteEnvFile"
 	MethodComposeBuild        = "ComposeBuild"
+	MethodRegistryLogin       = "RegistryLogin"
 	MethodComposePull         = "ComposePull"
 	MethodComposeUp           = "ComposeUp"
 	MethodLoadImage           = "LoadImage"
@@ -92,8 +93,10 @@ type ComposeBuildParams struct {
 
 // ComposePullParams carries arguments for MethodComposePull.
 type ComposePullParams struct {
-	Project  *db.Project `json:"project"`
-	ExtraEnv []string    `json:"extra_env,omitempty"`
+	Project *db.Project `json:"project"`
+	// Auth is ignored by agents without MethodRegistryLogin, so callers log in first.
+	Auth     *docker.RegistryAuth `json:"auth,omitempty"`
+	ExtraEnv []string             `json:"extra_env,omitempty"`
 }
 
 // ComposeUpParams carries arguments for MethodComposeUp.

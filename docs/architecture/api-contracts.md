@@ -48,9 +48,10 @@ Pesan ditulis dalam bahasa Inggris dan huruf kecil. Tidak ada kode error khusus;
 | Aksi project gagal | `output`: baris output Compose |
 | `upload-image/.../complete` | `missing_chunks` |
 
-Dua kasus menyimpang dari pola umum:
+Tiga kasus menyimpang dari pola umum:
 
 - `POST /api/domains/providers/{provider}/test` yang gagal mengembalikan 502 dengan `{"ok": false, "message": "..."}`, tanpa field `error`.
+- `POST /api/registries/{id}/test` mengembalikan 200 walaupun login ditolak; hasilnya ada di `results[].ok` dan `results[].error`.
 - Membuat, mengubah, atau menyinkronkan domain bisa mengembalikan 2xx dengan `sync_error`.
 
 ## Status code
@@ -58,13 +59,13 @@ Dua kasus menyimpang dari pola umum:
 | Kode | Arti |
 | --- | --- |
 | 200 | Berhasil |
-| 201 | Dibuat (project, target, node, domain, folder, sesi upload) |
+| 201 | Dibuat (project, target, registry, node, domain, folder, sesi upload) |
 | 202 | Deployment masuk antrean |
 | 400 | Input tidak valid |
 | 401 | Belum login, session habis, atau signature/token salah |
 | 403 | Folder tidak bisa dibaca |
 | 404 | Tidak ditemukan |
-| 409 | Konflik: nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, atau node masih dipakai |
+| 409 | Konflik: nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, atau node/registry masih dipakai |
 | 426 | Versi MAJOR agent tidak cocok |
 | 429 | Terlalu banyak percobaan login; lihat `Retry-After` |
 | 500 | Kesalahan internal |

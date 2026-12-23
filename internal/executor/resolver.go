@@ -57,8 +57,12 @@ func (r *Resolver) ComposeBuild(ctx context.Context, project *db.Project, extraE
 	return r.local.ComposeBuild(ctx, project, extraEnv, onLine)
 }
 
-func (r *Resolver) ComposePull(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
-	return r.local.ComposePull(ctx, project, extraEnv, onLine)
+func (r *Resolver) RegistryLogin(ctx context.Context, auth docker.RegistryAuth) error {
+	return r.local.RegistryLogin(ctx, auth)
+}
+
+func (r *Resolver) ComposePull(ctx context.Context, project *db.Project, auth *docker.RegistryAuth, extraEnv []string, onLine func(line string)) error {
+	return r.local.ComposePull(ctx, project, auth, extraEnv, onLine)
 }
 
 func (r *Resolver) ComposeUp(ctx context.Context, project *db.Project, noBuild bool, extraEnv []string, onLine func(line string)) error {

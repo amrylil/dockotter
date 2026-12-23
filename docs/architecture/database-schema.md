@@ -8,6 +8,7 @@ SQLite, satu file di `PANEL_DB_PATH`. Sumber kebenaran: `internal/db/migrations/
 users 1──n sessions            (CASCADE)
 nodes 1──n projects            (tanpa cascade; node terpakai tidak bisa dihapus)
 projects 1──n env_vars         (CASCADE)
+registries 1──n projects       (tanpa cascade; registry terpakai tidak bisa dihapus)
 projects 1──n targets          (CASCADE)
 nodes 1──n targets             (tanpa cascade; node terpakai tidak bisa dihapus)
 targets 1──n target_env_vars   (CASCADE)
@@ -30,6 +31,7 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `nodes` | `name` unik, `is_local`, `agent_token_hash`, `status`, `last_seen_at` | `id=1` adalah node lokal, dibuat saat startup |
 | `projects` | `name` dan `slug` unik, `deploy_mode`, `work_dir`, `node_id`, `status` | Lihat kolom sensitif di bawah |
 | `env_vars` | unik (`project_id`, `key`), `value_enc`, `is_secret` | Selalu terenkripsi |
+| `registries` | `name` unik, `host`, `push_user`, `push_token_enc`, `pull_user`, `pull_token_enc` | `projects.registry_id` NULL berarti login ada di project |
 | `targets` | unik (`project_id`, `name`), (`node_id`, `compose_name`), (`project_id`, `node_id`, `work_dir`); `branch`, `is_primary` | Satu target utama per project, disinkronkan dari `projects` oleh `syncPrimaryTarget` |
 | `target_env_vars` | PK (`target_id`, `key`), `value_enc`, `is_secret` | Menimpa `env_vars`; selalu terenkripsi |
 | `releases` | `project_id`, `trigger_type` | Satu push atau satu klik deploy |
@@ -54,13 +56,13 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 
 ## Kolom sensitif
 
-- Terenkripsi AES-256-GCM: `git_token_enc`, `registry_pass_enc`, `value_enc`, `config_json_enc`.
+- Terenkripsi AES-256-GCM: `git_token_enc`, `registry_pass_enc`, `push_token_enc`, `pull_token_enc`, `value_enc`, `config_json_enc`.
 - Hash: `password_hash`, `token_hash`, `agent_token_hash`.
 - **Plaintext:** `projects.webhook_secret`. Perlakukan file database sebagai rahasia.
 
 ## Index
 
-`sessions(token_hash)`, `sessions(expires_at)`, `env_vars(project_id)`, `deployments(project_id)`, `deployments(target_id)`, `deployments(release_id)`, `releases(project_id)`, `targets(project_id)` khusus target utama, `domains(project_id)`, ditambah index otomatis dari UNIQUE.
+`sessions(token_hash)`, `sessions(expires_at)`, `env_vars(project_id)`, `deployments(project_id)`, `deployments(target_id)`, `deployments(release_id)`, `releases(project_id)`, `projects(registry_id)`, `targets(project_id)` khusus target utama, `domains(project_id)`, ditambah index otomatis dari UNIQUE.
 
 Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom yang sering dicari.
 
@@ -74,7 +76,7 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 
 ## Aturan migrasi
 
-1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `005`).
+1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `006`).
 2. Jangan mengubah file yang sudah dirilis. Nama file tercatat di `schema_migrations`, jadi perubahan tidak akan dijalankan ulang di instalasi lama.
 3. Migrasi berjalan otomatis saat startup, satu transaksi per file, urut nama file. Tidak ada migrasi turun.
 4. Kolom baru harus punya default atau boleh NULL, supaya data lama tetap valid.

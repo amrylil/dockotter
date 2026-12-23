@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Registries page: save GHCR, Docker Hub, or any HTTPS registry once, test its logins from any node, and select it in `pull` projects. Push and pull logins are separate, and the push login never leaves the panel. Adds the `registries` table.
 - Deployment targets: a project can list several servers, each with its own branch, folder, Compose name, and environment values that override the shared ones. **Deployments still reach only the primary target;** deploying to the others comes later. Existing projects get one primary target and keep their slug, folder, and webhook. Adds the `targets`, `target_env_vars`, and `releases` tables.
 - Deployment pipeline: each deployment records its steps with status, duration, and error, shown live above the build log and returned as `steps` by the deployment API. Adds the `deployment_steps` table; earlier deployments have no steps.
 - Deployment matrix on the project page: the deployment history shows the result and duration of every step per deployment.
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `build` deployments on a remote node now need `git` and repository access on the worker, and fail if the workspace cannot be fast-forwarded. A workspace without a git repository is still built as is when `git_repo_url` is empty.
 
 ### Fixed
+- `pull` deployments on a remote node now log in to the registry. If a worker refuses the login stored on a project, the deployment continues with the logins already on that worker, as before.
 - `build` deployments on a remote node now fetch the latest code and record the commit. Previously they, and webhooks, rebuilt whatever was already on the worker.
 - Rollback on a remote node now restores the selected version in `build` and `upload` mode. Previously it reported success without restoring anything. Remote `upload` deployments made before this release have no snapshot and are refused as rollback targets.
 - `upload` deployments on a remote node now re-tag the loaded image to `image_ref`.
