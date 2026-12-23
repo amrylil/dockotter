@@ -59,5 +59,6 @@ Semua pemicu deploy membalas `deployments` (semua yang dimulai) dan `deployment`
 
 - Per target lewat `POST /api/projects/{id}/rollback` dengan `deployment_id`, atau seluruh rilis. Image tidak di-build ulang.
 - Image versi lama harus masih ada di registry.
+- Pada mode `pull`, target yang deployment-nya tidak mencatat `image_tag` tidak dihitung di `rollback_count` dan tidak diubah.
 
 **Test:** `internal/runner/release_test.go`, `TestReleasesAPI`, `TestExport`, `TestBuildImageKeepsValuesOutOfImage`, `TestPickBuildService`, `TestStackSentToAgentHoldsNoSecrets`

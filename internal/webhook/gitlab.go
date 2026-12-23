@@ -12,6 +12,8 @@ type GitLabPushInfo struct {
 	Ref           string
 	CommitHash    string
 	CommitMessage string
+	// ImageTag is not part of GitLab's payload; a pipeline that builds the image adds it.
+	ImageTag string
 }
 
 // VerifyGitLabToken validates X-Gitlab-Token against secret in constant time.
@@ -26,6 +28,7 @@ type gitlabPushPayload struct {
 	Ref         string `json:"ref"`
 	CheckoutSHA string `json:"checkout_sha"`
 	After       string `json:"after"`
+	ImageTag    string `json:"image_tag"`
 	Commits     []struct {
 		ID      string `json:"id"`
 		Message string `json:"message"`
@@ -42,6 +45,7 @@ func ParseGitLabPush(body []byte) (*GitLabPushInfo, error) {
 	info := &GitLabPushInfo{
 		Ref:        strings.TrimSpace(payload.Ref),
 		CommitHash: strings.TrimSpace(payload.CheckoutSHA),
+		ImageTag:   strings.TrimSpace(payload.ImageTag),
 	}
 	if info.CommitHash == "" {
 		info.CommitHash = strings.TrimSpace(payload.After)

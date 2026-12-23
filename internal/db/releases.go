@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -18,6 +20,11 @@ const (
 	// KindMigrate rows run a target's database migration on request, without deploying.
 	KindMigrate = "migrate"
 )
+
+var imageTagPattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
+
+// ValidImageTag reports whether tag can follow the colon of an image reference.
+func ValidImageTag(tag string) bool { return imageTagPattern.MatchString(tag) }
 
 // Release is one push or deploy click. It groups the deployments it started.
 type Release struct {
@@ -304,4 +311,14 @@ func (r *Release) Succeeded() []Deployment {
 		succeeded = append(succeeded, d)
 	}
 	return succeeded
+}
+
+// Restorable returns the deployments of Succeeded that a rollback can bring back in the project's
+// current deploy mode. In pull mode, that takes the image or tag that was deployed.
+func (r *Release) Restorable(deployMode string) []Deployment {
+	succeeded := r.Succeeded()
+	if deployMode != "pull" || r.Image != "" {
+		return succeeded
+	}
+	return slices.DeleteFunc(succeeded, func(d Deployment) bool { return !ValidImageTag(d.ImageTag) })
 }

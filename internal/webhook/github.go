@@ -14,6 +14,8 @@ type GitHubPushInfo struct {
 	Ref           string
 	CommitHash    string
 	CommitMessage string
+	// ImageTag is not part of GitHub's payload; a workflow that builds the image adds it.
+	ImageTag string
 }
 
 // VerifyGitHubSignature validates X-Hub-Signature-256 (`sha256=<hex>`) in constant time.
@@ -41,6 +43,7 @@ func VerifyGitHubSignature(secret string, body []byte, signatureHeader string) b
 type githubPushPayload struct {
 	Ref        string `json:"ref"`
 	After      string `json:"after"`
+	ImageTag   string `json:"image_tag"`
 	HeadCommit *struct {
 		ID      string `json:"id"`
 		Message string `json:"message"`
@@ -56,6 +59,7 @@ func ParseGitHubPush(body []byte) (*GitHubPushInfo, error) {
 	info := &GitHubPushInfo{
 		Ref:        strings.TrimSpace(payload.Ref),
 		CommitHash: strings.TrimSpace(payload.After),
+		ImageTag:   strings.TrimSpace(payload.ImageTag),
 	}
 	if payload.HeadCommit != nil {
 		if payload.HeadCommit.ID != "" {

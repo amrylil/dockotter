@@ -15,7 +15,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Sedang dikerjakan
 
-Tidak ada.
+Selesai, menunggu rilis v2.3.0-rc2: [webhook dari workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) dengan `image_tag` dan endpoint `status`, serta perbaikan rollback mode `pull`. Contoh workflow-nya belum pernah berjalan di GitHub Actions.
 
 ## Direncanakan
 
@@ -27,7 +27,6 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ### Prioritas sedang
 
-- [ ] **Rollback mode `pull` bisa memakai tag yang salah.** Deploy tanpa `image_tag` mencatat `image_ref` utuh (misalnya `ghcr.io/org/app:latest`), lalu rollback memakainya sebagai `IMAGE_TAG`. (`internal/runner/mode_pull.go`, `rollback.go`)
 - [ ] **Chunk upload yang ditinggalkan tidak pernah dibersihkan** dari `data/uploads/chunks/`. (`internal/api/upload.go`)
 - [ ] **Alasan gagal tes provider tidak tampil di UI.** Backend mengirim `message` tanpa `error` **[terbukti]**, sedangkan `apiFetch` membaca `error`, jadi yang muncul hanya "Request failed with status 502". (`internal/api/domains.go`, `web/src/lib/api.ts`)
 - [ ] **Hapus project meninggalkan container, image snapshot, folder `data/builds/project-<id>`, dan file log** tanpa peringatan dari API. (`internal/api/projects.go`)

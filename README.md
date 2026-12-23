@@ -233,6 +233,8 @@ Di **Settings → Webhooks**, salin URL dan secret ke pengaturan webhook repo:
 * **GitHub:** content type `application/json`, event `push`.
 * **GitLab:** isi secret sebagai *secret token*, trigger *push events*.
 
+Kalau image di-build GitHub Actions, lewati langkah ini dan ikuti [Deploy dari GitHub Actions](#deploy-dari-github-actions).
+
 ### 9. Pasang domain dengan Cloudflare Tunnel (opsional)
 1. Buat **satu tunnel untuk setiap server**, dan jalankan `cloudflared` di server itu. Perintahnya ada di [Tunnel per target](docs/prd/features/domains-ssl.md#tunnel-per-target).
 2. Di **Domains & SSL → Provider settings**, isi API token, account ID, serta tunnel dan zona milik panel.
@@ -243,6 +245,17 @@ Semua tunnel harus berada di satu account Cloudflare.
 
 ### 10. Coba deploy
 Push ke `staging` dulu, atau klik **Deploy now**. Hasil setiap server tampil di **Deployment history**. Server yang gagal tidak menghentikan server lain; setelah diperbaiki, klik **Retry failed**.
+
+### Deploy dari GitHub Actions
+*Tersedia mulai v2.3.0-rc2.* Pakai cara ini jika workflow GitHub yang menjalankan test dan mem-build image. Dockotter hanya men-deploy hasilnya, dan workflow ikut merah kalau ada server yang gagal.
+
+1. Buat project dengan mode **`pull`**, bukan `build`. Isi **Registry** dan **Image reference** seperti di langkah 5.
+2. Di file Compose setiap server, pakai `image: ghcr.io/org/app:${IMAGE_TAG:-main}`.
+3. Salin [contoh workflow](docs/examples/github-actions-deploy.yml) ke `.github/workflows/deploy.yml` di repo aplikasi, lalu ganti `org/app`.
+4. Di repo itu, buka **Settings → Secrets and variables → Actions** dan tambahkan `DOCKOTTER_WEBHOOK_URL` serta `DOCKOTTER_WEBHOOK_SECRET`. Isinya ada di **Settings → Webhooks** project di Dockotter.
+5. **Jangan pasang webhook di pengaturan repo.** Nanti deploy berjalan sebelum image selesai.
+
+Setiap deployment memakai hash commit sebagai tag, jadi versi mana pun bisa di-rollback selama image-nya masih ada di registry.
 
 ### Batasan
 * Log container serta tombol start, stop, dan restart hanya berlaku untuk target utama.
@@ -340,6 +353,7 @@ Cek metadata build pada binary hasil compile:
 * `POST /api/auth/logout` — Menghapus session di DB dan menghapus cookie.
 * `POST /api/webhooks/github/{slug}` — Receiver webhook GitHub (verifikasi HMAC-SHA256 `X-Hub-Signature-256`; men-deploy semua target di branch itu).
 * `POST /api/webhooks/gitlab/{slug}` — Receiver webhook GitLab (verifikasi `X-Gitlab-Token`; men-deploy semua target di branch itu).
+* `POST /api/webhooks/github/{slug}/status` & `POST /api/webhooks/gitlab/{slug}/status` — Hasil satu rilis untuk workflow CI, dengan verifikasi yang sama.
 
 ### Authenticated (membutuhkan cookie `dockpilot_session`)
 * `GET /api/auth/me` — Profil user yang sedang login.

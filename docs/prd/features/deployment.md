@@ -52,11 +52,17 @@ pending → running → success | failed
 - `complete` menolak jika ada chunk yang kurang atau ukuran total tidak cocok.
 - Sesi upload ada di memori, jadi hilang jika panel restart.
 
+## Tag image pada mode `pull`
+
+- `image_tag` hanya untuk mode `pull`, dan harus berupa tag saja (`v1.2.0`, hash commit), bukan referensi image utuh.
+- Deployment dengan `image_tag` gagal sebelum `up` jika tidak ada image di file Compose yang memakai tag itu. Tanpa pemeriksaan ini, versi lama tetap berjalan tetapi dilaporkan sukses. Jika daftar image tidak bisa dibaca, misalnya karena agent versi lama, pemeriksaan dilewati dengan peringatan di log.
+- Tanpa `image_tag`, tag mengikuti file Compose.
+
 ## Rollback
 
 - Tujuannya harus deployment `success` milik project yang sama, dan dijalankan di target tempat deployment itu berjalan. `image_tag` tanpa `deployment_id` berlaku untuk target utama.
 - Deployment dari build di panel: tarik lagi image-nya dari registry berdasarkan digest.
-- `pull`: deploy ulang dengan `IMAGE_TAG` target.
+- `pull`: deploy ulang dengan `IMAGE_TAG` yang tercatat di deployment tujuan. Deployment tanpa `image_tag` tidak mencatat versinya, jadi rollback ke sana ditolak dengan 400 dan tombolnya nonaktif; pakai `image_tag` eksplisit.
 - `upload`: tag ulang snapshot; gagal jika image sudah dihapus atau image yang dipakai file Compose tidak bisa ditentukan.
 - `build`: pakai snapshot jika ada; jika tidak, checkout commit target dan build ulang.
 - Database tidak ikut dikembalikan.
@@ -77,4 +83,4 @@ pending → running → success | failed
 - Kegagalan langkah mana pun menghasilkan status `failed`, dengan penyebabnya di log.
 - Tarball sementara selalu terhapus setelah job selesai atau dibatalkan.
 
-**Test:** `TestStartupRecovery`, `TestPerProjectLockingParallelismAndPullRollback`, `TestBuildModeAndRollbackIntegration`, `TestUploadModeAndRollbackIntegration`, `TestRemote*` (`internal/runner/remote_test.go`), `TestUploadSingleAndChunkedAPI`
+**Test:** `TestStartupRecovery`, `TestPerProjectLockingParallelismAndPullRollback`, `TestPullRollbackNeedsRecordedTag`, `TestPullModeFailsWhenComposeFileIgnoresTag`, `TestBuildModeAndRollbackIntegration`, `TestUploadModeAndRollbackIntegration`, `TestRemote*` (`internal/runner/remote_test.go`), `TestUploadSingleAndChunkedAPI`

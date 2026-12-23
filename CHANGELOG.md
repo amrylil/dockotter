@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `install.sh` asks how the panel will be opened: without a domain, through Cloudflare Tunnel, through Caddy with automatic HTTPS, or behind an existing Nginx or Apache, for which it writes a config file to install. Run it again to change the choice; the database, password, and master key are kept. Environment variables replace the questions in scripts.
+- Deploy images built by GitHub Actions or GitLab CI: webhooks accept an `image_tag` for `pull` projects, so each commit is recorded and can be rolled back to, and `POST /api/webhooks/{github,gitlab}/{slug}/status` tells the workflow whether every server succeeded. See `docs/examples/github-actions-deploy.yml`.
 - Optional `caddy` service and `PANEL_HOST_PORT` in `docker-compose.yml`. The installer offers another port when 8080 is taken.
 
 ### Changed
+- `pull` deployments with an image tag fail if the Compose file does not use `IMAGE_TAG`. Previously they reported success while the old version kept running.
+- `image_tag` must be a plain tag and is refused for projects that do not use `pull` mode, where it had no effect.
 - `docker-compose.yml` passes the Cloudflare Tunnel token as an environment variable instead of a command argument. Setting `COMPOSE_PROFILES=tunnel` in `.env` replaces `--profile tunnel`, which still works.
 
 ### Fixed
+- Rolling back a `pull` project to a deployment made without an image tag no longer uses the whole image reference as `IMAGE_TAG`, which broke the image name or kept the current version. Such deployments never recorded their version, so the rollback is now refused.
 - A failed `install.sh`, for example with a version that does not exist, no longer leaves a half-finished installation with that version saved.
 - Prerelease images are published with the `v` prefix, as documented. `v2.3.0-rc1` was published as `2.3.0-rc1`.
 

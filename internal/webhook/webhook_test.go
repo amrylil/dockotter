@@ -82,3 +82,15 @@ func TestParsePushPayloads(t *testing.T) {
 		t.Fatalf("unexpected GitLab push info: %+v", glInfo)
 	}
 }
+
+func TestParseImageTag(t *testing.T) {
+	body := []byte(`{"ref":"refs/heads/main","image_tag":" abc123 "}`)
+	gh, err := ParseGitHubPush(body)
+	if err != nil || gh.ImageTag != "abc123" {
+		t.Errorf("github = %+v, %v", gh, err)
+	}
+	gl, err := ParseGitLabPush(body)
+	if err != nil || gl.ImageTag != "abc123" {
+		t.Errorf("gitlab = %+v, %v", gl, err)
+	}
+}

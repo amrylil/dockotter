@@ -22,12 +22,10 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 	}
 
 	overrides := make(map[string]string)
-	resolvedTag := strings.TrimSpace(imageTag)
-	if resolvedTag != "" {
-		overrides["IMAGE_TAG"] = resolvedTag
-		extraEnv = append(extraEnv, "IMAGE_TAG="+resolvedTag)
-	} else {
-		resolvedTag = strings.TrimSpace(project.ImageRef)
+	imageTag = strings.TrimSpace(imageTag)
+	if imageTag != "" {
+		overrides["IMAGE_TAG"] = imageTag
+		extraEnv = append(extraEnv, "IMAGE_TAG="+imageTag)
 	}
 
 	steps.begin(stepEnv)
@@ -36,15 +34,45 @@ func (m *Manager) runPull(ctx context.Context, project *db.Project, dep *db.Depl
 	}
 
 	steps.begin(stepPull)
+	if imageTag != "" {
+		if err := checkTagIsUsed(ctx, exec, project, imageTag, log); err != nil {
+			return err
+		}
+	}
 	log.Log("Running docker compose pull")
 	if err := exec.ComposePull(ctx, project, auth, extraEnv, log.Log); err != nil {
 		return fmt.Errorf("docker compose pull: %w", err)
 	}
 
-	if resolvedTag != "" {
-		_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", resolvedTag)
+	if imageTag != "" {
+		_ = db.UpdateDeploymentMetadata(ctx, m.db, dep.ID, "", "", imageTag)
 	}
 	return m.upAndVerify(ctx, exec, project, true, extraEnv, steps, log)
+}
+
+// checkTagIsUsed fails if the Compose file ignores IMAGE_TAG. Starting the stack anyway would report
+// success for a version that is not running.
+func checkTagIsUsed(ctx context.Context, exec executor.Executor, project *db.Project, imageTag string, log *DeploymentLogger) error {
+	images, err := exec.ListComposeImages(ctx, project)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// Compose itself reports a broken file in the next command.
+		log.Logf("Warning: cannot check that the Compose file uses IMAGE_TAG: %v", err)
+		return nil
+	}
+	for _, ref := range images {
+		if _, tag := docker.SplitImageRef(ref); strings.Contains(tag, imageTag) {
+			return nil
+		}
+	}
+	repository, _ := docker.SplitImageRef(project.ImageRef)
+	if repository == "" {
+		repository = "<image>"
+	}
+	return fmt.Errorf("%s in %s does not use the requested tag %s; set image: %s:${IMAGE_TAG:-latest} on its service",
+		project.ComposeFile, project.WorkDir, imageTag, repository)
 }
 
 // registryLogin runs the registry_login step and returns the login to pull with, or nil to pull without one.

@@ -62,6 +62,11 @@
     router.navigate(logPath(d));
   }
 
+  /** Pull mode redeploys an image tag, so a version without a recorded one cannot be brought back. */
+  function versionUnknown(d: Deployment, release: Release): boolean {
+    return d.deploy_mode === 'pull' && !release.image && !/^\w[\w.-]{0,127}$/.test(d.image_tag ?? '');
+  }
+
   const buttonCls =
     'rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50 transition-colors duration-150';
   const warnButtonCls =
@@ -126,10 +131,18 @@
   </td>
 {/snippet}
 
-{#snippet rowActions(d: Deployment)}
+{#snippet rowActions(d: Deployment, release: Release)}
   <a href={logPath(d)} onclick={(e) => openLog(e, d)} aria-label="Log of deployment #{d.id}" class={buttonCls}>Log</a>
   {#if d.status === 'success' && d.kind === 'deploy' && d.target_id}
-    <button type="button" disabled={busy} onclick={() => onRollback(d)} aria-label="Roll back to deployment #{d.id}" class={warnButtonCls}>
+    {@const unknown = versionUnknown(d, release)}
+    <button
+      type="button"
+      disabled={busy || unknown}
+      title={unknown ? 'This deployment did not record an image tag, so its version is unknown' : undefined}
+      onclick={() => onRollback(d)}
+      aria-label="Roll back to deployment #{d.id}"
+      class={warnButtonCls}
+    >
       Rollback
     </button>
   {/if}
@@ -169,7 +182,7 @@
             {@render progress(d, release)}
             <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
               {@render retryButton(release)}
-              {@render rowActions(d)}
+              {@render rowActions(d, release)}
             </td>
           </tr>
         {:else}
@@ -204,7 +217,7 @@
                 </div>
               </td>
               {@render progress(d, release)}
-              <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">{@render rowActions(d)}</td>
+              <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">{@render rowActions(d, release)}</td>
             </tr>
           {/each}
         {/if}

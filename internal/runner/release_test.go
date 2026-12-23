@@ -27,6 +27,9 @@ const (
 	pullSecret = "pull-secret"
 )
 
+// composeTag is how a Compose file takes the version from .env.
+const composeTag = "${IMAGE_TAG:-latest}"
+
 // fakeRegistry holds pushed images: pinned reference -> VERSION they were built from.
 type fakeRegistry struct {
 	mu     sync.Mutex
@@ -43,7 +46,7 @@ type siteExec struct {
 	buildErr error
 	builds   int
 	buildEnv map[string]string
-	compose  []string          // images used by the Compose file
+	compose  []string          // images used by the Compose file, which may contain composeTag
 	images   map[string]string // local ref -> version
 	running  string
 	pulled   []string
@@ -110,7 +113,15 @@ func (s *siteExec) ListComposeImages(context.Context, *db.Project) ([]string, er
 		return nil, err
 	}
 	defer unlock()
-	return s.compose, nil
+	tag := s.env["IMAGE_TAG"]
+	if tag == "" {
+		tag = "latest"
+	}
+	images := make([]string, len(s.compose))
+	for i, ref := range s.compose {
+		images[i] = strings.ReplaceAll(ref, composeTag, tag)
+	}
+	return images, nil
 }
 
 func (s *siteExec) PullImage(_ context.Context, ref string, auth *docker.RegistryAuth, _ func(string)) error {
@@ -246,7 +257,11 @@ func newShop(t *testing.T, project db.Project, names ...string) *shop {
 	}
 	reg := &fakeRegistry{images: map[string]string{}}
 	newSite := func() *siteExec {
-		return &siteExec{reg: reg, images: map[string]string{}, stacks: map[string]string{}, compose: []string{"postgres:17", shopImage + ":latest"}}
+		image := shopImage + ":latest"
+		if project.DeployMode == "pull" {
+			image = shopImage + ":" + composeTag
+		}
+		return &siteExec{reg: reg, images: map[string]string{}, stacks: map[string]string{}, compose: []string{"postgres:17", image}}
 	}
 	s := &shop{db: database, cfg: cfg, commit: commit, panel: newSite(), sites: map[string]*siteExec{}, targets: map[string]int64{}}
 
@@ -601,6 +616,91 @@ func TestPullModeReachesEveryTargetAndRetries(t *testing.T) {
 	s.expectRunning(t, map[string]string{"A": "IMAGE_TAG=v7", "B": "IMAGE_TAG=v7", "panel": ""})
 	if s.panel.builds != 0 {
 		t.Fatal("pull mode built an image")
+	}
+}
+
+// deployTag deploys an image tag to every target on main; an empty tag leaves the choice to the Compose file.
+func (s *shop) deployTag(t *testing.T, tag string) []db.Deployment {
+	t.Helper()
+	deps, err := s.mgr.EnqueueRelease(context.Background(), DeployRequest{ProjectID: s.project.ID, TriggerType: "webhook", Branch: "main", ImageTag: tag})
+	if err != nil {
+		t.Fatalf("deploy tag %q: %v", tag, err)
+	}
+	return deps
+}
+
+func TestPullRollbackNeedsRecordedTag(t *testing.T) {
+	s := newShop(t, db.Project{DeployMode: "pull"}, "A", "B")
+	ctx := context.Background()
+	rollback := func(id int64, tag string) ([]db.Deployment, error) {
+		return s.mgr.EnqueueRelease(ctx, DeployRequest{ProjectID: s.project.ID, TriggerType: "rollback", RollbackTargetDeploymentID: id, ImageTag: tag})
+	}
+
+	untagged := s.deployTag(t, "")
+	s.expect(t, untagged, "A=success B=success")
+	v1 := s.deployTag(t, "v1")
+	s.expect(t, v1, "A=success B=success")
+	s.expect(t, s.deployTag(t, "v2"), "A=success B=success")
+
+	// Older panels recorded the image reference of the project instead of a tag.
+	old, err := db.CreateDeployment(ctx, s.db, &db.Deployment{
+		ProjectID: s.project.ID, TargetID: s.targets["A"], TriggerType: "webhook", DeployMode: "pull", Status: "success", ImageTag: shopImage + ":latest",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, id := range map[string]int64{"untagged": untagged[0].ID, "old": old.ID} {
+		if deps, err := rollback(id, ""); !errors.Is(err, ErrInvalidDeployRequest) || !strings.Contains(err.Error(), "did not record an image tag") {
+			t.Errorf("rollback to the %s deployment = %+v, %v; want it refused", name, deps, err)
+		}
+	}
+	if _, err := s.mgr.RollbackRelease(ctx, untagged[0].ReleaseID); !errors.Is(err, ErrInvalidDeployRequest) {
+		t.Errorf("rollback to the untagged release = %v, want it refused", err)
+	}
+	if _, err := rollback(untagged[0].ID, "bad tag"); !errors.Is(err, ErrInvalidDeployRequest) {
+		t.Errorf("rollback to an invalid tag = %v, want it refused", err)
+	}
+	s.expectRunning(t, map[string]string{"A": "IMAGE_TAG=v2", "B": "IMAGE_TAG=v2"})
+
+	back, err := rollback(v1[0].ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.expect(t, back, "A=success")
+	s.expectRunning(t, map[string]string{"A": "IMAGE_TAG=v1", "B": "IMAGE_TAG=v2"})
+	all, err := s.mgr.RollbackRelease(ctx, v1[0].ReleaseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.expect(t, all, "A=success B=success")
+	s.expectRunning(t, map[string]string{"A": "IMAGE_TAG=v1", "B": "IMAGE_TAG=v1"})
+	explicit, err := rollback(untagged[0].ID, "v2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.expect(t, explicit, "A=success")
+	s.expectRunning(t, map[string]string{"A": "IMAGE_TAG=v2", "B": "IMAGE_TAG=v1"})
+}
+
+func TestPullModeFailsWhenComposeFileIgnoresTag(t *testing.T) {
+	s := newShop(t, db.Project{DeployMode: "pull"}, "A")
+	s.sites["A"].compose = []string{"postgres:17", shopImage + ":latest"}
+	s.expect(t, s.deployTag(t, "v1"), "A=failed")
+	if _, ups := s.sites["A"].state(); ups != 0 {
+		t.Fatal("the stack was started without the requested version")
+	}
+	s.expect(t, s.deployTag(t, ""), "A=success")
+}
+
+func TestImageTagIsValidated(t *testing.T) {
+	pull, build := newShop(t, db.Project{DeployMode: "pull"}, "A"), newShop(t, db.Project{DeployMode: "build", RegistryID: 1}, "A")
+	for _, tag := range []string{"a b", "-v1", "org/app:v1", "v1\nX=1", strings.Repeat("a", 129)} {
+		if _, err := pull.mgr.EnqueueRelease(context.Background(), DeployRequest{ProjectID: pull.project.ID, TriggerType: "webhook", Branch: "main", ImageTag: tag}); !errors.Is(err, ErrInvalidDeployRequest) {
+			t.Errorf("tag %q = %v, want it refused", tag, err)
+		}
+	}
+	if _, err := build.mgr.EnqueueRelease(context.Background(), DeployRequest{ProjectID: build.project.ID, TriggerType: "webhook", Branch: "main", ImageTag: "v1"}); !errors.Is(err, ErrInvalidDeployRequest) {
+		t.Errorf("image tag in build mode = %v, want it refused", err)
 	}
 }
 

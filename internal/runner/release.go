@@ -155,10 +155,14 @@ func (m *Manager) enqueueRollback(ctx context.Context, project *db.Project, rele
 		}
 		inheritRelease(release, shipped)
 	}
+	if project.DeployMode == "pull" && req.ImageTag == "" && release.Image == "" && !db.ValidImageTag(source.ImageTag) {
+		return nil, fmt.Errorf("%w: deployment #%d did not record an image tag, so its version is unknown; roll back with an explicit image_tag", ErrInvalidDeployRequest, source.ID)
+	}
 	return m.start(ctx, project, release, []*job{newJob(project, source.TargetID, release, req)}, false)
 }
 
 // RollbackRelease takes every target that runs or ran a release successfully back to it.
+// Targets whose version was not recorded are left alone.
 func (m *Manager) RollbackRelease(ctx context.Context, releaseID int64) ([]db.Deployment, error) {
 	shipped, err := db.GetReleaseByID(ctx, m.db, releaseID)
 	if err != nil {
@@ -168,9 +172,9 @@ func (m *Manager) RollbackRelease(ctx context.Context, releaseID int64) ([]db.De
 	if err != nil {
 		return nil, err
 	}
-	sources := shipped.Succeeded()
+	sources := shipped.Restorable(project.DeployMode)
 	if len(sources) == 0 {
-		return nil, fmt.Errorf("%w: no target of this release was deployed successfully", ErrInvalidDeployRequest)
+		return nil, fmt.Errorf("%w: no target of this release was deployed successfully with a recorded version", ErrInvalidDeployRequest)
 	}
 	release := &db.Release{ProjectID: project.ID, TriggerType: "rollback"}
 	inheritRelease(release, shipped)

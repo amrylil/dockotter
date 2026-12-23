@@ -42,8 +42,8 @@ func (m *Manager) runRollback(ctx context.Context, project *db.Project, dep *db.
 
 	switch project.DeployMode {
 	case "pull":
-		if targetTag == "" {
-			return errors.New("rollback in pull mode requires target image_tag")
+		if !db.ValidImageTag(targetTag) {
+			return fmt.Errorf("rollback in pull mode requires an image tag, not %q", targetTag)
 		}
 		return m.runPull(ctx, project, dep, targetTag, steps, log)
 

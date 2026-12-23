@@ -46,6 +46,7 @@ type workerExec struct {
 	loginErr   error
 	pulledWith *docker.RegistryAuth
 	pullEnv    []string
+	imageTag   string // IMAGE_TAG in .env
 }
 
 func (w *workerExec) path(workDir string) string { return filepath.Join(w.root, workDir) }
@@ -71,7 +72,15 @@ func (w *workerExec) ListContainers(context.Context, string) ([]docker.Container
 	return []docker.ContainerInfo{{ID: "c1", Name: "app-web-1", State: "running"}}, nil
 }
 
-func (w *workerExec) WriteEnvFile(_ context.Context, workDir string, _ []docker.EnvPair) (string, error) {
+func (w *workerExec) WriteEnvFile(_ context.Context, workDir string, vars []docker.EnvPair) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.imageTag = ""
+	for _, v := range vars {
+		if v.Key == "IMAGE_TAG" {
+			w.imageTag = v.Value
+		}
+	}
 	return filepath.Join(workDir, ".env"), nil
 }
 
@@ -114,6 +123,11 @@ func (w *workerExec) GitCheckout(ctx context.Context, workDir, commit string, on
 }
 
 func (w *workerExec) ListComposeImages(context.Context, *db.Project) ([]string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.imageTag != "" {
+		return []string{"app:" + w.imageTag}, nil
+	}
 	return []string{workerImage}, nil
 }
 

@@ -62,6 +62,8 @@ func NewServer(database *sql.DB, cfg *config.Config, exec executor.Executor, run
 	s.router.Post("/api/auth/logout", s.handleLogout)
 	s.router.Post("/api/webhooks/github/{slug}", s.handleGitHubWebhook)
 	s.router.Post("/api/webhooks/gitlab/{slug}", s.handleGitLabWebhook)
+	s.router.Post("/api/webhooks/github/{slug}/status", s.handleWebhookStatus(s.readGitHubWebhook))
+	s.router.Post("/api/webhooks/gitlab/{slug}/status", s.handleWebhookStatus(s.readGitLabWebhook))
 	s.router.Get("/ws/agent", s.handleAgentWS)
 
 	// Authenticated routes

@@ -250,6 +250,11 @@ func (s *Server) handleListReleases(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
+	project, err := db.GetProjectByID(r.Context(), s.db, projectID)
+	if err != nil {
+		fail(err)
+		return
+	}
 	latest, err := db.LatestDeploymentIDs(r.Context(), s.db, projectID)
 	if err != nil {
 		fail(err)
@@ -271,7 +276,7 @@ func (s *Server) handleListReleases(w http.ResponseWriter, r *http.Request) {
 		resp = append(resp, releaseResponse{
 			Release:       releases[i],
 			RetryCount:    len(releases[i].Retryable(latest)),
-			RollbackCount: len(releases[i].Succeeded()),
+			RollbackCount: len(releases[i].Restorable(project.DeployMode)),
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"releases": resp, "total": total, "limit": limit, "offset": offset})

@@ -142,8 +142,9 @@ func TestReleasesAPI(t *testing.T) {
 	if list.Total != 3 || len(list.Releases) != 3 {
 		t.Fatalf("got %d of %d releases, want 3", len(list.Releases), list.Total)
 	}
+	// Nothing in the staging release can be rolled back to: the push did not say which image tag it shipped.
 	staging, legacy, main := list.Releases[0], list.Releases[1], list.Releases[2]
-	if staging.Branch != "staging" || staging.CommitHash != "def" || staging.RetryCount != 0 || staging.RollbackCount != 1 || len(staging.Deployments[0].Steps) != 5 {
+	if staging.Branch != "staging" || staging.CommitHash != "def" || staging.RetryCount != 0 || staging.RollbackCount != 0 || len(staging.Deployments[0].Steps) != 5 {
 		t.Fatalf("staging release = %+v", staging)
 	}
 	if legacy.ID != 0 || legacy.CommitMessage != "old one" || len(legacy.Deployments) != 1 {

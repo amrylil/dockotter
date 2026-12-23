@@ -168,10 +168,16 @@ func (m *Manager) prepareLogFile(dep *db.Deployment) {
 }
 
 func validateDeployRequest(project *db.Project, req DeployRequest) error {
+	if req.ImageTag != "" && project.DeployMode == "pull" && !db.ValidImageTag(req.ImageTag) {
+		return fmt.Errorf("%w: image_tag must be a plain image tag, such as v1.2.0 or a commit hash", ErrInvalidDeployRequest)
+	}
 	switch req.TriggerType {
 	case "manual", "webhook":
 		if project.DeployMode != "build" && project.DeployMode != "pull" {
 			return fmt.Errorf("%w: trigger %q requires build or pull deploy_mode", ErrInvalidDeployRequest, req.TriggerType)
+		}
+		if req.ImageTag != "" && project.DeployMode != "pull" {
+			return fmt.Errorf("%w: image_tag requires deploy_mode=pull; this project builds its own image", ErrInvalidDeployRequest)
 		}
 	case "upload":
 		if project.DeployMode != "upload" {

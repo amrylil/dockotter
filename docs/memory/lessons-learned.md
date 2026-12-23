@@ -4,6 +4,12 @@ Catatan supaya kesalahan yang sama tidak terulang. Bug yang **belum** diperbaiki
 
 ## Bug yang pernah terjadi
 
+### 2026-12-23 — Rollback mode `pull` memakai tag yang salah
+- **Gejala:** rollback ke deployment tanpa `image_tag` menjalankan Compose dengan `IMAGE_TAG=ghcr.io/org/app:latest`. Nama image menjadi rusak, atau versi sekarang tetap berjalan tetapi dilaporkan sukses.
+- **Penyebab:** `runPull` mencatat `image_ref` utuh sebagai `image_tag` jika tidak ada tag, lalu rollback memakainya apa adanya.
+- **Perbaikan:** tag hanya dicatat jika memang dikirim. Rollback ke deployment tanpa tag yang valid ditolak sebelum ada yang dijalankan.
+- **Pencegahan:** `TestPullRollbackNeedsRecordedTag`. Jangan mengisi kolom versi dengan nilai pengganti; kosong berarti versinya tidak diketahui.
+
 ### 2026-12-22 — Deploy dan rollback di node remote sukses palsu
 - **Gejala:** deploy `build` di node remote membangun kode lama, dan rollback `build`/`upload` berstatus `success` tanpa mengembalikan versi lama.
 - **Penyebab:** runner menjalankan git dan tag image langsung di mesin panel, sehingga langkah itu dilewati dengan `if NodeID <= 1` untuk node remote.
