@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-24
+
+There are no database migrations since `v2.4.0`, and workers can keep their `v2.4.0` agent. Upgrade with `docker compose pull && docker compose up -d`. If `PANEL_VERSION` in `.env` names a fixed version, set it to `v2.5.0` first. From `v2.3.2` or older, read the notes under `2.4.0` as well.
+
 ### Added
 - `PANEL_PUBLIC_URL` closes the panel at its internet address: only webhooks and agents are served there, while the sign-in page, the UI, and the API need another way in, such as Tailscale. Webhook URLs and worker commands use that address. The README explains the setup. An existing `docker-compose.yml` needs the new `PANEL_PUBLIC_URL` line first.
 

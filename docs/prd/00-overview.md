@@ -80,3 +80,4 @@ Pembatasan berdasarkan role, manajemen user dari UI, notifikasi, backup terjadwa
 | v2.3.1 | Rilis stabil dari v2.3.1-rc1, tanpa perubahan kode |
 | v2.3.2 | Ganti password di halaman Akun, `panel reset-password`, logo baru |
 | v2.4.0 | Verifikasi dua langkah (2FA), agent wajib HTTPS |
+| v2.5.0 | Panel tertutup dari internet dengan `PANEL_PUBLIC_URL`, panduan Tailscale |

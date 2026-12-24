@@ -90,4 +90,4 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 
 ## Backup
 
-Karena memakai WAL, menyalin `panel.db` saja saat panel berjalan bisa menghasilkan data yang tidak lengkap. Hentikan panel dulu, atau pakai `sqlite3 panel.db ".backup hasil.db"`. Simpan `PANEL_MASTER_KEY` terpisah; tanpa key itu, backup tidak bisa didekripsi.
+Karena memakai WAL, menyalin `panel.db` saja saat panel berjalan bisa menghasilkan data yang tidak lengkap. Hentikan panel dulu, atau pakai `sqlite3 panel.db ".backup hasil.db"`. Simpan `PANEL_MASTER_KEY` terpisah; tanpa key itu, backup tidak bisa didekripsi. Langkah lengkapnya ada di [README](../../README.md#backup-panel).

@@ -6,7 +6,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.4.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.4.0` di-push. Sebelumnya v2.3.2 dan v2.3.1 (2026-12-24).
+- Rilis stabil terakhir: **v2.5.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.5.0` di-push. Sebelumnya v2.4.0 dan v2.3.2 (2026-12-24).
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-24: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -18,7 +18,9 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 - 2FA (TOTP dan kode cadangan) serta wajib `https://` untuk agent masuk v2.4.0, dengan migrasi `009`. Sudah dicoba dengan image v2.3.2 asli bolak-balik dan agent v2.3.2. Belum dicoba dengan aplikasi authenticator di ponsel, dan tampilannya belum dilihat di browser.
 
-- `PANEL_PUBLIC_URL` dan panduan Tailscale sudah dibuat ([PRD](../prd/features/public-address.md)), belum dirilis. Belum dicoba dengan Tailscale dan Cloudflare Tunnel sungguhan.
+- `PANEL_PUBLIC_URL` dan panduan Tailscale masuk v2.5.0 ([PRD](../prd/features/public-address.md)). Belum dicoba dengan Tailscale dan Cloudflare Tunnel sungguhan.
+
+- README memuat semua tutorial, dari instalasi sampai pemecahan masalah. Backup, restore, pindah server, dan backup database aplikasi sudah dicoba di container sementara (panel v2.4.0). Contoh domain aplikasi dicoba dengan Caddy tanpa HTTPS, belum dengan Nginx dan Cloudflare Tunnel.
 
 ## Sedang dikerjakan
 
