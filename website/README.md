@@ -26,17 +26,18 @@ npm run preview   # lihat hasil build; pencarian hanya jalan di sini, tidak di d
 
 File baru di folder bagian yang sudah ada otomatis muncul di sidebar.
 
-## Deploy ke Cloudflare Pages
+## Deploy ke Cloudflare Workers
 
-Hubungkan repo ini di Cloudflare Pages, lalu isi:
+Di dashboard Cloudflare, buka **Workers & Pages → Create application**, hubungkan repo ini, lalu isi:
 
 | Pengaturan | Nilai |
 | --- | --- |
+| Nama project | `dockotter`, harus sama dengan `name` di `wrangler.jsonc` |
 | Production branch | `main` |
 | Root directory | `website` |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
 | Build watch paths | `website/*` |
-| Environment variable `SITE_URL` | Alamat website, misalnya `https://dockotter.example.com` |
+| Build variable `SITE_URL` | Alamat website, misalnya `https://dockotter.example.com` |
 
 `SITE_URL` dipakai untuk sitemap, link kanonis, dan gambar pratinjau saat link dibagikan. Tanpa itu website tetap jalan, tetapi ketiganya tidak dibuat.
