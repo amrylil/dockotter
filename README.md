@@ -21,7 +21,7 @@
 
 **Dockotter** *(sebelumnya DockPilot)* adalah panel self-hosted untuk men-deploy aplikasi Docker Compose, baik di satu server maupun di banyak server sekaligus. Panel berupa satu binary Go dengan UI dan database SQLite di dalamnya. Server lain cukup menjalankan agent, yang menghubungi panel dari dalam, jadi tidak perlu membuka port masuk.
 
-> **Rilis stabil:** `v2.3.1`. Dari `v2.2.0` atau lebih lama, baca dulu [catatan upgrade](CHANGELOG.md#230---2026-12-23).
+> **Rilis stabil:** `v2.3.2`. Dari `v2.2.0` atau lebih lama, baca dulu [catatan upgrade](CHANGELOG.md#230---2026-12-23).
 
 ---
 
@@ -77,6 +77,7 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | — | `v2.2.0` | Rebrand Dockotter & pemilih folder | ✅ Selesai | — |
 | — | `v2.3.0` | Image Docker Hub, satu push ke banyak server, registry, migrasi database, tunnel per server, UI baru dalam dua bahasa | ✅ Selesai | — |
 | — | `v2.3.1` | Backend dirapikan per fitur, error internal tercatat di log | ✅ Selesai | — |
+| — | `v2.3.2` | Ganti password di halaman Akun, reset password lewat server, logo baru | ✅ Selesai | — |
 
 ---
 
@@ -164,7 +165,7 @@ Lupa password? Jalankan ini di folder instalasi. Password acak yang baru tampil 
 docker compose exec panel panel reset-password
 ```
 
-> Perlu versi setelah `v2.3.1`. Jangan jalankan di `v2.3.1` atau lebih lama: versi itu akan mencoba menyalakan server kedua.
+> Perlu `v2.3.2` atau lebih baru. Jangan jalankan di `v2.3.1` atau lebih lama: versi itu akan mencoba menyalakan server kedua.
 
 ### Build dari source
 

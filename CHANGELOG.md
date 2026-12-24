@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-24
+
+There are no database migrations since `v2.3.0`, and workers can keep their `v2.3.0` agent. Upgrade with `docker compose pull && docker compose up -d`. If `PANEL_VERSION` in `.env` names a fixed version, set it to `v2.3.2` first. From `v2.2.0` or older, follow the steps under `2.3.0`.
+
 ### Added
 - Change your password on the new Account page, opened from the username in the header. Other sessions of the user end.
 - `panel reset-password` gives a user who cannot sign in a new random password, also while the panel is running: `docker compose exec panel panel reset-password`. Do not run it on `v2.3.1` or older, which would start a second server instead.

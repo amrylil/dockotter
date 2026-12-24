@@ -6,15 +6,15 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.3.1**, disiapkan 2026-12-24 dengan kode yang sama seperti v2.3.1-rc1. Terbit setelah tag `v2.3.1` di-push. Sebelumnya v2.3.0 (2026-12-23) dan v2.3.1-rc1 (2026-12-24).
+- Rilis stabil terakhir: **v2.3.2**, disiapkan 2026-12-24. Terbit setelah tag `v2.3.2` di-push. Sebelumnya v2.3.1 (2026-12-24) dan v2.3.0 (2026-12-23).
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-24: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki di v2.3.0-rc1. **Agent di semua worker harus ikut diperbarui.**
 - Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Tag `v2` dan `latest` mulai ada sejak v2.3.0.
-- Logo baru (huruf D dengan berang-berang) sudah dipasang di panel, favicon, dan README, belum dirilis. Kemiripan dengan merek lain belum dicek. Panduannya di [BRAND_GUIDELINES.md](../../design/brand/BRAND_GUIDELINES.md).
+- Logo baru (huruf D dengan berang-berang) sudah dipasang di panel, favicon, dan README sejak v2.3.2. Kemiripan dengan merek lain belum dicek. Panduannya di [BRAND_GUIDELINES.md](../../design/brand/BRAND_GUIDELINES.md).
 
-- Ganti password di halaman Akun dan perintah `panel reset-password` sudah dibuat ([PRD](../prd/features/auth-session.md)), belum dirilis. Tampilan halaman Akun dan kolom password di halaman login belum dilihat di browser.
+- Ganti password di halaman Akun dan perintah `panel reset-password` masuk v2.3.2 ([PRD](../prd/features/auth-session.md)). Tampilan halaman Akun dan kolom password di halaman login belum dilihat di browser.
 
 ## Sedang dikerjakan
 
