@@ -6,7 +6,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.6.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.6.0` di-push. Sebelumnya v2.5.0 dan v2.4.0 (2026-12-24).
+- Rilis stabil terakhir: **v2.7.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.7.0` di-push. Sebelumnya v2.6.0 dan v2.5.0 (2026-12-24).
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-24: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -22,7 +22,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 - README memuat semua tutorial, dari instalasi sampai pemecahan masalah. Backup, restore, pindah server, dan backup database aplikasi sudah dicoba di container sementara (panel v2.4.0). Contoh domain aplikasi dicoba dengan Caddy tanpa HTTPS, belum dengan Nginx dan Cloudflare Tunnel.
 
-- Menu Backup ([PRD](../prd/features/backup.md)) selesai dan **belum dirilis**, direncanakan untuk v2.7.0 (README sudah menyebut versi itu). Tidak ada migrasi baru. Sudah dicoba memindahkan panel dengan agent asli ke instalasi lain dengan master key berbeda, di satu mesin. Belum dicoba: server terpisah, dan tampilannya di browser.
+- Menu Backup ([PRD](../prd/features/backup.md)) masuk v2.7.0, tanpa migrasi baru. Sudah dicoba di satu mesin dengan image asli: upgrade dari v2.6.0 dan kembali lagi, agent v2.6.0, serta pindah ke instalasi dengan master key berbeda, termasuk 2FA dan provider domain. Belum dicoba: server terpisah, dan tampilannya di browser.
 
 ## Sedang dikerjakan
 

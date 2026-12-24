@@ -22,7 +22,7 @@
 
 **Dockotter** *(sebelumnya DockPilot)* adalah panel self-hosted untuk men-deploy aplikasi Docker Compose, baik di satu server maupun di banyak server sekaligus. Panel berupa satu binary Go dengan UI dan database SQLite di dalamnya. Server lain cukup menjalankan agent, yang menghubungi panel dari dalam, jadi tidak perlu membuka port masuk.
 
-> **Rilis stabil:** `v2.6.0`. Dari `v2.2.0` atau lebih lama, baca dulu [catatan upgrade](CHANGELOG.md#230---2026-12-23).
+> **Rilis stabil:** `v2.7.0`. Dari `v2.2.0` atau lebih lama, baca dulu [catatan upgrade](CHANGELOG.md#230---2026-12-23).
 
 ---
 
@@ -44,6 +44,7 @@
 * **Bahasa Indonesia dan Inggris** di seluruh panel.
 * **Log langsung:** build, container, dan file aplikasi seperti `storage/logs/laravel.log`.
 * **Secret terenkripsi** dengan AES-256-GCM: env var, token Git, dan password registry.
+* **Backup satu file**: semua data panel dalam satu file terkunci password, siap dipulihkan di server baru. Lihat [Backup panel](#backup-panel).
 * **Pemilih folder** di form project, lengkap dengan deteksi file Compose.
 
 ---
@@ -1041,6 +1042,7 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | — | `v2.4.0` | Verifikasi dua langkah (2FA), agent wajib HTTPS | ✅ Selesai | — |
 | — | `v2.5.0` | Panel tertutup dari internet dengan `PANEL_PUBLIC_URL`, panduan Tailscale | ✅ Selesai | — |
 | — | `v2.6.0` | File Compose dari repo Git dikirim ke semua server | ✅ Selesai | — |
+| — | `v2.7.0` | Backup dan restore panel dengan satu file | ✅ Selesai | — |
 
 ---
 

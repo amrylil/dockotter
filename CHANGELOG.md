@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-24
+
+There are no database migrations since `v2.6.0`, and workers can keep their `v2.6.0` agent. Upgrade with `docker compose pull && docker compose up -d`. If `PANEL_VERSION` in `.env` names a fixed version, set it to `v2.7.0` first. From an older version, read the notes under each version in between as well.
+
+Going back to `v2.6.0` works with the same database, but that version cannot restore the new backup files.
+
 ### Added
-- Backup page: download all data of the panel as one file, locked with a password of your choice, and restore it on the same panel or on a new server. The file also holds the master key, and restoring encrypts the secrets again with the one of the new server, so the old `.env` is not needed. Backups of older versions can be restored, and the replaced data is kept in the data folder.
+- Backup page: download all data of the panel as one file, locked with a password of your choice, and restore it on the same panel or on a new server. The file also holds the master key, and restoring encrypts the secrets again with the one of the new server, so the old `.env` is not needed. A backup can be restored by the same or a newer version, and the replaced data is kept in the data folder.
 
 ## [2.6.0] - 2026-12-24
 
