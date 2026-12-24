@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Update the agent on every worker before turning on the new option. This adds database migration `010`.
+## [2.6.0] - 2026-12-24
+
+Back up the database, then upgrade with `docker compose pull && docker compose up -d`. If `PANEL_VERSION` in `.env` names a fixed version, set it to `v2.6.0` first. From `v2.3.2` or older, read the notes under `2.4.0` as well.
+
+Workers can keep their `v2.5.0` agent until a project turns on the new option, which needs a `v2.6.0` agent on each of its servers.
+
+This release adds database migration `010`. Going back to `v2.5.0` works with the same database, but that version ignores the option and uses the Compose file that is on each server.
 
 ### Added
 - Projects that build on the panel can send the Compose file from the Git repository to every server, so it no longer has to be placed and edited on each one. The file belongs to the release: retries and rollbacks use the one of their version. The file in use is replaced only when the new version starts, and one written or changed on the server is backed up first. The option is off by default, in the project settings.

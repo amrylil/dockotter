@@ -6,7 +6,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.5.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.5.0` di-push. Sebelumnya v2.4.0 dan v2.3.2 (2026-12-24).
+- Rilis stabil terakhir: **v2.6.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.6.0` di-push. Sebelumnya v2.5.0 dan v2.4.0 (2026-12-24).
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-24: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -38,7 +38,7 @@ Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) bel
 
 ## Direncanakan
 
-- [ ] File Compose dari repo Git ([PRD](../prd/features/releases.md#file-compose-dari-repo)), target v2.6.0. Mode `build` dengan registry selesai, termasuk UI, dan sudah dicoba dengan registry privat lokal, agent asli, dan agent v2.4.0 di satu mesin. Tampilannya belum dilihat di browser. Belum dikerjakan: mode `pull`.
+- [ ] File Compose dari repo Git ([PRD](../prd/features/releases.md#file-compose-dari-repo)) masuk v2.6.0. Mode `build` dengan registry selesai, termasuk UI, dan sudah dicoba dengan registry privat lokal, agent asli, dan agent v2.4.0 di satu mesin. Upgrade dari v2.5.0 dan kembali lagi juga sudah dicoba. Tampilannya belum dilihat di browser. Belum dikerjakan: mode `pull`, ditunda karena pemilik repo mem-build di panel.
 - [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai dan masuk v2.3.0-rc1: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
 
 ## Bug dan celah terbuka

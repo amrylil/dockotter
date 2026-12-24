@@ -81,3 +81,4 @@ Pembatasan berdasarkan role, manajemen user dari UI, notifikasi, backup terjadwa
 | v2.3.2 | Ganti password di halaman Akun, `panel reset-password`, logo baru |
 | v2.4.0 | Verifikasi dua langkah (2FA), agent wajib HTTPS |
 | v2.5.0 | Panel tertutup dari internet dengan `PANEL_PUBLIC_URL`, panduan Tailscale |
+| v2.6.0 | File Compose dari repo Git dikirim ke semua server |

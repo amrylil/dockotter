@@ -22,7 +22,7 @@
 
 **Dockotter** *(sebelumnya DockPilot)* adalah panel self-hosted untuk men-deploy aplikasi Docker Compose, baik di satu server maupun di banyak server sekaligus. Panel berupa satu binary Go dengan UI dan database SQLite di dalamnya. Server lain cukup menjalankan agent, yang menghubungi panel dari dalam, jadi tidak perlu membuka port masuk.
 
-> **Rilis stabil:** `v2.5.0`. Dari `v2.2.0` atau lebih lama, baca dulu [catatan upgrade](CHANGELOG.md#230---2026-12-23).
+> **Rilis stabil:** `v2.6.0`. Dari `v2.2.0` atau lebih lama, baca dulu [catatan upgrade](CHANGELOG.md#230---2026-12-23).
 
 ---
 
@@ -31,6 +31,7 @@
 **Deploy**
 * **Tiga mode per project:** `build` dari Git, `pull` image dari registry, atau `upload` tarball hasil `docker save` untuk server terisolasi. Upload dipecah per bagian, sehingga lolos batas 100 MB Cloudflare Tunnel.
 * **Satu push ke banyak server**: image di-build sekali di panel, dikirim ke registry, lalu ditarik oleh semua server secara paralel. Setiap server punya branch, folder, dan env sendiri. Lihat [Rilis ke banyak target](docs/prd/features/releases.md).
+* **File Compose dari repo**: cukup diubah sekali di Git, lalu ikut terkirim ke semua server dan ikut kembali saat rollback.
 * **Registry bebas pilih**: GHCR, Docker Hub, atau registry HTTPS lain, dengan login push dan pull yang terpisah.
 * **Matrix deployment**: hasil dan durasi setiap langkah di setiap server, dengan tombol untuk mengulang yang gagal saja atau rollback.
 * **Migrasi database per server**: mati, manual, atau otomatis sebelum versi baru dinyalakan.
@@ -985,6 +986,7 @@ Dockotter mengikuti [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MI
 | — | `v2.3.2` | Ganti password di halaman Akun, reset password lewat server, logo baru | ✅ Selesai | — |
 | — | `v2.4.0` | Verifikasi dua langkah (2FA), agent wajib HTTPS | ✅ Selesai | — |
 | — | `v2.5.0` | Panel tertutup dari internet dengan `PANEL_PUBLIC_URL`, panduan Tailscale | ✅ Selesai | — |
+| — | `v2.6.0` | File Compose dari repo Git dikirim ke semua server | ✅ Selesai | — |
 
 ---
 
