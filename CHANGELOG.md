@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Before updating a worker, check the `--server` address of its agent. An agent that uses `http://` for another machine no longer starts after the update; recreate it with the `https://` address of the panel first.
+
+This release adds database migration `009`. Going back to `v2.3.2` works with the same database, but that version ignores two-factor authentication, so the password alone is enough there.
+
+### Added
+- Two-factor authentication on the Account page, with any authenticator app and ten single-use recovery codes. It is off until a user turns it on.
+- `panel reset-password --disable-2fa` also turns off two-factor authentication, for a lost phone.
+
+### Changed
+- Agents refuse to connect to a panel without HTTPS, before sending their token. Only `localhost` is exempt. An address without a scheme now means `https://`.
+- The install command of a worker always uses `https://`, and the node page warns when the panel itself was opened without HTTPS.
+
 ## [2.3.2] - 2026-12-24
 
 There are no database migrations since `v2.3.0`, and workers can keep their `v2.3.0` agent. Upgrade with `docker compose pull && docker compose up -d`. If `PANEL_VERSION` in `.env` names a fixed version, set it to `v2.3.2` first. From `v2.2.0` or older, follow the steps under `2.3.0`.

@@ -42,7 +42,10 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 
 ## Keamanan
 
-- Pakai `https://` untuk `--server`. Nilai env var dan token Git dikirim ke agent dalam plaintext di dalam koneksi, dan struct project yang ikut terkirim memuat `webhook_secret`.
+- Agent menolak `--server` tanpa HTTPS sebelum mengirim token. Pengecualiannya hanya `localhost` dan alamat loopback, untuk panel di mesin yang sama; alamat jaringan lokal seperti `10.0.0.5` juga ditolak. Alamat tanpa skema dianggap `https://`.
+- Aturan itu ada di agent, bukan di panel, karena panel di belakang proxy tidak bisa memastikan cara agent tersambung. Agent v2.3.2 atau lebih lama masih menerima `http://`.
+- `install_command` selalu memakai `https://`, kecuali panel dibuka lewat `localhost`. Jika panel dibuka tanpa HTTPS, UI mengingatkan untuk mengganti alamatnya.
+- Lewat koneksi ini, nilai env var, login pull registry, dan token Git (hanya untuk project `build` tanpa registry) dikirim ke agent dalam plaintext di dalam koneksi. Data project yang ikut terkirim dibatasi `stackOf`, tanpa `webhook_secret` dan secret lain.
 - Agent menjalankan perintah Docker dari panel tanpa allowlist path sendiri. Panel yang diretas berarti seluruh worker ikut terdampak.
 
 ## Batasan
@@ -56,4 +59,4 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 - Metrik dan daftar container node yang offline mengembalikan 503. Begitu juga daftar container jika Docker tidak tersedia atau agent-nya terlalu lama.
 - Setelah koneksi putus, agent tersambung kembali tanpa campur tangan.
 
-**Test:** `TestAgentInstallHint`, `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`
+**Test:** `TestInstallCommand`, `TestPanelURL`, `TestBuildWebSocketURL`, `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`

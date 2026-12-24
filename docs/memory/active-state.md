@@ -16,6 +16,8 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 - Ganti password di halaman Akun dan perintah `panel reset-password` masuk v2.3.2 ([PRD](../prd/features/auth-session.md)). Tampilan halaman Akun dan kolom password di halaman login belum dilihat di browser.
 
+- 2FA (TOTP dan kode cadangan) serta wajib `https://` untuk agent sudah dibuat, belum dirilis; ada migrasi `009`. Sudah dicoba dengan image v2.3.2 asli bolak-balik dan agent v2.3.2. Belum dicoba dengan aplikasi authenticator di ponsel, dan tampilannya belum dilihat di browser.
+
 ## Sedang dikerjakan
 
 **Merapikan backend**, disetujui pemilik repo: satu folder per fitur di `internal/modules/`, dengan arah `handler → service → db/runner/docker`. Port (interface) hanya untuk Docker (`Executor`, sudah ada) dan provider domain. URL, JSON, teks error, database, dan protokol agent tidak berubah. Setiap langkah dibandingkan dengan jawaban v2.3.0 untuk request yang sama.

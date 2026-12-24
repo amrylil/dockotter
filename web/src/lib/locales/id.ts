@@ -149,6 +149,32 @@ export const id = {
   'Signed in as {name}': 'Masuk sebagai {name}',
   'The new passwords do not match.': 'Kata sandi baru tidak sama.',
 
+  // Two-factor authentication
+  Back: 'Kembali',
+  'Code from the app': 'Kode dari aplikasi',
+  'Each code signs you in once if you lose your phone. They are not shown again, so keep them outside this panel.':
+    'Setiap kode bisa dipakai masuk satu kali kalau ponsel Anda hilang. Kode ini tidak ditampilkan lagi, jadi simpan di luar panel ini.',
+  'Failed to load two-factor authentication': 'Gagal memuat verifikasi dua langkah',
+  'I have saved them': 'Sudah saya simpan',
+  On: 'Aktif',
+  'QR code for the authenticator app': 'Kode QR untuk aplikasi authenticator',
+  'Recovery codes left: {count}. For new codes, turn this off and on again.':
+    'Sisa kode cadangan: {count}. Untuk kode baru, matikan lalu aktifkan lagi.',
+  'Scan the code with an authenticator app, such as Google Authenticator, Microsoft Authenticator, or 2FAS. You can also type this key:':
+    'Pindai kode ini dengan aplikasi authenticator, misalnya Google Authenticator, Microsoft Authenticator, atau 2FAS. Kunci ini juga bisa diketik:',
+  'Set up': 'Siapkan',
+  'Signing in also needs a code from an app on your phone, so a stolen password is not enough.':
+    'Untuk masuk, Anda juga perlu kode dari aplikasi di ponsel, jadi kata sandi yang dicuri saja tidak cukup.',
+  'Something went wrong': 'Terjadi kesalahan',
+  'The 6 digits from your app, or a recovery code.': '6 angka dari aplikasi, atau satu kode cadangan.',
+  'The 6 digits that the app shows now.': '6 angka yang sekarang tampil di aplikasi.',
+  'Turn off': 'Matikan',
+  'Turn on': 'Aktifkan',
+  'Two-factor authentication': 'Verifikasi dua langkah (2FA)',
+  'Two-factor authentication is on. Save these recovery codes now.':
+    'Verifikasi dua langkah sudah aktif. Simpan kode cadangan ini sekarang.',
+  'Two-factor code': 'Kode verifikasi',
+
   // Overview
   'Active domains': 'Domain aktif',
   'Add your first project': 'Tambah project pertama',
@@ -596,6 +622,8 @@ export const id = {
   '(no tunnel ID set)': '(tunnel ID belum diatur)',
 
   // Nodes
+  'You opened this panel without HTTPS. Before running the command on another server, replace the address after --server with the public https:// address of the panel. Agents refuse http://.':
+    'Panel ini dibuka tanpa HTTPS. Sebelum menjalankan perintah ini di server lain, ganti alamat setelah --server dengan alamat https:// publik panel. Agent menolak http://.',
   'Add worker node': 'Tambah node worker',
   'Agent token': 'Token agent',
   'CPU ({count} cores)': 'CPU ({count} core)',
@@ -746,6 +774,7 @@ export const serverMessages: Record<string, string> = {
   'host cannot be changed while projects use this registry; add a new registry instead':
     'Host tidak bisa diubah selama registry dipakai project. Tambahkan registry baru.',
   'internal server error': 'Terjadi kesalahan di server.',
+  'invalid or already used two-factor code': 'Kode salah atau sudah pernah dipakai. Tunggu kode berikutnya, lalu coba lagi.',
   'invalid or expired session': 'Sesi sudah habis. Silakan masuk lagi.',
   'invalid username or password': 'Nama pengguna atau kata sandi salah.',
   'local node cannot be deleted': 'Node lokal tidak bisa dihapus.',
@@ -765,9 +794,12 @@ export const serverMessages: Record<string, string> = {
   'registry with the same name already exists': 'Nama registry sudah dipakai.',
   'remote node agent is offline': 'Agent di node ini sedang offline.',
   'selected node does not exist': 'Node yang dipilih tidak ada.',
+  'set up two-factor authentication first': 'Siapkan verifikasi dua langkah dulu.',
   'target not found': 'Target tidak ditemukan.',
   'target with the same name already exists in this project': 'Nama target sudah dipakai di project ini.',
   'too many login attempts, please try again later': 'Terlalu banyak percobaan masuk. Coba lagi nanti.',
   'too many password attempts, please try again later': 'Terlalu banyak percobaan. Coba lagi nanti.',
+  'too many two-factor attempts, please try again later': 'Terlalu banyak percobaan kode. Coba lagi dalam 15 menit.',
+  'two-factor authentication is already on': 'Verifikasi dua langkah sudah aktif.',
   'username and password are required': 'Nama pengguna dan kata sandi wajib diisi.',
 };

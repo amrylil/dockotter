@@ -15,8 +15,8 @@ func TestInstallCommand(t *testing.T) {
 	origVersion := version.Version
 	defer func() { version.Version = origVersion }()
 
+	// Behind a proxy the request itself arrives over http.
 	r := httptest.NewRequest(http.MethodPost, "http://panel.test/api/nodes", nil)
-	r.Header.Set("X-Forwarded-Proto", "https")
 
 	version.Version = "v2.3.0"
 	got := installCommand(panelURL(r), "/srv/apps", "it's $(id)", "tok")
@@ -32,6 +32,20 @@ func TestInstallCommand(t *testing.T) {
 	for _, v := range []string{"dev", "v2.3.0-4-gabc123-dirty", "v2.3.0-rc1-4-gabc123"} {
 		if ref := agentImageRef(v); ref != "ulilamry/dockotter:latest" {
 			t.Fatalf("agentImageRef(%q) = %q", v, ref)
+		}
+	}
+}
+
+func TestPanelURL(t *testing.T) {
+	for host, want := range map[string]string{
+		"panel.test":     "https://panel.test",
+		"10.0.0.5:8080":  "https://10.0.0.5:8080",
+		"127.0.0.1:8080": "http://127.0.0.1:8080",
+		"localhost:8080": "http://localhost:8080",
+		"[::1]:8080":     "http://[::1]:8080",
+	} {
+		if got := panelURL(&http.Request{Host: host}); got != want {
+			t.Errorf("panelURL(%q) = %q, want %q", host, got, want)
 		}
 	}
 }

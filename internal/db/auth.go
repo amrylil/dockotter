@@ -15,6 +15,9 @@ type User struct {
 	PasswordHash string
 	Role         string
 	CreatedAt    time.Time
+	// TOTPSecretEnc is also set while two-factor sign-in is being set up, before it is enabled.
+	TOTPSecretEnc string
+	TOTPEnabled   bool
 }
 
 // GetUserByUsername retrieves a user by username or returns ErrNotFound.
@@ -22,10 +25,10 @@ func GetUserByUsername(ctx context.Context, database *sql.DB, username string) (
 	var u User
 	var createdAtRaw string
 	err := database.QueryRowContext(ctx, `
-		SELECT id, username, password_hash, role, created_at
+		SELECT id, username, password_hash, role, created_at, totp_secret_enc, totp_enabled
 		FROM users
 		WHERE username = ?
-	`, username).Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &createdAtRaw)
+	`, username).Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &createdAtRaw, &u.TOTPSecretEnc, &u.TOTPEnabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -100,11 +103,11 @@ func GetUserBySessionTokenHash(ctx context.Context, database *sql.DB, tokenHash 
 	var u User
 	var expiresRaw, createdAtRaw string
 	err := database.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.password_hash, u.role, u.created_at, s.expires_at
+		SELECT u.id, u.username, u.password_hash, u.role, u.created_at, u.totp_secret_enc, u.totp_enabled, s.expires_at
 		FROM sessions s
 		INNER JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ?
-	`, tokenHash).Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &createdAtRaw, &expiresRaw)
+	`, tokenHash).Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &createdAtRaw, &u.TOTPSecretEnc, &u.TOTPEnabled, &expiresRaw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

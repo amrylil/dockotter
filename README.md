@@ -159,11 +159,15 @@ Perbarui agent di semua worker setelah memperbarui panel.
 
 Klik nama pengguna di kanan atas, lalu ganti password di halaman **Akun**. Mengubah `PANEL_ADMIN_PASS` di `.env` tidak mengganti password, karena nilainya hanya dipakai saat panel pertama kali jalan.
 
+Di halaman yang sama, aktifkan **verifikasi dua langkah (2FA)**. Setelah itu, login juga butuh kode dari aplikasi authenticator di ponsel. Simpan kode cadangannya di luar panel.
+
 Lupa password? Jalankan ini di folder instalasi. Password acak yang baru tampil di terminal, dan semua session login berakhir:
 
 ```bash
 docker compose exec panel panel reset-password
 ```
+
+Kalau ponsel dan kode cadangan juga hilang, tambahkan `--disable-2fa` di akhir perintah.
 
 > Perlu `v2.3.2` atau lebih baru. Jangan jalankan di `v2.3.1` atau lebih lama: versi itu akan mencoba menyalakan server kedua.
 
@@ -367,6 +371,7 @@ Cek metadata build pada binary hasil compile:
 
 ### Authenticated (membutuhkan cookie `dockpilot_session`)
 * `GET /api/auth/me` — Profil user yang sedang login.
+* `GET /api/auth/2fa`, `POST /api/auth/2fa/setup`, `/enable`, `/disable` — Status dan pengaturan verifikasi dua langkah.
 * `PUT /api/auth/password` — Ganti password; session lain milik user itu berakhir.
 * `GET /api/host/metrics` — Statistik real-time CPU, RAM, Disk (`/` & `PANEL_DATA_DIR`), uptime, dan info OS.
 * `GET /api/projects` — Daftar seluruh project beserta status container live (`containers` & `container_summary`).

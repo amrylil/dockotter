@@ -2,7 +2,9 @@ package nodes
 
 import (
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -111,17 +113,18 @@ func (h *Handler) writeAccess(w http.ResponseWriter, r *http.Request, status int
 	})
 }
 
-// panelURL returns the address under which the client reached the panel.
+// panelURL returns the address for the agent, based on how the client reached the panel. Agents
+// refuse anything but https, except on the panel's own machine.
 func panelURL(r *http.Request) string {
-	scheme := "http"
-	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
-		scheme = "https"
-	}
 	host := r.Host
 	if host == "" {
-		host = "YOUR_PANEL_HOST:8080"
+		host = "YOUR_PANEL_HOST"
 	}
-	return scheme + "://" + host
+	name := (&url.URL{Host: host}).Hostname()
+	if ip := net.ParseIP(name); strings.EqualFold(name, "localhost") || ip != nil && ip.IsLoopback() {
+		return "http://" + host
+	}
+	return "https://" + host
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {

@@ -1,11 +1,12 @@
 <script lang="ts">
   import BrandMark from '../components/BrandMark.svelte';
+  import CodeField from '../components/CodeField.svelte';
   import DeployScene from '../components/DeployScene.svelte';
   import Icon from '../components/Icon.svelte';
   import LanguageSwitch from '../components/LanguageSwitch.svelte';
   import PasswordField from '../components/PasswordField.svelte';
   import ServerSkyline from '../components/ServerSkyline.svelte';
-  import { api } from '../lib/api';
+  import { api, needsTwoFactorCode } from '../lib/api';
   import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import { theme } from '../lib/theme.svelte';
@@ -20,6 +21,8 @@
 
   let username = $state('');
   let password = $state('');
+  let code = $state('');
+  let askCode = $state(false);
   let loading = $state(false);
   let error = $state('');
 
@@ -28,14 +31,26 @@
     error = '';
     loading = true;
     try {
-      const res = await api.login(username.trim(), password);
+      const res = await api.login(username.trim(), password, code.trim());
       onLogin(res.user);
       router.navigate('/', true);
     } catch (err) {
+      if (needsTwoFactorCode(err)) {
+        askCode = true;
+        return;
+      }
+      code = '';
       error = err instanceof Error ? err.message : tr('Sign in failed');
     } finally {
       loading = false;
     }
+  }
+
+  function startOver() {
+    askCode = false;
+    password = '';
+    code = '';
+    error = '';
   }
 </script>
 
@@ -73,29 +88,39 @@
       </div>
 
       <form onsubmit={handleSubmit} class="space-y-5">
-        <div>
-          <label for="login-username" class={fieldLabel}>{tr('Username')}</label>
-          <input
-            id="login-username"
-            type="text"
-            name="username"
-            required
-            autocomplete="username"
-            autocapitalize="none"
-            spellcheck="false"
-            bind:value={username}
-            placeholder="admin"
-            class="{inputField} w-full"
+        {#if askCode}
+          <CodeField
+            id="login-code"
+            label={tr('Two-factor code')}
+            hint={tr('The 6 digits from your app, or a recovery code.')}
+            autofocus
+            bind:value={code}
           />
-        </div>
+        {:else}
+          <div>
+            <label for="login-username" class={fieldLabel}>{tr('Username')}</label>
+            <input
+              id="login-username"
+              type="text"
+              name="username"
+              required
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              bind:value={username}
+              placeholder="admin"
+              class="{inputField} w-full"
+            />
+          </div>
 
-        <PasswordField
-          id="login-password"
-          label={tr('Password')}
-          autocomplete="current-password"
-          placeholder={tr('Enter password')}
-          bind:value={password}
-        />
+          <PasswordField
+            id="login-password"
+            label={tr('Password')}
+            autocomplete="current-password"
+            placeholder={tr('Enter password')}
+            bind:value={password}
+          />
+        {/if}
 
         {#if error}
           <div role="alert" class="{alert('danger')} px-3.5 py-2.5">
@@ -106,6 +131,9 @@
         <button type="submit" disabled={loading} class="{btn('primary')} w-full">
           {loading ? tr('Signing in...') : tr('Sign in')}
         </button>
+        {#if askCode}
+          <button type="button" onclick={startOver} class="{btn('secondary')} w-full">{tr('Back')}</button>
+        {/if}
       </form>
     </div>
 

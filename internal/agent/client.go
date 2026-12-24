@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -43,6 +44,9 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 	if strings.TrimSpace(cfg.ServerURL) == "" {
 		return nil, errors.New("server URL is required")
 	}
+	if _, err := BuildWebSocketURL(cfg.ServerURL); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(cfg.Token) == "" {
 		return nil, errors.New("agent token is required")
 	}
@@ -68,15 +72,23 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 	return &Client{cfg: cfg}, nil
 }
 
-// BuildWebSocketURL normalizes an HTTP/HTTPS/WS/WSS server address to its /ws/agent WebSocket endpoint.
+// ErrInsecureServerURL refuses a connection that others on the network could read.
+var ErrInsecureServerURL = errors.New("the panel address must start with https://, because the agent token, env values, and registry logins travel over this connection; http:// is only accepted for localhost")
+
+// BuildWebSocketURL turns the address of the panel into its /ws/agent WebSocket endpoint. Without a
+// scheme it means https. Only a panel on the same machine may be reached without TLS.
 func BuildWebSocketURL(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
-	if !strings.Contains(trimmed, "://") {
-		trimmed = "ws://" + trimmed
+	hasScheme := strings.Contains(trimmed, "://")
+	if !hasScheme {
+		trimmed = "https://" + trimmed
 	}
 	u, err := url.Parse(trimmed)
 	if err != nil {
 		return "", fmt.Errorf("parse server url: %w", err)
+	}
+	if !hasScheme && isLoopback(u.Hostname()) {
+		u.Scheme = "ws"
 	}
 	switch strings.ToLower(u.Scheme) {
 	case "http":
@@ -87,10 +99,22 @@ func BuildWebSocketURL(raw string) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported server url scheme %q", u.Scheme)
 	}
+	u.Scheme = strings.ToLower(u.Scheme)
+	if u.Scheme == "ws" && !isLoopback(u.Hostname()) {
+		return "", ErrInsecureServerURL
+	}
 	if u.Path == "" || u.Path == "/" {
 		u.Path = "/ws/agent"
 	}
 	return u.String(), nil
+}
+
+func isLoopback(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.Unmap().IsLoopback()
 }
 
 // Run maintains a persistent outbound WebSocket connection with exponential backoff until ctx is canceled.

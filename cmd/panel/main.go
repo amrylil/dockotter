@@ -118,6 +118,7 @@ func runAgent(args []string, logger *slog.Logger) {
 func runResetPassword(args []string) error {
 	fs := flag.NewFlagSet("reset-password", flag.ExitOnError)
 	username := fs.String("user", "", "User to reset (default: the only user)")
+	disableTwoFactor := fs.Bool("disable-2fa", false, "Also turn off two-factor authentication, for a lost authenticator")
 	_ = fs.Parse(args)
 	if fs.NArg() > 0 {
 		return errors.New("reset-password takes no arguments; the new password is generated")
@@ -139,11 +140,18 @@ func runResetPassword(args []string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	name, password, err := auth.ResetPassword(ctx, database, *username)
+	// This binary may be newer than the server that last used the database.
+	if err := db.Migrate(ctx, database); err != nil {
+		return err
+	}
+	res, err := auth.ResetPassword(ctx, database, *username, *disableTwoFactor)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("New password for %s: %s\n", name, password)
+	fmt.Printf("New password for %s: %s\n", res.Username, res.Password)
+	if res.TwoFactor {
+		fmt.Println("Two-factor authentication is still on. If the authenticator and recovery codes are lost, run this again with --disable-2fa.")
+	}
 	fmt.Println("All sessions of this user have ended. Sign in, then choose your own password on the Account page.")
 	return nil
 }

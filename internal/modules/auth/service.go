@@ -19,13 +19,15 @@ import (
 
 // Service manages sessions.
 type Service struct {
-	db  *sql.DB
-	cfg *config.Config
+	db          *sql.DB
+	cfg         *config.Config
+	codeLimiter *rateLimiter // by user
+	now         func() time.Time
 }
 
 // NewService returns a Service.
 func NewService(database *sql.DB, cfg *config.Config) *Service {
-	return &Service{db: database, cfg: cfg}
+	return &Service{db: database, cfg: cfg, codeLimiter: newRateLimiter(codeLimit, codeWindow), now: time.Now}
 }
 
 // Session is a new session. Only the hash of its token is stored.
@@ -37,8 +39,9 @@ type Session struct {
 
 var errWrongLogin = apperr.Unauthorized("invalid username or password")
 
-// Login checks the credentials and starts a session.
-func (s *Service) Login(ctx context.Context, username, password string) (*Session, error) {
+// Login checks the credentials and starts a session. It fails with errCodeRequired if the user also
+// needs a two-factor code and code is empty.
+func (s *Service) Login(ctx context.Context, username, password, code string) (*Session, error) {
 	username = strings.TrimSpace(username)
 	if username == "" || password == "" {
 		return nil, apperr.Invalid("username and password are required")
@@ -52,6 +55,18 @@ func (s *Service) Login(ctx context.Context, username, password string) (*Sessio
 	}
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
 		return nil, errWrongLogin
+	}
+	if user.TOTPEnabled {
+		if strings.TrimSpace(code) == "" {
+			return nil, errCodeRequired
+		}
+		ok, err := s.useCode(ctx, user, code)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, apperr.Unauthorized(wrongCodeMessage)
+		}
 	}
 
 	now := time.Now().UTC()
@@ -88,44 +103,66 @@ func (s *Service) ChangePassword(ctx context.Context, user *db.User, token, curr
 	if err := validateNewPassword(current, next); err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(current)) != nil {
-		// Not Unauthorized: the session is still valid, and the web UI signs out on status 401.
-		return apperr.Invalid("current password is incorrect")
+	if err := checkPassword(user, current); err != nil {
+		return err
 	}
 	return setPassword(ctx, s.db, user.ID, next, crypto.HashToken(token))
 }
 
+// checkPassword confirms that a signed-in user knows their password.
+func checkPassword(user *db.User, password string) error {
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
+		// Not Unauthorized: the session is still valid, and the web UI signs out on status 401.
+		return apperr.Invalid("current password is incorrect")
+	}
+	return nil
+}
+
+// ResetResult is the new login of a user.
+type ResetResult struct {
+	Username  string
+	Password  string
+	TwoFactor bool // a code is still needed
+}
+
 // ResetPassword gives a user a random password without knowing the current one, and ends all their
-// sessions. It is meant for the command line only. username may be empty if there is a single user.
-func ResetPassword(ctx context.Context, database *sql.DB, username string) (name, password string, err error) {
+// sessions. With disableTwoFactor, the user also signs in without a code. It is meant for the
+// command line only. username may be empty if there is a single user.
+func ResetPassword(ctx context.Context, database *sql.DB, username string, disableTwoFactor bool) (*ResetResult, error) {
 	if username = strings.TrimSpace(username); username == "" {
 		names, err := db.ListUsernames(ctx, database)
 		if err != nil {
-			return "", "", err
+			return nil, err
 		}
 		switch len(names) {
 		case 0:
-			return "", "", errors.New("there are no users yet; start the panel with PANEL_ADMIN_USER and PANEL_ADMIN_PASS to create the first one")
+			return nil, errors.New("there are no users yet; start the panel with PANEL_ADMIN_USER and PANEL_ADMIN_PASS to create the first one")
 		case 1:
 			username = names[0]
 		default:
-			return "", "", fmt.Errorf("choose a user with --user: %s", strings.Join(names, ", "))
+			return nil, fmt.Errorf("choose a user with --user: %s", strings.Join(names, ", "))
 		}
 	}
 	user, err := db.GetUserByUsername(ctx, database, username)
 	if errors.Is(err, db.ErrNotFound) {
-		return "", "", fmt.Errorf("user %q not found", username)
+		return nil, fmt.Errorf("user %q not found", username)
 	}
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
-	if password, err = crypto.RandomHex(12); err != nil {
-		return "", "", err
+	password, err := crypto.RandomHex(12)
+	if err != nil {
+		return nil, err
+	}
+	if disableTwoFactor {
+		if err := db.DisableTOTP(ctx, database, user.ID); err != nil {
+			return nil, err
+		}
 	}
 	if err := setPassword(ctx, database, user.ID, password, ""); err != nil {
-		return "", "", err
+		return nil, err
 	}
-	return user.Username, password, nil
+	return &ResetResult{Username: user.Username, Password: password, TwoFactor: user.TOTPEnabled && !disableTwoFactor}, nil
 }
 
 func setPassword(ctx context.Context, database *sql.DB, userID int64, password, keepTokenHash string) error {

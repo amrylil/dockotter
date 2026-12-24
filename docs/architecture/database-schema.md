@@ -6,6 +6,7 @@ SQLite, satu file di `PANEL_DB_PATH`. Sumber kebenaran: `internal/db/migrations/
 
 ```text
 users 1──n sessions            (CASCADE)
+users 1──n recovery_codes      (CASCADE)
 nodes 1──n projects            (tanpa cascade; node terpakai tidak bisa dihapus)
 projects 1──n env_vars         (CASCADE)
 registries 1──n projects       (tanpa cascade; registry terpakai tidak bisa dihapus)
@@ -27,7 +28,8 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 
 | Tabel | Kolom penting | Catatan |
 | --- | --- | --- |
-| `users` | `username` unik, `password_hash`, `role` | Hash bcrypt |
+| `users` | `username` unik, `password_hash`, `role`, `totp_secret_enc`, `totp_enabled`, `totp_last_step` | Hash bcrypt. Secret 2FA terenkripsi, dan terisi juga saat 2FA belum selesai diaktifkan |
+| `recovery_codes` | `user_id`, `code_hash` | SHA-256 dari kode cadangan 2FA; dihapus setelah dipakai |
 | `sessions` | `token_hash` unik, `user_id`, `expires_at` | SHA-256 dari token cookie |
 | `nodes` | `name` unik, `is_local`, `agent_token_hash`, `status`, `last_seen_at` | `id=1` adalah node lokal, dibuat saat startup |
 | `projects` | `name` dan `slug` unik, `deploy_mode`, `work_dir`, `node_id`, `status`, `migrate_service`, `migrate_command` | Lihat kolom sensitif di bawah |
@@ -79,7 +81,7 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 
 ## Aturan migrasi
 
-1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `008`).
+1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `009`).
 2. Jangan mengubah file yang sudah dirilis. Nama file tercatat di `schema_migrations`, jadi perubahan tidak akan dijalankan ulang di instalasi lama.
 3. Migrasi berjalan otomatis saat startup, satu transaksi per file, urut nama file. Tidak ada migrasi turun.
 4. Kolom baru harus punya default atau boleh NULL, supaya data lama tetap valid.

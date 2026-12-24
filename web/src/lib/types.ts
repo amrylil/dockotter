@@ -138,6 +138,17 @@ export interface NodeInfo {
   agent_version?: string;
 }
 
+export interface TwoFactorStatus {
+  enabled: boolean;
+  recovery_codes_left: number;
+}
+
+export interface TwoFactorSetup {
+  secret: string;
+  /** otpauth:// address for the QR code. */
+  uri: string;
+}
+
 export interface CreateNodeResult {
   node: NodeInfo;
   agent_token: string;

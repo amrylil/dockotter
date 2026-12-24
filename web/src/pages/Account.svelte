@@ -1,5 +1,6 @@
 <script lang="ts">
   import PasswordField from '../components/PasswordField.svelte';
+  import TwoFactorCard from '../components/TwoFactorCard.svelte';
   import { api } from '../lib/api';
   import { tr } from '../lib/i18n.svelte';
   import type { User } from '../lib/types';
@@ -88,4 +89,6 @@
       {saving ? tr('Saving...') : tr('Change password')}
     </button>
   </form>
+
+  <TwoFactorCard />
 </div>

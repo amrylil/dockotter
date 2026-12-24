@@ -25,6 +25,8 @@ import type {
   SaveDomainProviderPayload,
   Target,
   TargetPayload,
+  TwoFactorSetup,
+  TwoFactorStatus,
   User,
 } from './types';
 
@@ -37,6 +39,12 @@ export class ApiError extends Error {
     this.status = status;
     this.payload = payload;
   }
+}
+
+/** Tells whether a login failed only because the two-factor code was missing. */
+export function needsTwoFactorCode(err: unknown): boolean {
+  const payload = err instanceof ApiError ? err.payload : null;
+  return typeof payload === 'object' && payload !== null && 'two_factor_required' in payload;
 }
 
 let unauthorizedHandler: (() => void) | null = null;
@@ -91,10 +99,11 @@ interface StartedDeployments {
 export const api = {
   getHealth: () => apiFetch<HealthInfo>('/api/health'),
 
-  login: (username: string, password: string) =>
+  /** Without a code it fails with needsTwoFactorCode() if the user has to send one. */
+  login: (username: string, password: string, code: string) =>
     apiFetch<{ user: User }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, code }),
     }),
 
   logout: () =>
@@ -106,6 +115,26 @@ export const api = {
     apiFetch<{ status: string }>('/api/auth/password', {
       method: 'PUT',
       body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    }),
+
+  getTwoFactor: () => apiFetch<{ two_factor: TwoFactorStatus }>('/api/auth/2fa'),
+
+  setupTwoFactor: (password: string) =>
+    apiFetch<{ setup: TwoFactorSetup }>('/api/auth/2fa/setup', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
+  enableTwoFactor: (code: string) =>
+    apiFetch<{ recovery_codes: string[] }>('/api/auth/2fa/enable', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+
+  disableTwoFactor: (password: string, code: string) =>
+    apiFetch<{ status: string }>('/api/auth/2fa/disable', {
+      method: 'POST',
+      body: JSON.stringify({ password, code }),
     }),
 
   getMe: () => apiFetch<{ user: User }>('/api/auth/me'),

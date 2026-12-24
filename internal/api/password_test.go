@@ -87,12 +87,12 @@ func TestResetPassword(t *testing.T) {
 	ctx := context.Background()
 	cookie := env.loginAsAdmin(t)
 
-	if _, _, err := auth.ResetPassword(ctx, env.db, "nobody"); err == nil {
+	if _, err := auth.ResetPassword(ctx, env.db, "nobody", false); err == nil {
 		t.Fatal("expected an error for an unknown user")
 	}
-	name, password, err := auth.ResetPassword(ctx, env.db, "")
-	if err != nil || name != env.cfg.AdminUser {
-		t.Fatalf("reset password: %q, %v", name, err)
+	res, err := auth.ResetPassword(ctx, env.db, "", false)
+	if err != nil || res.Username != env.cfg.AdminUser {
+		t.Fatalf("reset password: %+v, %v", res, err)
 	}
 	if code := env.doRequest(t, http.MethodGet, "/api/auth/me", nil, cookie).Code; code != http.StatusUnauthorized {
 		t.Errorf("expected all sessions to end, got %d", code)
@@ -100,14 +100,14 @@ func TestResetPassword(t *testing.T) {
 	if code := env.loginStatus(t, env.cfg.AdminPass); code != http.StatusUnauthorized {
 		t.Errorf("expected the old password to be refused, got %d", code)
 	}
-	if code := env.loginStatus(t, password); code != http.StatusOK {
+	if code := env.loginStatus(t, res.Password); code != http.StatusOK {
 		t.Errorf("expected the new password to work, got %d", code)
 	}
 
 	if _, err := env.db.Exec(`INSERT INTO users (username, password_hash, role) VALUES ('second', 'x', 'admin')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := auth.ResetPassword(ctx, env.db, ""); err == nil || !strings.Contains(err.Error(), "admin, second") {
+	if _, err := auth.ResetPassword(ctx, env.db, "", false); err == nil || !strings.Contains(err.Error(), "admin, second") {
 		t.Errorf("expected to be asked for a user, got %v", err)
 	}
 }

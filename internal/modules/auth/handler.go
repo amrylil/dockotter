@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -51,6 +52,10 @@ func (h *Handler) PublicRoutes(r chi.Router) {
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/api/auth/me", h.me)
 	r.Put("/api/auth/password", h.changePassword)
+	r.Get("/api/auth/2fa", h.twoFactor)
+	r.Post("/api/auth/2fa/setup", h.setupTwoFactor)
+	r.Post("/api/auth/2fa/enable", h.enableTwoFactor)
+	r.Post("/api/auth/2fa/disable", h.disableTwoFactor)
 }
 
 type userResponse struct {
@@ -76,13 +81,18 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
-	session, err := h.svc.Login(r.Context(), req.Username, req.Password)
+	session, err := h.svc.Login(r.Context(), req.Username, req.Password, req.Code)
+	if errors.Is(err, errCodeRequired) {
+		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error(), "two_factor_required": true})
+		return
+	}
 	if err != nil {
-		httpx.Fail(h.logger, w, r, err, "internal server error")
+		h.fail(w, r, err, "internal server error")
 		return
 	}
 	h.setCookie(w, session.Token, session.ExpiresAt, int(h.svc.cfg.SessionTTL.Seconds()))
@@ -120,14 +130,8 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
-	user, ok := userFromContext(r.Context())
-	cookie, err := r.Cookie(CookieName)
-	if !ok || err != nil {
-		httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
-		return
-	}
-	// Someone with a stolen session must not be able to guess the password.
-	if !allow(w, h.passwordLimiter, strconv.FormatInt(user.ID, 10), "too many password attempts, please try again later") {
+	user, token, ok := currentSession(w, r)
+	if !ok || !h.allowPassword(w, user) {
 		return
 	}
 	var req struct {
@@ -137,7 +141,7 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
-	if err := h.svc.ChangePassword(r.Context(), user, cookie.Value, req.CurrentPassword, req.NewPassword); err != nil {
+	if err := h.svc.ChangePassword(r.Context(), user, token, req.CurrentPassword, req.NewPassword); err != nil {
 		httpx.Fail(h.logger, w, r, err, "failed to change password")
 		return
 	}
@@ -145,12 +149,114 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+func (h *Handler) twoFactor(w http.ResponseWriter, r *http.Request) {
+	user, _, ok := currentSession(w, r)
+	if !ok {
+		return
+	}
+	status, err := h.svc.TwoFactor(r.Context(), user)
+	if err != nil {
+		h.fail(w, r, err, "failed to load two-factor authentication")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"two_factor": status})
+}
+
+func (h *Handler) setupTwoFactor(w http.ResponseWriter, r *http.Request) {
+	user, _, ok := currentSession(w, r)
+	if !ok || !h.allowPassword(w, user) {
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if !httpx.ReadJSON(w, r, &req) {
+		return
+	}
+	setup, err := h.svc.SetupTwoFactor(r.Context(), user, req.Password, r.Host)
+	if err != nil {
+		h.fail(w, r, err, "failed to set up two-factor authentication")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"setup": setup})
+}
+
+func (h *Handler) enableTwoFactor(w http.ResponseWriter, r *http.Request) {
+	user, token, ok := currentSession(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Code string `json:"code"`
+	}
+	if !httpx.ReadJSON(w, r, &req) {
+		return
+	}
+	codes, err := h.svc.EnableTwoFactor(r.Context(), user, token, req.Code)
+	if err != nil {
+		h.fail(w, r, err, "failed to turn on two-factor authentication")
+		return
+	}
+	h.logger.Info("two-factor authentication enabled", "username", user.Username)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
+}
+
+func (h *Handler) disableTwoFactor(w http.ResponseWriter, r *http.Request) {
+	user, _, ok := currentSession(w, r)
+	if !ok || !h.allowPassword(w, user) {
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+		Code     string `json:"code"`
+	}
+	if !httpx.ReadJSON(w, r, &req) {
+		return
+	}
+	if err := h.svc.DisableTwoFactor(r.Context(), user, req.Password, req.Code); err != nil {
+		h.fail(w, r, err, "failed to turn off two-factor authentication")
+		return
+	}
+	h.logger.Info("two-factor authentication disabled", "username", user.Username)
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// currentSession returns the user and token of a request that passed RequireSession.
+func currentSession(w http.ResponseWriter, r *http.Request) (*db.User, string, bool) {
+	user, ok := userFromContext(r.Context())
+	cookie, err := r.Cookie(CookieName)
+	if !ok || err != nil {
+		httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
+		return nil, "", false
+	}
+	return user, cookie.Value, true
+}
+
+// allowPassword limits how often a session can try a password, so that a stolen one cannot be used
+// to guess it.
+func (h *Handler) allowPassword(w http.ResponseWriter, user *db.User) bool {
+	return allow(w, h.passwordLimiter, strconv.FormatInt(user.ID, 10), "too many password attempts, please try again later")
+}
+
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error, fallback string) {
+	var tooMany tooManyCodesError
+	if errors.As(err, &tooMany) {
+		tooManyRequests(w, tooMany.retryAfter, tooMany.Error())
+		return
+	}
+	httpx.Fail(h.logger, w, r, err, fallback)
+}
+
+func tooManyRequests(w http.ResponseWriter, retryAfter time.Duration, message string) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
+	httpx.WriteError(w, http.StatusTooManyRequests, message)
+}
+
 // allow counts an attempt of key, answering the request itself when there were too many.
 func allow(w http.ResponseWriter, limiter *rateLimiter, key, message string) bool {
 	allowed, retryAfter := limiter.Allow(key)
 	if !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
-		httpx.WriteError(w, http.StatusTooManyRequests, message)
+		tooManyRequests(w, retryAfter, message)
 	}
 	return allowed
 }
