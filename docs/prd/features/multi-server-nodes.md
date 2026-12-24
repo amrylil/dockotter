@@ -44,7 +44,7 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 
 - Agent menolak `--server` tanpa HTTPS sebelum mengirim token. Pengecualiannya hanya `localhost` dan alamat loopback, untuk panel di mesin yang sama; alamat jaringan lokal seperti `10.0.0.5` juga ditolak. Alamat tanpa skema dianggap `https://`.
 - Aturan itu ada di agent, bukan di panel, karena panel di belakang proxy tidak bisa memastikan cara agent tersambung. Agent v2.3.2 atau lebih lama masih menerima `http://`.
-- `install_command` selalu memakai `https://`, kecuali panel dibuka lewat `localhost`. Jika panel dibuka tanpa HTTPS, UI mengingatkan untuk mengganti alamatnya.
+- `install_command` memakai [`PANEL_PUBLIC_URL`](public-address.md) jika diisi. Jika tidak, alamat yang sedang dibuka dengan `https://`, kecuali panel dibuka lewat `localhost`. Jika panel dibuka tanpa HTTPS, UI mengingatkan untuk mengganti alamatnya.
 - Lewat koneksi ini, nilai env var, login pull registry, dan token Git (hanya untuk project `build` tanpa registry) dikirim ke agent dalam plaintext di dalam koneksi. Data project yang ikut terkirim dibatasi `stackOf`, tanpa `webhook_secret` dan secret lain.
 - Agent menjalankan perintah Docker dari panel tanpa allowlist path sendiri. Panel yang diretas berarti seluruh worker ikut terdampak.
 

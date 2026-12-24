@@ -224,6 +224,10 @@ func runServer(logger *slog.Logger) {
 	apiServer := api.NewServer(database, cfg, resolver, runnerMgr, logger)
 	apiServer.SetAgentHub(hub)
 
+	if cfg.PublicURL != "" {
+		logger.Info("only webhooks and agents are served at the public address", "public_url", cfg.PublicURL)
+	}
+
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiServer.Router(),

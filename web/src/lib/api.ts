@@ -16,6 +16,7 @@ import type {
   HealthInfo,
   HostMetrics,
   NodeInfo,
+  PanelSettings,
   Project,
   ProjectPayload,
   Registry,
@@ -97,6 +98,8 @@ interface StartedDeployments {
 }
 
 export const api = {
+  getSettings: () => apiFetch<{ settings: PanelSettings }>('/api/settings'),
+
   getHealth: () => apiFetch<HealthInfo>('/api/health'),
 
   /** Without a code it fails with needsTwoFactorCode() if the user has to send one. */

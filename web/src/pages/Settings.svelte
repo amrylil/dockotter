@@ -48,6 +48,7 @@
   let deleting = $state(false);
   let confirmDelete = $state(false);
   let copiedKey = $state('');
+  let publicUrl = $state('');
   let message = $state('');
   let error = $state('');
 
@@ -80,6 +81,12 @@
       .listNodes()
       .then((res) => {
         nodes = res.nodes ?? [];
+      })
+      .catch(() => {});
+    api
+      .getSettings()
+      .then((res) => {
+        publicUrl = res.settings.public_url;
       })
       .catch(() => {});
   });
@@ -173,7 +180,7 @@
     {error || tr('Project not found')}
   </div>
 {:else}
-  {@const origin = typeof window !== 'undefined' ? window.location.origin : ''}
+  {@const origin = publicUrl || window.location.origin}
   {@const ghWebhook = `${origin}/api/webhooks/github/${project.slug}`}
   {@const glWebhook = `${origin}/api/webhooks/gitlab/${project.slug}`}
 

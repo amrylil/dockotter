@@ -156,6 +156,48 @@ Jika memakai versi tetap, termasuk pra-rilis, ganti dulu `PANEL_VERSION` di `.en
 
 Perbarui agent di semua worker setelah memperbarui panel.
 
+### Panel hanya lewat VPN (Tailscale)
+
+> Perlu versi setelah `v2.4.0`.
+
+Dengan `PANEL_PUBLIC_URL`, alamat panel di internet hanya melayani webhook dan agent. Halaman login, UI, dan API lainnya ditolak di sana, dan hanya bisa dibuka lewat alamat lain, misalnya Tailscale. Server worker tidak perlu memasang Tailscale.
+
+| Dibuka lewat | Yang dilayani |
+| --- | --- |
+| `https://panel.domain-anda.com` (internet) | Webhook dan agent |
+| `https://nama-server.nama-tailnet.ts.net` (Tailscale) | Semua |
+| `http://127.0.0.1:8080` di server itu | Semua |
+
+1. Pasang [Tailscale](https://tailscale.com/docs/install) di server panel dan di komputer yang boleh membuka panel, lalu masukkan semuanya ke tailnet yang sama.
+2. Di halaman **DNS** Tailscale, aktifkan **MagicDNS** dan **HTTPS Certificates**. Nama server akan tercatat di log sertifikat publik, jadi jangan pakai nama yang rahasia.
+3. Di server panel, buka panel untuk tailnet. Sesuaikan `8080` dengan `PANEL_HOST_PORT` Anda:
+   ```bash
+   sudo tailscale serve --bg 8080
+   tailscale serve status        # menampilkan alamat https://...ts.net
+   ```
+4. Pastikan `PANEL_COOKIE_SECURE=true` di `.env`, lalu **coba login lewat alamat `ts.net` itu**. Lanjutkan hanya jika berhasil.
+5. Isi alamat internet di `.env`. Pakai domain panel yang sekarang, supaya webhook dan agent yang sudah terpasang tetap jalan:
+   ```bash
+   PANEL_PUBLIC_URL=https://panel.domain-anda.com
+   ```
+6. `docker-compose.yml` dari `v2.4.0` atau lebih lama belum meneruskan nilai itu. Ambil yang baru, lalu jalankan ulang. Jika file lama pernah Anda ubah, pindahkan perubahannya dari `.bak`:
+   ```bash
+   grep -q PANEL_PUBLIC_URL docker-compose.yml || {
+     cp docker-compose.yml docker-compose.yml.bak
+     curl -fsSLO https://raw.githubusercontent.com/amrylil/dockotter/main/docker-compose.yml
+   }
+   docker compose up -d
+   ```
+7. **Periksa dari internet.** Jawabannya harus `only webhooks and agents are served at this address`:
+   ```bash
+   curl https://panel.domain-anda.com/
+   ```
+
+* Hapus domain lain yang masih mengarah ke panel, karena hanya alamat di `PANEL_PUBLIC_URL` yang dibatasi. Reverse proxy harus meneruskan header `Host` asli, seperti config dari installer dan Cloudflare Tunnel.
+* Semua perangkat di tailnet bisa membuka halaman login. Batasi lewat [access control Tailscale](https://tailscale.com/docs/features/access-control) jika tailnet dipakai banyak orang.
+* **Jika Tailscale bermasalah**, buka panel lewat SSH: `ssh -L 8080:127.0.0.1:8080 user@server-panel`, lalu `http://localhost:8080`. Jangan lupa jalur SSH ini harus tetap bisa dipakai tanpa Tailscale.
+* Cara ini juga berlaku untuk WireGuard atau VPN lain.
+
 ### Ganti atau reset password
 
 Klik nama pengguna di kanan atas, lalu ganti password di halaman **Akun**. Mengubah `PANEL_ADMIN_PASS` di `.env` tidak mengganti password, karena nilainya hanya dipakai saat panel pertama kali jalan.
@@ -355,6 +397,7 @@ Cek metadata build pada binary hasil compile:
 | `PANEL_ADMIN_USER` | — | Opsional | Username admin awal (di-seed otomatis jika tabel `users` kosong) |
 | `PANEL_ADMIN_PASS` | — | Opsional | Password admin awal (wajib diisi berpasangan dengan `PANEL_ADMIN_USER`). Mengubahnya setelah itu tidak berpengaruh |
 | `PANEL_COOKIE_SECURE` | `false` | Tidak | Set `true` di produksi HTTPS (misal di belakang Cloudflare Tunnel) |
+| `PANEL_PUBLIC_URL` | — | Tidak | Alamat `https://` di internet yang hanya melayani webhook dan agent. [Panduan](#panel-hanya-lewat-vpn-tailscale) |
 | `PANEL_SESSION_TTL` | `168h` | Tidak | Masa berlaku session login (contoh: `24h`, `168h`) |
 | `PANEL_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128` | Tidak | IP/CIDR reverse proxy yang boleh mengirim `X-Forwarded-For`, dipisah koma. Default di `docker-compose.yml` juga mencakup `172.16.0.0/12` (jaringan Docker). Isi alamat proxy jika berada di mesin lain |
 
@@ -372,6 +415,7 @@ Cek metadata build pada binary hasil compile:
 
 ### Authenticated (membutuhkan cookie `dockpilot_session`)
 * `GET /api/auth/me` — Profil user yang sedang login.
+* `GET /api/settings` — Alamat publik panel (`public_url`).
 * `GET /api/auth/2fa`, `POST /api/auth/2fa/setup`, `/enable`, `/disable` — Status dan pengaturan verifikasi dua langkah.
 * `PUT /api/auth/password` — Ganti password; session lain milik user itu berakhir.
 * `GET /api/host/metrics` — Statistik real-time CPU, RAM, Disk (`/` & `PANEL_DATA_DIR`), uptime, dan info OS.

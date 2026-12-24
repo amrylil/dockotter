@@ -27,15 +27,25 @@ func (s *Server) routes() {
 
 	sessions := auth.NewHandler(auth.NewService(s.db, s.cfg), s.logger)
 	servers := nodes.NewHandler(s.nodes, s.logger)
+	hooks := webhooks.NewHandler(webhooks.NewService(s.db, s.runner), s.logger)
+
+	// All that is served at the public address, if there is one.
+	public := chi.NewRouter()
+	servers.PublicRoutes(public)
+	hooks.PublicRoutes(public)
+	public.NotFound(notPublic)
+	public.MethodNotAllowed(notPublic)
+	s.router.Use(onlyAtPublicURL(s.cfg.PublicURL, public))
 
 	// These work without a session. Webhooks and agents are verified by their handlers.
 	s.router.Get("/api/health", s.handleHealth)
 	sessions.PublicRoutes(s.router)
 	servers.PublicRoutes(s.router)
-	webhooks.NewHandler(webhooks.NewService(s.db, s.runner), s.logger).PublicRoutes(s.router)
+	hooks.PublicRoutes(s.router)
 
 	s.router.Group(func(r chi.Router) {
 		r.Use(sessions.RequireSession)
+		r.Get("/api/settings", s.handleSettings)
 		sessions.Routes(r)
 		servers.Routes(r)
 		files.NewHandler(files.NewService(s.cfg), s.logger).Routes(r)

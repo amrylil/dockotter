@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -32,6 +33,9 @@ type Config struct {
 	SessionTTL     time.Duration
 	// TrustedProxies lists CIDR prefixes of reverse proxies whose X-Forwarded-For header is honored.
 	TrustedProxies []string
+	// PublicURL is the address that webhooks and agents use, without a trailing slash. If it is set,
+	// nothing else is served there. Empty serves everything everywhere.
+	PublicURL string
 }
 
 // Load reads and validates configuration from environment variables.
@@ -68,6 +72,11 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	publicURL, err := parsePublicURL(os.Getenv("PANEL_PUBLIC_URL"))
+	if err != nil {
+		return nil, err
+	}
+
 	adminUser := strings.TrimSpace(os.Getenv("PANEL_ADMIN_USER"))
 	adminPass := os.Getenv("PANEL_ADMIN_PASS")
 	if (adminUser == "") != (adminPass == "") {
@@ -85,7 +94,27 @@ func Load() (*Config, error) {
 		CookieSecure:   cookieSecure,
 		SessionTTL:     sessionTTL,
 		TrustedProxies: trustedProxies,
+		PublicURL:      publicURL,
 	}, nil
+}
+
+// parsePublicURL accepts only an https origin, because agents refuse anything else. The address of
+// this machine is refused, because it has to stay open for the panel itself.
+func parsePublicURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") || u.Hostname() == "" ||
+		strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return "", fmt.Errorf("invalid PANEL_PUBLIC_URL %q: must look like https://hook.example.com", raw)
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if addr, err := netip.ParseAddr(host); host == "localhost" || err == nil && addr.IsLoopback() {
+		return "", fmt.Errorf("invalid PANEL_PUBLIC_URL %q: must be reachable from the internet", raw)
+	}
+	return "https://" + strings.TrimSuffix(strings.ToLower(u.Host), "."), nil
 }
 
 // ParseMasterKey parses a 32-byte encryption key from 64-char hex, base64, or raw 32-byte text.

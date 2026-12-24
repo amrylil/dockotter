@@ -106,10 +106,14 @@ func (h *Handler) rotateToken(w http.ResponseWriter, r *http.Request) {
 
 // writeAccess sends a node with its new agent token and the command that installs the agent.
 func (h *Handler) writeAccess(w http.ResponseWriter, r *http.Request, status int, a *Access) {
+	server := h.svc.cfg.PublicURL
+	if server == "" {
+		server = panelURL(r)
+	}
 	httpx.WriteJSON(w, status, map[string]any{
 		"node":            toResponse(a.Node),
 		"agent_token":     a.Token,
-		"install_command": installCommand(panelURL(r), h.svc.cfg.AllowedBaseDir, a.Node.Name, a.Token),
+		"install_command": installCommand(server, h.svc.cfg.AllowedBaseDir, a.Node.Name, a.Token),
 	})
 }
 

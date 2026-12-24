@@ -205,7 +205,7 @@
             {copiedKey === 'cmd' ? tr('Copied') : tr('Copy')}
           </button>
         </div>
-        {#if window.location.protocol !== 'https:'}
+        {#if window.location.protocol !== 'https:' && issuedCreds.install_command.includes(window.location.host)}
           <p class="{alert('warning')} px-3 py-2">
             {tr('You opened this panel without HTTPS. Before running the command on another server, replace the address after --server with the public https:// address of the panel. Agents refuse http://.')}
           </p>

@@ -11,6 +11,8 @@ Semua rute didaftarkan di `internal/api/routes.go`, dikelompokkan per fitur. Daf
 | Webhook | `X-Hub-Signature-256` atau `X-Gitlab-Token` | `/api/webhooks/*` |
 | Publik | — | `GET /api/health`, `POST /api/auth/login`, `POST /api/auth/logout` |
 
+Jika `PANEL_PUBLIC_URL` diisi, alamat itu hanya melayani jalur agent dan webhook. Lihat [alamat publik](../prd/features/public-address.md).
+
 ## Request
 
 - Body JSON maksimal 1 MiB (webhook 5 MiB, chunk upload 95 MiB).

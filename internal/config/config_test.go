@@ -57,6 +57,7 @@ func TestLoadDefaultsAndValidation(t *testing.T) {
 	t.Setenv("PANEL_COOKIE_SECURE", "")
 	t.Setenv("PANEL_SESSION_TTL", "")
 	t.Setenv("PANEL_TRUSTED_PROXIES", "")
+	t.Setenv("PANEL_PUBLIC_URL", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -148,6 +149,31 @@ func TestEnsureDirs(t *testing.T) {
 		info, err := os.Stat(dir)
 		if err != nil || !info.IsDir() {
 			t.Fatalf("expected directory %s to exist", dir)
+		}
+	}
+}
+
+func TestParsePublicURL(t *testing.T) {
+	for raw, want := range map[string]string{
+		"":                               "",
+		" https://hook.example.com/ ":    "https://hook.example.com",
+		"HTTPS://Hook.Example.com:8443":  "https://hook.example.com:8443",
+		"https://hook.example.com.":      "https://hook.example.com",
+		"http://hook.example.com":        "error",
+		"hook.example.com":               "error",
+		"https://":                       "error",
+		"https://hook.example.com/panel": "error",
+		"https://hook.example.com?a=b":   "error",
+		"https://user@hook.example.com":  "error",
+		"https://localhost:8080":         "error",
+		"https://127.0.0.1":              "error",
+	} {
+		got, err := parsePublicURL(raw)
+		if err != nil {
+			got = "error"
+		}
+		if got != want {
+			t.Errorf("parsePublicURL(%q) = %q, want %q", raw, got, want)
 		}
 	}
 }

@@ -138,6 +138,11 @@ export interface NodeInfo {
   agent_version?: string;
 }
 
+export interface PanelSettings {
+  /** Internet address of webhooks and agents. Empty if it is the address of the panel itself. */
+  public_url: string;
+}
+
 export interface TwoFactorStatus {
   enabled: boolean;
   recovery_codes_left: number;
