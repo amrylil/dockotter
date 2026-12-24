@@ -15,7 +15,7 @@ Jika `PANEL_PUBLIC_URL` diisi, alamat itu hanya melayani jalur agent dan webhook
 
 ## Request
 
-- Body JSON maksimal 1 MiB (webhook 5 MiB, chunk upload 95 MiB).
+- Body JSON maksimal 1 MiB (webhook 5 MiB, chunk upload 95 MiB, file backup 256 MiB).
 - Nama field memakai `snake_case`.
 - Field yang tidak dikenal diabaikan, tetapi data tambahan setelah objek JSON ditolak.
 - ID di path harus bilangan bulat positif.
@@ -35,6 +35,7 @@ Data dibungkus dengan nama resource:
 - Pengecualian: `steps` pada detail dan riwayat deployment tidak dikirim jika kosong (masih antre, atau deployment lama). Isinya `name`, `status`, `error`, `started_at`, `finished_at`.
 - `target_id` dan `release_id` pada deployment tidak dikirim jika tidak ada (target sudah dihapus, atau deployment lama).
 - Waktu memakai format RFC 3339 dalam UTC.
+- `POST /api/backup` mengembalikan file biner, bukan JSON. Jika gagal, jawabannya tetap JSON.
 - Pengecualian yang tidak dibungkus: `/api/health`, metrik host dan node, `/api/fs/dirs`, serta preview domain.
 
 ## Response error
@@ -69,7 +70,7 @@ Tiga kasus menyimpang dari pola umum:
 | 401 | Belum login, session habis, atau signature/token salah |
 | 403 | Folder tidak bisa dibaca |
 | 404 | Tidak ditemukan |
-| 409 | Konflik: tidak ada target gagal yang bisa diulang, nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, tunnel sudah dipakai server lain, atau node/registry/target masih dipakai |
+| 409 | Konflik: tidak ada target gagal yang bisa diulang, nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, tunnel sudah dipakai server lain, node/registry/target masih dipakai, atau restore saat ada deployment |
 | 426 | Versi MAJOR agent tidak cocok |
 | 429 | Terlalu banyak percobaan login, password, atau kode 2FA; lihat `Retry-After` |
 | 500 | Kesalahan internal |

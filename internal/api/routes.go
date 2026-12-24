@@ -5,6 +5,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/amrylil/dockpilot/internal/modules/auth"
+	"github.com/amrylil/dockpilot/internal/modules/backup"
 	"github.com/amrylil/dockpilot/internal/modules/deployments"
 	"github.com/amrylil/dockpilot/internal/modules/domains"
 	"github.com/amrylil/dockpilot/internal/modules/envvars"
@@ -48,6 +49,7 @@ func (s *Server) routes() {
 		r.Get("/api/settings", s.handleSettings)
 		sessions.Routes(r)
 		servers.Routes(r)
+		backup.NewHandler(backup.NewService(s.db, s.cfg, s.runner, s.nodes, s.logger), sessions, s.logger).Routes(r)
 		files.NewHandler(files.NewService(s.cfg), s.logger).Routes(r)
 		registries.NewHandler(registries.NewService(s.db, s.cfg, s.exec), s.logger).Routes(r)
 		projects.NewHandler(s.projects, s.logger).Routes(r)

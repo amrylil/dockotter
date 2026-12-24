@@ -26,6 +26,8 @@ var (
 	ErrNoTargetForBranch = fmt.Errorf("%w: no target follows branch", ErrInvalidDeployRequest)
 	// ErrNothingToRetry indicates a release without failed targets that can still be retried.
 	ErrNothingToRetry = errors.New("no failed target can be retried; targets that already received a newer deployment are left alone")
+	// ErrBusy indicates that deployments are running or waiting.
+	ErrBusy = errors.New("deployments are running")
 )
 
 // DeployRequest specifies parameters to enqueue a deployment job.
@@ -117,6 +119,16 @@ func (m *Manager) Recover(ctx context.Context) error {
 		m.logger.Warn("recovered interrupted deployments on startup", "count", len(interrupted))
 	}
 	return nil
+}
+
+// WhileIdle runs fn while no deployment can start, or returns ErrBusy if there are unfinished ones.
+func (m *Manager) WhileIdle(fn func() error) error {
+	m.enqueueMu.Lock()
+	defer m.enqueueMu.Unlock()
+	if !m.queue.empty() {
+		return ErrBusy
+	}
+	return fn()
 }
 
 // Shutdown cancels in-flight jobs and waits for worker goroutines to exit until ctx expires.

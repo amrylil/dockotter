@@ -232,6 +232,20 @@ func currentSession(w http.ResponseWriter, r *http.Request) (*db.User, string, b
 	return user, cookie.Value, true
 }
 
+// ConfirmPassword checks the password of the signed-in user before something sensitive, answering the
+// request itself if it is wrong.
+func (h *Handler) ConfirmPassword(w http.ResponseWriter, r *http.Request, password string) bool {
+	user, _, ok := currentSession(w, r)
+	if !ok || !h.allowPassword(w, user) {
+		return false
+	}
+	if err := checkPassword(user, password); err != nil {
+		h.fail(w, r, err, "failed to check password")
+		return false
+	}
+	return true
+}
+
 // allowPassword limits how often a session can try a password, so that a stolen one cannot be used
 // to guess it.
 func (h *Handler) allowPassword(w http.ResponseWriter, user *db.User) bool {

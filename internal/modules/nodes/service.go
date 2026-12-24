@@ -233,6 +233,13 @@ func (s *Service) disconnect(id int64) {
 	}
 }
 
+// DisconnectAll ends the connections of all agents, which then connect again by themselves.
+func (s *Service) DisconnectAll() {
+	if s.hub != nil {
+		s.hub.CloseAll()
+	}
+}
+
 // live adds the connection status to a stored node. The panel's own node is always online.
 func (s *Service) live(stored *db.Node) Node {
 	n := Node{Node: *stored}

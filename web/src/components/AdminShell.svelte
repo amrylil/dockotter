@@ -135,6 +135,7 @@
       { label: tr('Cluster nodes'), href: '/nodes', icon: 'server', active: path.startsWith('/nodes') },
       { label: tr('Registries'), href: '/registries', icon: 'database', active: path.startsWith('/registries') },
       { label: tr('Domains & SSL'), href: '/domains', icon: 'globe', active: path.startsWith('/domains') },
+      { label: tr('Backup'), href: '/backup', icon: 'download', active: path === '/backup' },
       { label: tr('Add a project'), href: '/projects/new', icon: 'circle-plus', active: path === '/projects/new' },
     ];
   });
@@ -158,6 +159,7 @@
       { label: tr('Registries'), hint: tr('GHCR, Docker Hub, custom'), path: '/registries' },
       { label: tr('Domains & SSL'), hint: tr('Cloudflare, Caddy, Nginx'), path: '/domains' },
       { label: tr('Add a project'), hint: tr('Create Compose stack'), path: '/projects/new' },
+      { label: tr('Backup'), hint: tr('Download or restore panel data'), path: '/backup' },
       { label: tr('Account'), hint: tr('Change password'), path: '/account' },
     ];
     const projRoutes: JumpItem[] = projectsList.map((p) => ({

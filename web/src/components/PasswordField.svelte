@@ -7,7 +7,7 @@
     id: string;
     label: string;
     value: string;
-    autocomplete: 'current-password' | 'new-password';
+    autocomplete: 'current-password' | 'new-password' | 'off';
     placeholder?: string;
     hint?: string;
   }

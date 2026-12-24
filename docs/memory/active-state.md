@@ -22,6 +22,8 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 - README memuat semua tutorial, dari instalasi sampai pemecahan masalah. Backup, restore, pindah server, dan backup database aplikasi sudah dicoba di container sementara (panel v2.4.0). Contoh domain aplikasi dicoba dengan Caddy tanpa HTTPS, belum dengan Nginx dan Cloudflare Tunnel.
 
+- Menu Backup ([PRD](../prd/features/backup.md)) selesai dan **belum dirilis**, direncanakan untuk v2.7.0 (README sudah menyebut versi itu). Tidak ada migrasi baru. Sudah dicoba memindahkan panel dengan agent asli ke instalasi lain dengan master key berbeda, di satu mesin. Belum dicoba: server terpisah, dan tampilannya di browser.
+
 ## Sedang dikerjakan
 
 **Merapikan backend**, disetujui pemilik repo: satu folder per fitur di `internal/modules/`, dengan arah `handler → service → db/runner/docker`. Port (interface) hanya untuk Docker (`Executor`, sudah ada) dan provider domain. URL, JSON, teks error, database, dan protokol agent tidak berubah. Setiap langkah dibandingkan dengan jawaban v2.3.0 untuk request yang sama.

@@ -61,7 +61,8 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 
 ## Kolom sensitif
 
-- Terenkripsi AES-256-GCM: `git_token_enc`, `registry_pass_enc`, `push_token_enc`, `pull_token_enc`, `value_enc`, `config_json_enc`.
+- Terenkripsi AES-256-GCM: `git_token_enc`, `registry_pass_enc`, `push_token_enc`, `pull_token_enc`, `value_enc`, `config_json_enc`, `totp_secret_enc`, `compose_enc`.
+- **Kolom terenkripsi harus berakhiran `_enc`, dan hanya kolom itu.** Restore mengenkripsi ulang kolom berdasarkan namanya; kolom dengan nama lain tidak akan bisa dibuka di server baru.
 - Hash: `password_hash`, `token_hash`, `agent_token_hash`.
 - **Plaintext:** `projects.webhook_secret`. Perlakukan file database sebagai rahasia.
 
@@ -81,7 +82,7 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 
 ## Aturan migrasi
 
-1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (sekarang: `009`).
+1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (terakhir: `010`).
 2. Jangan mengubah file yang sudah dirilis. Nama file tercatat di `schema_migrations`, jadi perubahan tidak akan dijalankan ulang di instalasi lama.
 3. Migrasi berjalan otomatis saat startup, satu transaksi per file, urut nama file. Tidak ada migrasi turun.
 4. Kolom baru harus punya default atau boleh NULL, supaya data lama tetap valid.
@@ -89,5 +90,7 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 6. Perbarui struct, daftar kolom SELECT, dan fungsi `scan*` bersamaan, lalu dokumen ini.
 
 ## Backup
+
+Cara utama adalah menu [Backup](../prd/features/backup.md) di panel, yang menyertakan master key. Bagian ini untuk menyalin file database langsung.
 
 Karena memakai WAL, menyalin `panel.db` saja saat panel berjalan bisa menghasilkan data yang tidak lengkap. Hentikan panel dulu, atau pakai `sqlite3 panel.db ".backup hasil.db"`. Simpan `PANEL_MASTER_KEY` terpisah; tanpa key itu, backup tidak bisa didekripsi. Langkah lengkapnya ada di [README](../../README.md#backup-panel).

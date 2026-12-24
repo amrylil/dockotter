@@ -37,6 +37,13 @@ func (q *turnQueue) join(key string) turn {
 	}}
 }
 
+// empty tells whether all jobs that joined are done.
+func (q *turnQueue) empty() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.tails) == 0
+}
+
 // wait blocks until it is this job's turn. leave must be called either way.
 func (t turn) wait(ctx context.Context) error {
 	if t.ready == nil {

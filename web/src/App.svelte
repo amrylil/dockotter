@@ -5,6 +5,7 @@
   import { router } from './lib/router.svelte';
   import type { User } from './lib/types';
   import Account from './pages/Account.svelte';
+  import Backup from './pages/Backup.svelte';
   import Domains from './pages/Domains.svelte';
   import EnvEditor from './pages/EnvEditor.svelte';
   import Login from './pages/Login.svelte';
@@ -61,6 +62,8 @@
       <Registries />
     {:else if router.pathname === '/domains'}
       <Domains />
+    {:else if router.pathname === '/backup'}
+      <Backup />
     {:else if router.pathname === '/account'}
       <Account {user} />
     {:else if router.pathname === '/projects/new'}

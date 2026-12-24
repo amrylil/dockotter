@@ -48,6 +48,7 @@ Login → Buat project → Isi env var → Deploy → Pantau log → Pasang doma
 | --- | --- |
 | Login dan session | [auth-session.md](features/auth-session.md) |
 | Panel hanya lewat VPN, webhook dan agent lewat internet | [public-address.md](features/public-address.md) |
+| Backup, restore, dan pindah server | [backup.md](features/backup.md) |
 | Project, aksi stack, directory picker | [project-management.md](features/project-management.md) |
 | Env var terenkripsi | [env-vault.md](features/env-vault.md) |
 | Deploy target dan env per server | [targets.md](features/targets.md) |

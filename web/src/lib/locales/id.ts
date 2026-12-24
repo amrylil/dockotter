@@ -653,6 +653,37 @@ export const id = {
   'Worker run command': 'Perintah untuk server worker',
   'up {uptime}': 'menyala {uptime}',
 
+  // Backup
+  Backup: 'Backup',
+  'Backup file': 'File backup',
+  'Backup password': 'Kata sandi backup',
+  'Backup restored. Sign in with the username and password from the backup.':
+    'Backup sudah dipulihkan. Masuk dengan nama pengguna dan kata sandi dari backup.',
+  'Contains projects, targets, env vars, registries, domains, nodes, users, and the deployment history. The databases and files of your applications are not included.':
+    'Berisi project, target, env, registry, domain, node, pengguna, dan riwayat deploy. Database dan file aplikasi Anda tidak termasuk.',
+  'Creating backup...': 'Membuat backup...',
+  'Download a backup': 'Unduh backup',
+  'Download backup': 'Unduh backup',
+  'Download or restore panel data': 'Unduh atau pulihkan data panel',
+  'Downloaded {name}. Keep it outside this server.': '{name} sudah diunduh. Simpan di luar server ini.',
+  'Failed to create the backup': 'Gagal membuat backup',
+  'Failed to restore the backup': 'Gagal memulihkan backup',
+  'Keep the backup password safe. Without it, nobody can open the file. With it, anyone can read all your secrets.':
+    'Simpan kata sandi backup baik-baik. Tanpa kata sandi itu, file tidak bisa dibuka siapa pun. Siapa pun yang punya file dan kata sandinya bisa membaca semua rahasia Anda.',
+  'Locks the file. At least 12 characters.': 'Mengunci file. Minimal 12 karakter.',
+  'Repeat backup password': 'Ulangi kata sandi backup',
+  'Replace data with this backup': 'Ganti data dengan backup ini',
+  'Replaces all data of this panel. Everyone is signed out; then sign in with the username and password from the backup.':
+    'Mengganti semua data di panel ini. Semua orang dikeluarkan; setelah itu masuk dengan nama pengguna dan kata sandi dari backup.',
+  'Restore a backup': 'Pulihkan backup',
+  'Restoring...': 'Memulihkan...',
+  'Save all data of this panel to one file, and restore it here or on a new server.':
+    'Simpan semua data panel ini ke satu file, lalu pulihkan di sini atau di server baru.',
+  'The backup passwords do not match.': 'Kata sandi backup tidak sama.',
+  'The one chosen when the backup was made.': 'Yang dipilih saat backup dibuat.',
+  'The one you sign in with.': 'Yang dipakai untuk masuk.',
+  'The one you use for this panel now.': 'Yang sekarang dipakai untuk panel ini.',
+
   // Registries
   'Add registry': 'Tambah registry',
   'Any registry served over HTTPS, such as Harbor or GitLab.': 'Registry apa pun lewat HTTPS, misalnya Harbor atau GitLab.',
@@ -763,6 +794,24 @@ export const dockerStatusWords: [RegExp, string][] = [
 
 /** Common error messages of the API. Any other message is shown in English. */
 export const serverMessages: Record<string, string> = {
+  'a deployment is running; wait until it is done':
+    'Masih ada deploy yang berjalan. Tunggu sampai selesai.',
+  'backup file is larger than 256 MB':
+    'File backup lebih besar dari 256 MB.',
+  'backup file is required':
+    'Pilih file backup dulu.',
+  'backup password is wrong, or the file is damaged':
+    'Kata sandi backup salah, atau filenya rusak.',
+  'backup password must have at least 12 characters':
+    'Kata sandi backup minimal 12 karakter.',
+  'backup was made by a newer version of Dockotter; update this panel first':
+    'Backup dibuat oleh Dockotter versi yang lebih baru. Perbarui panel ini dulu.',
+  'failed to create backup':
+    'Gagal membuat backup.',
+  'failed to restore backup':
+    'Gagal memulihkan backup. Data panel tidak berubah.',
+  'this is not a Dockotter backup file':
+    'Ini bukan file backup Dockotter.',
   'agent version is too old for this operation; update the agent on this node to the panel version':
     'Versi agent terlalu lama untuk fitur ini. Perbarui agent di node ini ke versi panel.',
   'authentication required': 'Silakan masuk dulu.',

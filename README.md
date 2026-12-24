@@ -94,7 +94,7 @@ Installer menanyakan cara membuka panel:
 * **Ganti pilihan:** jalankan perintah yang sama lagi. Database, password, dan master key tidak berubah.
 * Panel dipasang di `~/dockotter`. Password admin tampil sekali di terminal dan tersimpan di `.env`. Jika port 8080 sudah dipakai, installer menawarkan port lain.
 
-> **Backup `.env`.** Tanpa `PANEL_MASTER_KEY`, secret yang tersimpan di database tidak bisa dibuka lagi.
+> **Jaga `.env`.** Tanpa `PANEL_MASTER_KEY`, secret yang tersimpan di database tidak bisa dibuka lagi. Buat juga [backup panel](#backup-panel) secara berkala.
 
 <details>
 <summary>Instalasi tanpa tanya jawab, misalnya dari skrip</summary>
@@ -605,9 +605,23 @@ Versi yang dipakai ditentukan `PANEL_VERSION` di `.env`:
 
 ### Backup panel
 
-Isi backup: project, target, env terenkripsi, registry, domain, user, dan riwayat deploy, tanpa isi log build. **Database dan file aplikasi Anda tidak termasuk.**
+Isi backup: project, target, env, registry, domain, node, user, dan riwayat deploy, tanpa isi log. **Database dan file aplikasi Anda tidak termasuk.**
 
-Panel berhenti beberapa detik, sedangkan aplikasi tetap berjalan. Pastikan tidak ada deploy yang sedang berjalan.
+#### Dari panel
+
+Tersedia mulai v2.7.0. Panel dan aplikasi tetap berjalan.
+
+1. Buka menu **Backup**.
+2. Isi password login Anda, lalu buat **Backup password** (minimal 12 karakter).
+3. Klik **Download backup**, lalu simpan filenya di luar server.
+
+File ini bisa [dipulihkan](#restore-panel) di server mana pun tanpa `.env` lama, karena master key sudah ada di dalamnya.
+
+> **Simpan Backup password di tempat terpisah dari filenya.** Kalau lupa, file itu tidak bisa dibuka siapa pun. Siapa pun yang punya keduanya bisa membaca semua secret Anda.
+
+#### Dari terminal
+
+Untuk v2.6.0 atau lebih lama, atau saat panel tidak bisa dibuka. Panel berhenti beberapa detik, sedangkan aplikasi tetap berjalan. Pastikan tidak ada deploy yang sedang berjalan.
 
 ```bash
 cd ~/dockotter
@@ -624,7 +638,7 @@ sudo chown $USER backup-panel-*.tar.gz                       # di server
 scp 'user@server-panel:dockotter/backup-panel-*.tar.gz' .    # di komputer Anda
 ```
 
-> **Simpan `.env` juga, di tempat terpisah.** Tanpa `PANEL_MASTER_KEY` yang sama, env, token, dan 2FA di dalam backup tidak bisa dibuka. Siapa pun yang punya keduanya bisa membaca semua secret Anda.
+> **Backup dari terminal tidak berisi master key.** Simpan `.env` juga, di tempat terpisah. Tanpa `PANEL_MASTER_KEY` yang sama, env, token, dan 2FA di dalamnya tidak bisa dibuka.
 
 <details>
 <summary>Backup otomatis setiap hari, tanpa menghentikan panel</summary>
@@ -656,6 +670,26 @@ Jangan menyalin `panel.db` dengan `cp` saat panel berjalan. Perubahan terakhir b
 
 ### Restore panel
 
+#### Backup dari panel (`.backup`)
+
+> Restore **mengganti semua data** di panel itu.
+
+1. Pastikan panel tujuan memakai versi yang sama atau lebih baru, dan tidak ada deploy yang berjalan.
+2. Buka **Backup → Restore a backup**, lalu pilih filenya.
+3. Isi **Backup password** dan password login panel tujuan saat ini.
+4. Klik **Replace data with this backup**, lalu masuk dengan username, password, dan 2FA **dari backup**.
+
+Data yang diganti disimpan di `data/before-restore-<waktu>.db`. Untuk kembali ke data itu, ganti `WAKTU` dengan nama file Anda:
+
+```bash
+cd ~/dockotter
+docker compose stop panel
+sudo sh -c 'd=batal-restore-$(date +%F-%H%M%S); mkdir -m 700 $d && mv data/panel.db* $d/ && cp data/before-restore-WAKTU.db data/panel.db'
+docker compose start panel
+```
+
+#### Backup dari terminal
+
 Ganti `TANGGAL` dengan nama file Anda. Data yang sekarang dipindahkan ke folder `sebelum-restore-...`, tidak dihapus:
 
 ```bash
@@ -670,6 +704,26 @@ Untuk backup harian, ganti `tar xzf backup-panel-TANGGAL.tar.gz` dengan `cp back
 `PANEL_MASTER_KEY` di `.env` harus sama dengan saat backup dibuat. Password dan 2FA ikut kembali ke keadaan saat itu.
 
 ### Pindah ke server lain
+
+1. Di server lama, [unduh backup dari panel](#dari-panel). Lalu matikan panelnya, supaya tidak ada dua panel yang men-deploy:
+   ```bash
+   cd ~/dockotter && docker compose down
+   ```
+2. Di server baru, [pasang panel](#cara-cepat) seperti biasa. Pakai domain dan cara akses yang sama, termasuk token Cloudflare Tunnel jika ada.
+3. Jika di `.env` lama ada pengaturan tambahan, misalnya `PANEL_PUBLIC_URL`, salin barisnya ke `.env` baru, lalu jalankan `docker compose up -d`. **Jangan** salin `PANEL_MASTER_KEY`.
+4. Buka panel baru, misalnya [lewat SSH](#lewat-ssh), dan masuk dengan password dari installer. [Pulihkan backup](#restore-panel) di sana.
+5. Arahkan DNS ke server baru. Dengan token tunnel yang sama, langkah ini tidak perlu.
+6. Periksa menu **Cluster nodes**. Jika domain panel tetap sama, semua agent tersambung kembali sendiri.
+
+Yang tidak ikut pindah:
+* **Aplikasi di node `local`.** Salin `/var/www` dan databasenya sendiri, lalu deploy ulang.
+* **Config domain Caddy dan Nginx.** Atur lagi foldernya di server baru, lalu klik **Re-sync** pada setiap domain di menu **Domains & SSL**.
+* **Isi log deploy lama.** Riwayatnya tetap ada.
+
+Setelah semuanya jalan, folder `~/dockotter` di server lama boleh dihapus.
+
+<details>
+<summary>Pindah dari v2.6.0 atau lebih lama, tanpa menu Backup</summary>
 
 1. Pasang Docker di server baru.
 2. Di server lama, matikan panel dan bungkus seluruh foldernya. File ini berisi `.env`, jadi perlakukan sebagai rahasia:
@@ -686,7 +740,7 @@ Untuk backup harian, ganti `tar xzf backup-panel-TANGGAL.tar.gz` dengan `cp back
 4. Arahkan DNS ke server baru. Dengan Cloudflare Tunnel, langkah ini tidak perlu.
 5. Setelah semuanya jalan, hapus `dockotter-pindah.tar.gz` di kedua server.
 
-Jika domain panel tetap sama, agent tersambung kembali sendiri. Aplikasi di node `local` tidak ikut pindah: salin `/var/www` dan databasenya sendiri, lalu deploy ulang.
+</details>
 
 ### Backup database aplikasi
 

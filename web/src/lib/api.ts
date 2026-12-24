@@ -77,18 +77,20 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     }
   }
 
-  if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/api/auth/login') && unauthorizedHandler) {
-      unauthorizedHandler();
-    }
-    const msg =
-      typeof data === 'object' && data !== null && 'error' in data && typeof (data as { error: unknown }).error === 'string'
-        ? trServer((data as { error: string }).error)
-        : tr('Request failed with status {status}', { status: res.status });
-    throw new ApiError(res.status, msg, data);
-  }
+  if (!res.ok) throw failure(path, res.status, data);
 
   return data as T;
+}
+
+function failure(path: string, status: number, data: unknown): ApiError {
+  if (status === 401 && !path.startsWith('/api/auth/login') && unauthorizedHandler) {
+    unauthorizedHandler();
+  }
+  const msg =
+    typeof data === 'object' && data !== null && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+      ? trServer((data as { error: string }).error)
+      : tr('Request failed with status {status}', { status });
+  return new ApiError(status, msg, data);
 }
 
 /** `deployment` is the first of `deployments`. */
@@ -119,6 +121,28 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
     }),
+
+  createBackup: async (password: string, backupPassword: string): Promise<{ file: Blob; name: string }> => {
+    const path = '/api/backup';
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ password, backup_password: backupPassword }),
+    });
+    if (!res.ok) throw failure(path, res.status, await res.json().catch(() => null));
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1];
+    return { file: await res.blob(), name: name ?? 'dockotter.backup' };
+  },
+
+  /** Ends all sessions, including this one. */
+  restoreBackup: (file: File, backupPassword: string, password: string) => {
+    const form = new FormData();
+    form.set('password', password);
+    form.set('backup_password', backupPassword);
+    form.set('file', file);
+    return apiFetch<{ status: string; previous_data: string }>('/api/backup/restore', { method: 'POST', body: form });
+  },
 
   getTwoFactor: () => apiFetch<{ two_factor: TwoFactorStatus }>('/api/auth/2fa'),
 
