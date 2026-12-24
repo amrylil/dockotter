@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Change your password on the new Account page, opened from the username in the header. Other sessions of the user end.
+- `panel reset-password` gives a user who cannot sign in a new random password, also while the panel is running: `docker compose exec panel panel reset-password`. Do not run it on `v2.3.1` or older, which would start a second server instead.
+
 ### Changed
+- The `panel` binary refuses unknown commands instead of starting the server. Without a command it still starts the server.
 - New logo: an otter in the negative space of the letter D, in the sidebar, on the sign-in page, as the favicon and app icon, and in the README.
 
 ## [2.3.1] - 2026-12-24

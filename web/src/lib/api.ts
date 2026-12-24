@@ -102,6 +102,12 @@ export const api = {
       method: 'POST',
     }),
 
+  changePassword: (currentPassword: string, newPassword: string) =>
+    apiFetch<{ status: string }>('/api/auth/password', {
+      method: 'PUT',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    }),
+
   getMe: () => apiFetch<{ user: User }>('/api/auth/me'),
 
   getHostMetrics: (nodeId?: number) =>

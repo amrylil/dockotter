@@ -3,6 +3,7 @@
   import DeployScene from '../components/DeployScene.svelte';
   import Icon from '../components/Icon.svelte';
   import LanguageSwitch from '../components/LanguageSwitch.svelte';
+  import PasswordField from '../components/PasswordField.svelte';
   import ServerSkyline from '../components/ServerSkyline.svelte';
   import { api } from '../lib/api';
   import { tr } from '../lib/i18n.svelte';
@@ -19,15 +20,12 @@
 
   let username = $state('');
   let password = $state('');
-  let showPassword = $state(false);
   let loading = $state(false);
   let error = $state('');
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
     error = '';
-    // Hide it again before the page changes or the browser offers to save it.
-    showPassword = false;
     loading = true;
     try {
       const res = await api.login(username.trim(), password);
@@ -91,33 +89,13 @@
           />
         </div>
 
-        <div>
-          <label for="login-password" class={fieldLabel}>{tr('Password')}</label>
-          <div class="relative">
-            <input
-              id="login-password"
-              type={showPassword ? 'text' : 'password'}
-              name="password"
-              required
-              autocomplete="current-password"
-              autocapitalize="none"
-              spellcheck="false"
-              bind:value={password}
-              placeholder={tr('Enter password')}
-              class="{inputField} w-full pe-11"
-            />
-            <button
-              type="button"
-              onclick={() => (showPassword = !showPassword)}
-              aria-controls="login-password"
-              aria-label={showPassword ? tr('Hide password') : tr('Show password')}
-              title={showPassword ? tr('Hide password') : tr('Show password')}
-              class="absolute inset-y-0 end-0 flex w-10 items-center justify-center rounded-e-base text-body hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              <Icon name={showPassword ? 'eye-slash' : 'eye'} />
-            </button>
-          </div>
-        </div>
+        <PasswordField
+          id="login-password"
+          label={tr('Password')}
+          autocomplete="current-password"
+          placeholder={tr('Enter password')}
+          bind:value={password}
+        />
 
         {#if error}
           <div role="alert" class="{alert('danger')} px-3.5 py-2.5">

@@ -19,20 +19,26 @@ import (
 const CookieName = "dockpilot_session"
 
 const (
-	loginLimit  = 10
+	loginLimit  = 10 // also for password changes
 	loginWindow = time.Minute
 )
 
 // Handler serves the HTTP API of sessions.
 type Handler struct {
-	svc     *Service
-	limiter *ipRateLimiter
-	logger  *slog.Logger
+	svc             *Service
+	limiter         *rateLimiter // by client IP
+	passwordLimiter *rateLimiter // by user
+	logger          *slog.Logger
 }
 
 // NewHandler returns a Handler for svc.
 func NewHandler(svc *Service, logger *slog.Logger) *Handler {
-	return &Handler{svc: svc, limiter: newIPRateLimiter(loginLimit, loginWindow), logger: logger}
+	return &Handler{
+		svc:             svc,
+		limiter:         newRateLimiter(loginLimit, loginWindow),
+		passwordLimiter: newRateLimiter(loginLimit, loginWindow),
+		logger:          logger,
+	}
 }
 
 // PublicRoutes adds the routes that work without a session.
@@ -44,6 +50,7 @@ func (h *Handler) PublicRoutes(r chi.Router) {
 // Routes adds the routes to r, which must require a session.
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/api/auth/me", h.me)
+	r.Put("/api/auth/password", h.changePassword)
 }
 
 type userResponse struct {
@@ -63,9 +70,7 @@ func toUserResponse(u *db.User) userResponse {
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
-	if allowed, retryAfter := h.limiter.Allow(rateLimitKey(r)); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
-		httpx.WriteError(w, http.StatusTooManyRequests, "too many login attempts, please try again later")
+	if !allow(w, h.limiter, rateLimitKey(r), "too many login attempts, please try again later") {
 		return
 	}
 	var req struct {
@@ -112,6 +117,42 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": toUserResponse(user)})
+}
+
+func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
+	user, ok := userFromContext(r.Context())
+	cookie, err := r.Cookie(CookieName)
+	if !ok || err != nil {
+		httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	// Someone with a stolen session must not be able to guess the password.
+	if !allow(w, h.passwordLimiter, strconv.FormatInt(user.ID, 10), "too many password attempts, please try again later") {
+		return
+	}
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if !httpx.ReadJSON(w, r, &req) {
+		return
+	}
+	if err := h.svc.ChangePassword(r.Context(), user, cookie.Value, req.CurrentPassword, req.NewPassword); err != nil {
+		httpx.Fail(h.logger, w, r, err, "failed to change password")
+		return
+	}
+	h.logger.Info("password changed", "username", user.Username)
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// allow counts an attempt of key, answering the request itself when there were too many.
+func allow(w http.ResponseWriter, limiter *rateLimiter, key, message string) bool {
+	allowed, retryAfter := limiter.Allow(key)
+	if !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
+		httpx.WriteError(w, http.StatusTooManyRequests, message)
+	}
+	return allowed
 }
 
 // rateLimitKey identifies the client for login throttling. IPv6 clients are grouped by /64

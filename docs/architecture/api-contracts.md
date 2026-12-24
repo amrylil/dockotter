@@ -68,7 +68,7 @@ Tiga kasus menyimpang dari pola umum:
 | 404 | Tidak ditemukan |
 | 409 | Konflik: tidak ada target gagal yang bisa diulang, nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, tunnel sudah dipakai server lain, atau node/registry/target masih dipakai |
 | 426 | Versi MAJOR agent tidak cocok |
-| 429 | Terlalu banyak percobaan login; lihat `Retry-After` |
+| 429 | Terlalu banyak percobaan login atau ganti password; lihat `Retry-After` |
 | 500 | Kesalahan internal |
 | 502 | Provider domain gagal |
 | 503 | Docker, runner, atau agent tidak tersedia |

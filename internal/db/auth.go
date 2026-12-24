@@ -36,6 +36,52 @@ func GetUserByUsername(ctx context.Context, database *sql.DB, username string) (
 	return &u, nil
 }
 
+// ListUsernames returns the names of all users.
+func ListUsernames(ctx context.Context, database *sql.DB) ([]string, error) {
+	rows, err := database.QueryContext(ctx, `SELECT username FROM users ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("list usernames: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("scan username: %w", err)
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
+// UpdateUserPassword stores a new password hash and ends the user's sessions, except the one with
+// keepTokenHash. An empty keepTokenHash ends all of them.
+func UpdateUserPassword(ctx context.Context, database *sql.DB, userID int64, passwordHash, keepTokenHash string) error {
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin password update: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, passwordHash, userID)
+	if err != nil {
+		return fmt.Errorf("update password: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("update password: %w", err)
+	} else if n == 0 {
+		return ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?`, userID, keepTokenHash); err != nil {
+		return fmt.Errorf("end sessions: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit password update: %w", err)
+	}
+	return nil
+}
+
 // CreateSession inserts a hashed session token with an expiration timestamp.
 func CreateSession(ctx context.Context, database *sql.DB, userID int64, tokenHash string, expiresAt time.Time) error {
 	_, err := database.ExecContext(ctx, `

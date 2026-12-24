@@ -14,6 +14,8 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Tag `v2` dan `latest` mulai ada sejak v2.3.0.
 - Logo baru (huruf D dengan berang-berang) sudah dipasang di panel, favicon, dan README, belum dirilis. Kemiripan dengan merek lain belum dicek. Panduannya di [BRAND_GUIDELINES.md](../../design/brand/BRAND_GUIDELINES.md).
 
+- Ganti password di halaman Akun dan perintah `panel reset-password` sudah dibuat ([PRD](../prd/features/auth-session.md)), belum dirilis. Tampilan halaman Akun dan kolom password di halaman login belum dilihat di browser.
+
 ## Sedang dikerjakan
 
 **Merapikan backend**, disetujui pemilik repo: satu folder per fitur di `internal/modules/`, dengan arah `handler → service → db/runner/docker`. Port (interface) hanya untuk Docker (`Executor`, sudah ada) dan provider domain. URL, JSON, teks error, database, dan protokol agent tidak berubah. Setiap langkah dibandingkan dengan jawaban v2.3.0 untuk request yang sama.

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-type ipRateLimiter struct {
+type rateLimiter struct {
 	mu          sync.Mutex
 	limit       int
 	window      time.Duration
@@ -13,8 +13,8 @@ type ipRateLimiter struct {
 	lastCleanup time.Time
 }
 
-func newIPRateLimiter(limit int, window time.Duration) *ipRateLimiter {
-	return &ipRateLimiter{
+func newRateLimiter(limit int, window time.Duration) *rateLimiter {
+	return &rateLimiter{
 		limit:       limit,
 		window:      window,
 		entries:     make(map[string][]time.Time),
@@ -22,7 +22,7 @@ func newIPRateLimiter(limit int, window time.Duration) *ipRateLimiter {
 	}
 }
 
-func (l *ipRateLimiter) Allow(ip string) (bool, time.Duration) {
+func (l *rateLimiter) Allow(key string) (bool, time.Duration) {
 	now := time.Now()
 	cutoff := now.Add(-l.window)
 
@@ -41,9 +41,9 @@ func (l *ipRateLimiter) Allow(ip string) (bool, time.Duration) {
 		l.lastCleanup = now
 	}
 
-	recent := filterAfter(l.entries[ip], cutoff)
+	recent := filterAfter(l.entries[key], cutoff)
 	if len(recent) >= l.limit {
-		l.entries[ip] = recent
+		l.entries[key] = recent
 		retryAfter := l.window - now.Sub(recent[0])
 		if retryAfter < time.Second {
 			retryAfter = time.Second
@@ -52,7 +52,7 @@ func (l *ipRateLimiter) Allow(ip string) (bool, time.Duration) {
 	}
 
 	recent = append(recent, now)
-	l.entries[ip] = recent
+	l.entries[key] = recent
 	return true, 0
 }
 

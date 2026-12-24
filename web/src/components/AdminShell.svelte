@@ -139,7 +139,10 @@
     ];
   });
 
-  let pageTitle = $derived(navItems.find((item) => item.active)?.label ?? tr('Overview'));
+  let onAccount = $derived(router.pathname === '/account');
+  let pageTitle = $derived(
+    onAccount ? tr('Account') : (navItems.find((item) => item.active)?.label ?? tr('Overview')),
+  );
 
   interface JumpItem {
     label: string;
@@ -155,6 +158,7 @@
       { label: tr('Registries'), hint: tr('GHCR, Docker Hub, custom'), path: '/registries' },
       { label: tr('Domains & SSL'), hint: tr('Cloudflare, Caddy, Nginx'), path: '/domains' },
       { label: tr('Add a project'), hint: tr('Create Compose stack'), path: '/projects/new' },
+      { label: tr('Account'), hint: tr('Change password'), path: '/account' },
     ];
     const projRoutes: JumpItem[] = projectsList.map((p) => ({
       label: p.name,
@@ -386,7 +390,17 @@
         <span class="sr-only">{theme.isDark ? tr('Switch to light mode') : tr('Switch to dark mode')}</span>
         <Icon name={theme.isDark ? 'sun' : 'moon'} />
       </button>
-      <span class="hidden font-medium text-heading md:inline">{user.username}</span>
+      <a
+        href="/account"
+        onclick={(e) => go(e, '/account')}
+        title={tr('Account')}
+        aria-current={onAccount ? 'page' : undefined}
+        class="{iconButtonCls} gap-2 font-medium text-heading"
+      >
+        <Icon name="user" />
+        <span class="sr-only">{tr('Account')}</span>
+        <span class="hidden md:inline">{user.username}</span>
+      </a>
       <button type="button" onclick={handleLogout} title={tr('Sign out')} class={iconButtonCls}>
         <span class="sr-only">{tr('Sign out')}</span>
         <Icon name="arrow-right-to-bracket" />

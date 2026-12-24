@@ -154,6 +154,18 @@ Jika memakai versi tetap, termasuk pra-rilis, ganti dulu `PANEL_VERSION` di `.en
 
 Perbarui agent di semua worker setelah memperbarui panel.
 
+### Ganti atau reset password
+
+Klik nama pengguna di kanan atas, lalu ganti password di halaman **Akun**. Mengubah `PANEL_ADMIN_PASS` di `.env` tidak mengganti password, karena nilainya hanya dipakai saat panel pertama kali jalan.
+
+Lupa password? Jalankan ini di folder instalasi. Password acak yang baru tampil di terminal, dan semua session login berakhir:
+
+```bash
+docker compose exec panel panel reset-password
+```
+
+> Perlu versi setelah `v2.3.1`. Jangan jalankan di `v2.3.1` atau lebih lama: versi itu akan mencoba menyalakan server kedua.
+
 ### Build dari source
 
 ```bash
@@ -335,7 +347,7 @@ Cek metadata build pada binary hasil compile:
 | `PANEL_MASTER_KEY` | — | **Ya** | Kunci enkripsi AES-256-GCM 32-byte (64-char hex, base64, atau raw 32-byte) |
 | `PANEL_ALLOWED_BASE_DIR` | `/var/www` | Tidak | Direktori dasar allowlist untuk validasi `work_dir` & `custom_log_path` |
 | `PANEL_ADMIN_USER` | — | Opsional | Username admin awal (di-seed otomatis jika tabel `users` kosong) |
-| `PANEL_ADMIN_PASS` | — | Opsional | Password admin awal (wajib diisi berpasangan dengan `PANEL_ADMIN_USER`) |
+| `PANEL_ADMIN_PASS` | — | Opsional | Password admin awal (wajib diisi berpasangan dengan `PANEL_ADMIN_USER`). Mengubahnya setelah itu tidak berpengaruh |
 | `PANEL_COOKIE_SECURE` | `false` | Tidak | Set `true` di produksi HTTPS (misal di belakang Cloudflare Tunnel) |
 | `PANEL_SESSION_TTL` | `168h` | Tidak | Masa berlaku session login (contoh: `24h`, `168h`) |
 | `PANEL_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128` | Tidak | IP/CIDR reverse proxy yang boleh mengirim `X-Forwarded-For`, dipisah koma. Default di `docker-compose.yml` juga mencakup `172.16.0.0/12` (jaringan Docker). Isi alamat proxy jika berada di mesin lain |
@@ -354,6 +366,7 @@ Cek metadata build pada binary hasil compile:
 
 ### Authenticated (membutuhkan cookie `dockpilot_session`)
 * `GET /api/auth/me` — Profil user yang sedang login.
+* `PUT /api/auth/password` — Ganti password; session lain milik user itu berakhir.
 * `GET /api/host/metrics` — Statistik real-time CPU, RAM, Disk (`/` & `PANEL_DATA_DIR`), uptime, dan info OS.
 * `GET /api/projects` — Daftar seluruh project beserta status container live (`containers` & `container_summary`).
 * `POST /api/projects` — Tambah project baru (`build` / `pull` / `upload`) dengan validasi path & enkripsi secret.

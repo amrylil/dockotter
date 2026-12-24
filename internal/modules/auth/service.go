@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -79,4 +80,61 @@ func (s *Service) User(ctx context.Context, token string) (*db.User, error) {
 		return nil, apperr.Unauthorized("invalid or expired session")
 	}
 	return user, err
+}
+
+// ChangePassword replaces the password of user, who must know the current one, and ends all their
+// sessions except the one of token.
+func (s *Service) ChangePassword(ctx context.Context, user *db.User, token, current, next string) error {
+	if err := validateNewPassword(current, next); err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(current)) != nil {
+		// Not Unauthorized: the session is still valid, and the web UI signs out on status 401.
+		return apperr.Invalid("current password is incorrect")
+	}
+	return setPassword(ctx, s.db, user.ID, next, crypto.HashToken(token))
+}
+
+// ResetPassword gives a user a random password without knowing the current one, and ends all their
+// sessions. It is meant for the command line only. username may be empty if there is a single user.
+func ResetPassword(ctx context.Context, database *sql.DB, username string) (name, password string, err error) {
+	if username = strings.TrimSpace(username); username == "" {
+		names, err := db.ListUsernames(ctx, database)
+		if err != nil {
+			return "", "", err
+		}
+		switch len(names) {
+		case 0:
+			return "", "", errors.New("there are no users yet; start the panel with PANEL_ADMIN_USER and PANEL_ADMIN_PASS to create the first one")
+		case 1:
+			username = names[0]
+		default:
+			return "", "", fmt.Errorf("choose a user with --user: %s", strings.Join(names, ", "))
+		}
+	}
+	user, err := db.GetUserByUsername(ctx, database, username)
+	if errors.Is(err, db.ErrNotFound) {
+		return "", "", fmt.Errorf("user %q not found", username)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if password, err = crypto.RandomHex(12); err != nil {
+		return "", "", err
+	}
+	if err := setPassword(ctx, database, user.ID, password, ""); err != nil {
+		return "", "", err
+	}
+	return user.Username, password, nil
+}
+
+func setPassword(ctx context.Context, database *sql.DB, userID int64, password, keepTokenHash string) error {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return apperr.Internal("failed to change password", err)
+	}
+	if err := db.UpdateUserPassword(ctx, database, userID, string(hash), keepTokenHash); err != nil {
+		return apperr.Internal("failed to change password", err)
+	}
+	return nil
 }

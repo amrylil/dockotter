@@ -134,6 +134,21 @@ export const id = {
   'Signing in...': 'Sedang masuk...',
   Username: 'Nama pengguna',
 
+  // Account
+  Account: 'Akun',
+  'At least 12 characters.': 'Minimal 12 karakter.',
+  'Change password': 'Ganti kata sandi',
+  'Current password': 'Kata sandi saat ini',
+  'Failed to change password': 'Gagal mengganti kata sandi',
+  'New password': 'Kata sandi baru',
+  'Other devices will be signed out. You stay signed in here.':
+    'Perangkat lain akan dikeluarkan. Di sini Anda tetap masuk.',
+  'Password changed. Other devices have been signed out.':
+    'Kata sandi sudah diganti. Perangkat lain sudah dikeluarkan.',
+  'Repeat new password': 'Ulangi kata sandi baru',
+  'Signed in as {name}': 'Masuk sebagai {name}',
+  'The new passwords do not match.': 'Kata sandi baru tidak sama.',
+
   // Overview
   'Active domains': 'Domain aktif',
   'Add your first project': 'Tambah project pertama',
@@ -718,12 +733,15 @@ export const serverMessages: Record<string, string> = {
     'Versi agent terlalu lama untuk fitur ini. Perbarui agent di node ini ke versi panel.',
   'authentication required': 'Silakan masuk dulu.',
   'can only rollback to a successful deployment': 'Rollback hanya bisa ke deployment yang berhasil.',
+  'current and new password are required': 'Kata sandi saat ini dan yang baru wajib diisi.',
+  'current password is incorrect': 'Kata sandi saat ini salah.',
   'custom_log_path is not configured for this project': 'Lokasi log aplikasi belum diatur.',
   'docker is not available on this node': 'Docker tidak tersedia di node ini.',
   'docker is unavailable': 'Docker tidak tersedia.',
   'docker engine unavailable': 'Docker tidak tersedia.',
   'domain hostname already exists': 'Hostname ini sudah terdaftar.',
   'domain not found': 'Domain tidak ditemukan.',
+  'failed to change password': 'Gagal mengganti kata sandi.',
   'folder already exists': 'Folder sudah ada.',
   'host cannot be changed while projects use this registry; add a new registry instead':
     'Host tidak bisa diubah selama registry dipakai project. Tambahkan registry baru.',
@@ -731,6 +749,9 @@ export const serverMessages: Record<string, string> = {
   'invalid or expired session': 'Sesi sudah habis. Silakan masuk lagi.',
   'invalid username or password': 'Nama pengguna atau kata sandi salah.',
   'local node cannot be deleted': 'Node lokal tidak bisa dihapus.',
+  'new password must differ from the current one': 'Kata sandi baru harus berbeda dari yang sekarang.',
+  'new password must have at least 12 characters': 'Kata sandi baru minimal 12 karakter.',
+  'new password must not be longer than 72 bytes': 'Kata sandi baru terlalu panjang (maksimal 72 byte).',
   'node name is required': 'Nama node wajib diisi.',
   'node not found': 'Node tidak ditemukan.',
   'node still has assigned projects or targets; reassign or delete them first':
@@ -747,5 +768,6 @@ export const serverMessages: Record<string, string> = {
   'target not found': 'Target tidak ditemukan.',
   'target with the same name already exists in this project': 'Nama target sudah dipakai di project ini.',
   'too many login attempts, please try again later': 'Terlalu banyak percobaan masuk. Coba lagi nanti.',
+  'too many password attempts, please try again later': 'Terlalu banyak percobaan. Coba lagi nanti.',
   'username and password are required': 'Nama pengguna dan kata sandi wajib diisi.',
 };

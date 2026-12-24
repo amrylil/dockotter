@@ -20,6 +20,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/modules/auth"
 	"github.com/amrylil/dockpilot/internal/runner"
 	"github.com/amrylil/dockpilot/internal/version"
 )
@@ -40,6 +41,16 @@ func main() {
 		case "server":
 			runServer(logger)
 			return
+		case "reset-password":
+			if err := runResetPassword(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				os.Exit(1)
+			}
+			return
+		default:
+			// Starting a second server by mistake would interrupt the deployments of the first one.
+			fmt.Fprintf(os.Stderr, "unknown command %q; use server, agent, reset-password, or version\n", os.Args[1])
+			os.Exit(2)
 		}
 	}
 
@@ -100,6 +111,41 @@ func runAgent(args []string, logger *slog.Logger) {
 		os.Exit(1)
 	}
 	logger.Info("dockpilot agent stopped cleanly")
+}
+
+// runResetPassword prints a new password for a user who cannot sign in anymore. It works while the
+// server is running.
+func runResetPassword(args []string) error {
+	fs := flag.NewFlagSet("reset-password", flag.ExitOnError)
+	username := fs.String("user", "", "User to reset (default: the only user)")
+	_ = fs.Parse(args)
+	if fs.NArg() > 0 {
+		return errors.New("reset-password takes no arguments; the new password is generated")
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	// Opening a missing database would create an empty one.
+	if _, err := os.Stat(cfg.DBPath); err != nil {
+		return fmt.Errorf("panel database: %w", err)
+	}
+	database, err := db.Open(cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = database.Close() }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	name, password, err := auth.ResetPassword(ctx, database, *username)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("New password for %s: %s\n", name, password)
+	fmt.Println("All sessions of this user have ended. Sign in, then choose your own password on the Account page.")
+	return nil
 }
 
 func runServer(logger *slog.Logger) {
