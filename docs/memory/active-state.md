@@ -6,7 +6,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.3.2**, disiapkan 2026-12-24. Terbit setelah tag `v2.3.2` di-push. Sebelumnya v2.3.1 (2026-12-24) dan v2.3.0 (2026-12-23).
+- Rilis stabil terakhir: **v2.4.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.4.0` di-push. Sebelumnya v2.3.2 dan v2.3.1 (2026-12-24).
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
 - Pemeriksaan 2026-12-24: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
@@ -16,7 +16,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 - Ganti password di halaman Akun dan perintah `panel reset-password` masuk v2.3.2 ([PRD](../prd/features/auth-session.md)). Tampilan halaman Akun dan kolom password di halaman login belum dilihat di browser.
 
-- 2FA (TOTP dan kode cadangan) serta wajib `https://` untuk agent sudah dibuat, belum dirilis; ada migrasi `009`. Sudah dicoba dengan image v2.3.2 asli bolak-balik dan agent v2.3.2. Belum dicoba dengan aplikasi authenticator di ponsel, dan tampilannya belum dilihat di browser.
+- 2FA (TOTP dan kode cadangan) serta wajib `https://` untuk agent masuk v2.4.0, dengan migrasi `009`. Sudah dicoba dengan image v2.3.2 asli bolak-balik dan agent v2.3.2. Belum dicoba dengan aplikasi authenticator di ponsel, dan tampilannya belum dilihat di browser.
 
 ## Sedang dikerjakan
 

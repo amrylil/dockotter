@@ -78,3 +78,4 @@ Pembatasan berdasarkan role, manajemen user dari UI, notifikasi, backup terjadwa
 | v2.3.1-rc1 | Backend dirapikan per fitur, error internal tercatat di log |
 | v2.3.1 | Rilis stabil dari v2.3.1-rc1, tanpa perubahan kode |
 | v2.3.2 | Ganti password di halaman Akun, `panel reset-password`, logo baru |
+| v2.4.0 | Verifikasi dua langkah (2FA), agent wajib HTTPS |
