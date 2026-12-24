@@ -38,7 +38,7 @@ Contoh [workflow CI](../prd/features/webhooks.md#dipanggil-dari-workflow-ci) bel
 
 ## Direncanakan
 
-- [ ] Diusulkan, menunggu persetujuan pemilik repo: file Compose diambil dari repo Git dan dikirim ke semua target saat deploy, sebagai pilihan per project.
+- [ ] File Compose dari repo Git ([PRD](../prd/features/releases.md#file-compose-dari-repo)), target v2.6.0. Mode `build` dengan registry selesai, termasuk UI, dan sudah dicoba dengan registry privat lokal, agent asli, dan agent v2.4.0 di satu mesin. Tampilannya belum dilihat di browser. Belum dikerjakan: mode `pull`.
 - [ ] Rilis pipeline dan matrix deployment: [rencana dan tahapannya](../prd/features/deployment-pipeline.md). Semua tahap selesai dan masuk v2.3.0-rc1: 1–4, 5a ([target](../prd/features/targets.md)), 5b ([registry](../prd/features/registries.md), [rilis ke banyak target](../prd/features/releases.md)), 5c ([migrasi database](../prd/features/migrations.md)), dan 5d ([tunnel per target](../prd/features/domains-ssl.md#tunnel-per-target)). Rilis dan migrasi sudah dicoba dengan registry privat lokal dan dua agent di satu mesin; tunnel dicoba dengan API Cloudflare tiruan. GHCR, Docker Hub, Cloudflare asli, dan server terpisah belum.
 
 ## Bug dan celah terbuka

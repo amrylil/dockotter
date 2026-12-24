@@ -28,15 +28,17 @@ func ValidImageTag(tag string) bool { return imageTagPattern.MatchString(tag) }
 
 // Release is one push or deploy click. It groups the deployments it started.
 type Release struct {
-	ID            int64     `json:"id"` // 0 stands for a deployment older than releases
-	ProjectID     int64     `json:"project_id"`
-	TriggerType   string    `json:"trigger_type"`
-	Branch        string    `json:"branch,omitempty"`
-	CommitHash    string    `json:"commit_hash,omitempty"`
-	CommitMessage string    `json:"commit_message,omitempty"`
-	ImageTag      string    `json:"image_tag,omitempty"`
-	Image         string    `json:"image,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID            int64  `json:"id"` // 0 stands for a deployment older than releases
+	ProjectID     int64  `json:"project_id"`
+	TriggerType   string `json:"trigger_type"`
+	Branch        string `json:"branch,omitempty"`
+	CommitHash    string `json:"commit_hash,omitempty"`
+	CommitMessage string `json:"commit_message,omitempty"`
+	ImageTag      string `json:"image_tag,omitempty"`
+	Image         string `json:"image,omitempty"`
+	// ComposeEnc is the encrypted Compose file the release ships, or empty. ListReleases leaves it out.
+	ComposeEnc string    `json:"-"`
+	CreatedAt  time.Time `json:"created_at"`
 	// Deployments is ordered oldest first and holds every attempt.
 	Deployments []Deployment `json:"deployments"`
 }
@@ -67,9 +69,9 @@ func CreateRelease(ctx context.Context, database *sql.DB, r *Release, deployment
 	defer func() { _ = tx.Rollback() }()
 
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO releases (project_id, trigger_type, branch, commit_hash, commit_message, image_tag, image)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, r.ProjectID, r.TriggerType, r.Branch, r.CommitHash, r.CommitMessage, r.ImageTag, r.Image)
+		INSERT INTO releases (project_id, trigger_type, branch, commit_hash, commit_message, image_tag, image, compose_enc)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, r.ProjectID, r.TriggerType, r.Branch, r.CommitHash, r.CommitMessage, r.ImageTag, r.Image, r.ComposeEnc)
 	if err != nil {
 		return fmt.Errorf("create release: %w", err)
 	}
@@ -136,6 +138,9 @@ func GetReleaseByID(ctx context.Context, database *sql.DB, id int64) (*Release, 
 	if err != nil {
 		return nil, fmt.Errorf("get release by id: %w", err)
 	}
+	if err := database.QueryRowContext(ctx, `SELECT compose_enc FROM releases WHERE id = ?`, id).Scan(&r.ComposeEnc); err != nil {
+		return nil, fmt.Errorf("get release compose file: %w", err)
+	}
 	r.Deployments, err = queryDeployments(ctx, database, `WHERE release_id = ? ORDER BY id ASC`, id)
 	if err != nil {
 		return nil, err
@@ -143,12 +148,13 @@ func GetReleaseByID(ctx context.Context, database *sql.DB, id int64) (*Release, 
 	return r, nil
 }
 
-// SetReleaseImage records the image built for a release and the commit it was built from.
-func SetReleaseImage(ctx context.Context, database *sql.DB, id int64, image, commitHash, commitMessage string) error {
+// SetReleaseBuild records what a release ships: the image built for it, the commit it was built from,
+// and the encrypted Compose file of that commit, if the project sends it.
+func SetReleaseBuild(ctx context.Context, database *sql.DB, id int64, image, commitHash, commitMessage, composeEnc string) error {
 	if _, err := database.ExecContext(ctx, `
-		UPDATE releases SET image = ?, commit_hash = ?, commit_message = ? WHERE id = ?
-	`, image, commitHash, commitMessage, id); err != nil {
-		return fmt.Errorf("set release image: %w", err)
+		UPDATE releases SET image = ?, commit_hash = ?, commit_message = ?, compose_enc = ? WHERE id = ?
+	`, image, commitHash, commitMessage, composeEnc, id); err != nil {
+		return fmt.Errorf("set release build: %w", err)
 	}
 	return nil
 }

@@ -15,6 +15,7 @@ const (
 	stepRegistryLogin = "registry_login"
 	stepLoad          = "load"
 	stepRestoreImage  = "restore_image"
+	stepCompose       = "compose"
 	stepEnv           = "env"
 	stepBuild         = "build"
 	stepPush          = "push"

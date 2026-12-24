@@ -188,7 +188,7 @@ func (m *Manager) RollbackRelease(ctx context.Context, releaseID int64) ([]db.De
 }
 
 func inheritRelease(release, shipped *db.Release) {
-	release.Branch, release.Image = shipped.Branch, shipped.Image
+	release.Branch, release.Image, release.ComposeEnc = shipped.Branch, shipped.Image, shipped.ComposeEnc
 	release.CommitHash, release.CommitMessage = shipped.CommitHash, shipped.CommitMessage
 }
 
@@ -374,6 +374,17 @@ func (m *Manager) buildRelease(ctx context.Context, project *db.Project, release
 	}
 	log.Logf("Checked out commit %s (%s)", shortHash(source.CommitHash), source.CommitMessage)
 
+	composeEnc := ""
+	if project.ComposeFromGit {
+		compose, err := readRepoCompose(workDir, project.ComposeFile)
+		if err != nil {
+			return "", err
+		}
+		if composeEnc, err = crypto.Encrypt(compose, m.cfg.MasterKey); err != nil {
+			return "", fmt.Errorf("encrypt Compose file: %w", err)
+		}
+	}
+
 	steps.begin(stepBuild)
 	repository, _ := docker.SplitImageRef(project.ImageRef)
 	tag := shortHash(source.CommitHash)
@@ -397,7 +408,7 @@ func (m *Manager) buildRelease(ctx context.Context, project *db.Project, release
 	}
 
 	image := ref + "@" + digest
-	if err := db.SetReleaseImage(ctx, m.db, release.ID, image, source.CommitHash, source.CommitMessage); err != nil {
+	if err := db.SetReleaseBuild(ctx, m.db, release.ID, image, source.CommitHash, source.CommitMessage, composeEnc); err != nil {
 		return "", err
 	}
 	if err := db.SetReleaseDeploymentVersion(ctx, m.db, release.ID, source.CommitHash, source.CommitMessage, ref); err != nil {
@@ -409,9 +420,18 @@ func (m *Manager) buildRelease(ctx context.Context, project *db.Project, release
 // runImage deploys a release image that was built on the panel to one target.
 func (m *Manager) runImage(ctx context.Context, project *db.Project, dep *db.Deployment, image string, steps *stepTracker, log *DeploymentLogger) error {
 	exec := m.execForNode(project.NodeID)
-	steps.plan(startSteps(project, stepRegistryLogin, stepEnv, stepPull)...)
+	before := []string{stepRegistryLogin, stepEnv, stepPull}
+	if project.ComposeFromGit {
+		before = []string{stepRegistryLogin, stepCompose, stepEnv, stepPull}
+	}
+	steps.plan(startSteps(project, before...)...)
 
 	auth, err := m.registryLogin(ctx, exec, project, steps, log)
+	if err != nil {
+		return err
+	}
+	// Until the new version starts, only this deployment uses the new file.
+	staged, err := m.stageCompose(ctx, exec, project, dep, steps, log)
 	if err != nil {
 		return err
 	}
@@ -424,7 +444,7 @@ func (m *Manager) runImage(ctx context.Context, project *db.Project, dep *db.Dep
 	}
 
 	steps.begin(stepPull)
-	names, err := releaseImageNames(ctx, exec, project, image)
+	names, err := releaseImageNames(ctx, exec, staged, image)
 	if err != nil {
 		return err
 	}
@@ -432,14 +452,22 @@ func (m *Manager) runImage(ctx context.Context, project *db.Project, dep *db.Dep
 	if err := exec.PullImage(ctx, image, auth, log.Log); err != nil {
 		return fmt.Errorf("pull image: %w", err)
 	}
-	var before []docker.ContainerInfo
+	var running []docker.ContainerInfo
 	if err := m.withImage(ctx, exec, project, image, names, log, func() (err error) {
-		before, err = m.up(ctx, exec, project, true, nil, steps, log)
+		if err := m.migrateBeforeUp(ctx, exec, staged, nil, steps, log); err != nil {
+			return err
+		}
+		if staged != project {
+			if err := applyCompose(ctx, exec, project, log); err != nil {
+				return err
+			}
+		}
+		running, err = m.composeUp(ctx, exec, project, true, nil, steps, log)
 		return err
 	}); err != nil {
 		return err
 	}
-	return m.verify(ctx, exec, project, before, steps, log)
+	return m.verify(ctx, exec, project, running, steps, log)
 }
 
 // releaseImageNames returns the names under which the project's Compose file uses a release image.

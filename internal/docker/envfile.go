@@ -71,41 +71,37 @@ func WriteEnvFileAtomic(workDir string, pairs []EnvPair) (string, error) {
 		return "", fmt.Errorf("work_dir %q is not a directory", workDir)
 	}
 
-	content := FormatEnvFile(pairs)
-
-	tmpFile, err := os.CreateTemp(workDir, ".env.dockpilot.*")
-	if err != nil {
-		return "", fmt.Errorf("create temp env file: %w", err)
-	}
-	tmpPath := tmpFile.Name()
-
-	renamed := false
-	defer func() {
-		if !renamed {
-			_ = os.Remove(tmpPath)
-		}
-	}()
-
-	if _, err := tmpFile.WriteString(content); err != nil {
-		_ = tmpFile.Close()
-		return "", fmt.Errorf("write temp env file: %w", err)
-	}
-	if err := tmpFile.Sync(); err != nil {
-		_ = tmpFile.Close()
-		return "", fmt.Errorf("sync temp env file: %w", err)
-	}
-	if err := tmpFile.Chmod(0o600); err != nil {
-		_ = tmpFile.Close()
-		return "", fmt.Errorf("chmod temp env file: %w", err)
-	}
-	if err := tmpFile.Close(); err != nil {
-		return "", fmt.Errorf("close temp env file: %w", err)
-	}
-
 	destPath := filepath.Join(workDir, ".env")
-	if err := os.Rename(tmpPath, destPath); err != nil {
-		return "", fmt.Errorf("rename temp env file to %q: %w", destPath, err)
+	if err := writeFileAtomic(destPath, FormatEnvFile(pairs)); err != nil {
+		return "", fmt.Errorf("write env file: %w", err)
 	}
-	renamed = true
 	return destPath, nil
+}
+
+// writeFileAtomic replaces path in one step with a file that only its owner can read.
+func writeFileAtomic(path, content string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".dockpilot.*")
+	if err != nil {
+		return fmt.Errorf("create temp file: %w", err)
+	}
+	// Fails once the file is renamed, which is fine.
+	defer func() { _ = os.Remove(tmp.Name()) }()
+
+	_, err = tmp.WriteString(content)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if err == nil {
+		err = tmp.Chmod(0o600)
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return fmt.Errorf("write temp file: %w", err)
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return fmt.Errorf("rename temp file to %q: %w", path, err)
+	}
+	return nil
 }

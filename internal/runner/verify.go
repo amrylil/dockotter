@@ -44,15 +44,30 @@ func (m *Manager) upAndVerify(ctx context.Context, exec executor.Executor, proje
 	return m.verify(ctx, exec, project, before, steps, log)
 }
 
-// up starts the project's containers and returns the ones that existed before. On targets that migrate
-// automatically it migrates first, so a failed migration leaves the previous version running.
+// up migrates if the target does so automatically, then starts the project's containers. It returns the
+// ones that existed before.
 func (m *Manager) up(ctx context.Context, exec executor.Executor, project *db.Project, noBuild bool, extraEnv []string, steps *stepTracker, log *DeploymentLogger) ([]docker.ContainerInfo, error) {
-	if project.MigrateCommand != "" {
-		if err := m.migrate(ctx, exec, project, extraEnv, steps, log); err != nil {
-			log.Log("The new version was not started")
-			return nil, err
-		}
+	if err := m.migrateBeforeUp(ctx, exec, project, extraEnv, steps, log); err != nil {
+		return nil, err
 	}
+	return m.composeUp(ctx, exec, project, noBuild, extraEnv, steps, log)
+}
+
+// migrateBeforeUp runs the migration of a target that migrates automatically. It comes before the new
+// version starts, so a failed migration leaves the previous version running.
+func (m *Manager) migrateBeforeUp(ctx context.Context, exec executor.Executor, project *db.Project, extraEnv []string, steps *stepTracker, log *DeploymentLogger) error {
+	if project.MigrateCommand == "" {
+		return nil
+	}
+	if err := m.migrate(ctx, exec, project, extraEnv, steps, log); err != nil {
+		log.Log("The new version was not started")
+		return err
+	}
+	return nil
+}
+
+// composeUp starts the project's containers and returns the ones that existed before.
+func (m *Manager) composeUp(ctx context.Context, exec executor.Executor, project *db.Project, noBuild bool, extraEnv []string, steps *stepTracker, log *DeploymentLogger) ([]docker.ContainerInfo, error) {
 	steps.begin(stepUp)
 	// Best effort: without it, a container that failed long ago may be blamed on this deployment.
 	before, _ := exec.ListContainers(ctx, project.Slug)

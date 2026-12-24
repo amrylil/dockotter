@@ -7,6 +7,7 @@ const stepLabels: Record<string, MessageKey> = {
   registry_login: 'Registry login',
   load: 'Load image',
   restore_image: 'Restore image',
+  compose: 'Compose file',
   env: 'Environment',
   build: 'Build',
   push: 'Push',

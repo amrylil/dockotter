@@ -53,6 +53,7 @@ type Response struct {
 	ImageRef         string                  `json:"image_ref"`
 	MigrateService   string                  `json:"migrate_service"`
 	MigrateCommand   string                  `json:"migrate_command"`
+	ComposeFromGit   bool                    `json:"compose_from_git"`
 	CustomLogPath    string                  `json:"custom_log_path"`
 	LogParserType    string                  `json:"log_parser_type"`
 	NodeID           int64                   `json:"node_id"`
@@ -82,6 +83,7 @@ func toResponse(p *db.Project, containers []docker.ContainerInfo) Response {
 		ImageRef:         p.ImageRef,
 		MigrateService:   p.MigrateService,
 		MigrateCommand:   p.MigrateCommand,
+		ComposeFromGit:   p.ComposeFromGit,
 		CustomLogPath:    p.CustomLogPath,
 		LogParserType:    p.LogParserType,
 		NodeID:           p.NodeID,

@@ -28,6 +28,8 @@ type Project struct {
 	// MigrateCommand runs in a one-off container of MigrateService. Both are empty if there is none.
 	MigrateService string
 	MigrateCommand string
+	// ComposeFromGit sends the Compose file of the repository to every target.
+	ComposeFromGit bool
 	CustomLogPath  string
 	LogParserType  string
 	NodeID         int64
@@ -41,7 +43,7 @@ const projectSelectColumns = `
 	git_repo_url, git_branch, git_token_enc, webhook_secret,
 	registry_url, registry_user, registry_pass_enc, image_ref,
 	custom_log_path, log_parser_type, node_id, status,
-	created_at, updated_at, registry_id, migrate_service, migrate_command
+	created_at, updated_at, registry_id, migrate_service, migrate_command, compose_from_git
 `
 
 type rowScanner interface {
@@ -80,6 +82,7 @@ func scanProject(scanner rowScanner) (*Project, error) {
 		&registryID,
 		&p.MigrateService,
 		&p.MigrateCommand,
+		&p.ComposeFromGit,
 	)
 	if err != nil {
 		return nil, err
@@ -168,14 +171,14 @@ func CreateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 			git_repo_url, git_branch, git_token_enc, webhook_secret,
 			registry_url, registry_user, registry_pass_enc, image_ref,
 			custom_log_path, log_parser_type, node_id, status, registry_id,
-			migrate_service, migrate_command
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?)
+			migrate_service, migrate_command, compose_from_git
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?)
 	`,
 		p.Name, p.Slug, p.DeployMode, p.WorkDir, defaultString(p.ComposeFile, "docker-compose.yml"),
 		p.GitRepoURL, defaultString(p.GitBranch, "main"), p.GitTokenEnc, p.WebhookSecret,
 		p.RegistryURL, p.RegistryUser, p.RegistryPassEnc, p.ImageRef,
 		p.CustomLogPath, defaultString(p.LogParserType, "plain"), nodeID, defaultString(p.Status, "idle"),
-		p.RegistryID, p.MigrateService, p.MigrateCommand,
+		p.RegistryID, p.MigrateService, p.MigrateCommand, p.ComposeFromGit,
 	)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
@@ -226,6 +229,7 @@ func UpdateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 			registry_id = NULLIF(?, 0),
 			migrate_service = ?,
 			migrate_command = ?,
+			compose_from_git = ?,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`,
@@ -233,7 +237,7 @@ func UpdateProject(ctx context.Context, database *sql.DB, p *Project) (*Project,
 		p.GitRepoURL, p.GitBranch, p.GitTokenEnc, p.WebhookSecret,
 		p.RegistryURL, p.RegistryUser, p.RegistryPassEnc, p.ImageRef,
 		p.CustomLogPath, p.LogParserType, p.NodeID, p.RegistryID,
-		p.MigrateService, p.MigrateCommand, p.ID,
+		p.MigrateService, p.MigrateCommand, p.ComposeFromGit, p.ID,
 	)
 	if err != nil {
 		if isUniqueConstraintErr(err) {

@@ -21,6 +21,7 @@
 | `deploy_mode` | `build`, `pull`, `upload` |
 | `work_dir` | Wajib, absolut, di dalam `PANEL_ALLOWED_BASE_DIR` setelah symlink di-resolve |
 | `compose_file` | Relatif terhadap `work_dir`, tidak boleh keluar darinya; default `docker-compose.yml` |
+| `compose_from_git` | Hanya untuk `build` dengan registry; default `false`. Tidak dikirim berarti tetap, dan mati sendiri jika mode atau registry tidak lagi mendukung. Lihat [File Compose dari repo](releases.md#file-compose-dari-repo) |
 | `custom_log_path` | Opsional, aturan path sama dengan `work_dir` |
 | `log_parser_type` | `plain` (default), `laravel`, `json` |
 | `git_branch` | Default `main`. Diisi di form untuk mode `build` dan `pull`; menentukan push mana yang men-deploy target utama |

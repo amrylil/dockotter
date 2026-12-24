@@ -61,6 +61,14 @@ func (l *LocalExecutor) WriteEnvFile(_ context.Context, workDir string, vars []d
 	return docker.WriteEnvFileAtomic(workDir, vars)
 }
 
+func (l *LocalExecutor) StageComposeFile(_ context.Context, workDir, composeFile, content string) (string, error) {
+	return docker.StageComposeFile(workDir, composeFile, content)
+}
+
+func (l *LocalExecutor) ApplyComposeFile(_ context.Context, workDir, composeFile string) (string, error) {
+	return docker.ApplyComposeFile(workDir, composeFile)
+}
+
 func (l *LocalExecutor) ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
 	return docker.ComposeBuild(ctx, composeSpecFromProject(project, extraEnv), onLine)
 }

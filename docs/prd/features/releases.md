@@ -1,7 +1,7 @@
 # Rilis ke Banyak Target
 
 **Tujuan:** satu push memperbarui semua server yang mengikuti branch itu, dengan image yang sama persis.
-**Kode:** `internal/runner/release.go`, `queue.go`, `manager.go`, `internal/db/releases.go`, `internal/docker/build.go`, `internal/modules/deployments/`, `internal/modules/webhooks/`, `web/src/components/DeploymentMatrix.svelte`
+**Kode:** `internal/runner/release.go`, `compose.go`, `queue.go`, `manager.go`, `internal/db/releases.go`, `internal/docker/build.go`, `internal/modules/deployments/`, `internal/modules/webhooks/`, `web/src/components/DeploymentMatrix.svelte`
 
 ## Endpoint
 
@@ -33,9 +33,21 @@ Semua pemicu deploy membalas `deployments` (semua yang dimulai) dan `deployment`
 - Build hanya memakai env bersama milik project, lewat file di luar folder source, sehingga `COPY . .` tidak membawanya ke dalam image. Jika repo tidak punya `.env`, file `.env` kosong dibuat karena Compose menolak `env_file` yang hilang.
 - Langkahnya tercatat sebagai deployment dengan `kind = build`, tanpa target: `registry_login` → `git_sync` → `build` → `push`.
 
+## File Compose dari repo
+
+Opsi per project (`compose_from_git`, bawaannya mati), hanya untuk `build` dengan registry. Tanpa opsi ini, admin menaruh file Compose sendiri di setiap server.
+
+- Panel membaca `compose_file` milik project dari commit yang di-build, lalu menyimpannya terenkripsi bersama rilis. Jika file tidak ada di commit itu, lebih dari 1 MiB, atau berupa link ke luar repo, build gagal dan tidak ada server yang disentuh.
+- Semua target menerima file yang sama, ditulis sebagai `compose_file` milik target itu. Yang berbeda per server, misalnya port, diisi lewat env target. Folder target dibuat jika belum ada.
+- Pada langkah `compose`, file ditulis dulu di samping yang lama (`.dockpilot-next.<nama>`). Langkah `pull` dan `migrate` memakai file baru itu, dan file lama baru diganti tepat sebelum `up`. Jadi deployment yang gagal sebelum `up`, atau koneksi agent yang putus, tidak mengubah file yang sedang dipakai.
+- File yang ditulis atau diubah orang di server disalin dulu menjadi `<nama>.bak-<waktu>`. Perubahan dikenali dari checksum di baris pertama file.
+- **Ulangi yang gagal** dan rollback memakai file dari rilis itu. Rilis dari sebelum opsi ini aktif tidak punya file, jadi rollback ke sana memakai file yang ada di server, dengan peringatan di langkah `compose`.
+- **Hanya satu file yang dikirim.** File Compose tidak boleh bergantung pada file lain dari repo, misalnya `./nginx.conf`, `include`, atau `env_file` selain `.env`.
+- Agent harus mengenal RPC ini. Agent lama gagal di langkah `compose` dengan pesan untuk memperbaruinya, sebelum aplikasi disentuh.
+
 ## Deploy di target
 
-- Langkahnya: `registry_login` → `env` → `pull` → `up` → `verify`, dengan `migrate` sebelum `up` pada target yang [bermigrasi otomatis](migrations.md). Server target tidak menerima source code, push login, token Git, atau webhook secret.
+- Langkahnya: `registry_login` → `compose` (jika [dari repo](#file-compose-dari-repo)) → `env` → `pull` → `up` → `verify`, dengan `migrate` sebelum `up` pada target yang [bermigrasi otomatis](migrations.md). Server target tidak menerima source code, push login, token Git, atau webhook secret.
 - File Compose di target harus memakai image dari `image_ref`, misalnya `image: ghcr.io/org/app:latest`. Panel mengarahkan tag itu ke versi yang di-deploy. Jika tidak ada service yang memakainya, deployment gagal sebelum `up`.
 - `IMAGE_TAG` juga ditulis ke `.env`, untuk file Compose yang memakai `image: ghcr.io/org/app:${IMAGE_TAG:-latest}`. **Pakai bentuk ini jika satu server punya beberapa target dari project yang sama.** Dengan tag tetap, deployment tetap benar, tetapi container yang dibuat ulang di luar Dockotter memakai versi yang terakhir di-deploy di server itu.
 - Jangan pakai `pull_policy: always` dengan tag tetap, karena Compose akan mengambil tag itu dari registry.
@@ -61,4 +73,4 @@ Semua pemicu deploy membalas `deployments` (semua yang dimulai) dan `deployment`
 - Image versi lama harus masih ada di registry.
 - Pada mode `pull`, target yang deployment-nya tidak mencatat `image_tag` tidak dihitung di `rollback_count` dan tidak diubah.
 
-**Test:** `internal/runner/release_test.go`, `TestReleasesAPI`, `TestExport`, `TestBuildImageKeepsValuesOutOfImage`, `TestPickBuildService`, `TestStackSentToAgentHoldsNoSecrets`
+**Test:** `internal/runner/release_test.go`, `internal/runner/compose_test.go`, `TestComposeFileFromGit`, `TestComposeFromGitSetting`, `TestReleasesAPI`, `TestExport`, `TestBuildImageKeepsValuesOutOfImage`, `TestPickBuildService`, `TestStackSentToAgentHoldsNoSecrets`

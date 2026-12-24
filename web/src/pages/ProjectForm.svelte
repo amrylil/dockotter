@@ -3,6 +3,7 @@
   import { slugify } from '../lib/format';
   import { tr, type MessageKey } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
+  import ComposeFromGitField from '../components/ComposeFromGitField.svelte';
   import DeployModePicker from '../components/DeployModePicker.svelte';
   import Icon from '../components/Icon.svelte';
   import RegistrySelect from '../components/RegistrySelect.svelte';
@@ -33,6 +34,7 @@
   let registryUser = $state('');
   let registryPass = $state('');
   let imageRef = $state('');
+  let composeFromGit = $state(false);
 
   let readAppLog = $state(false);
   let customLogPath = $state('');
@@ -65,7 +67,10 @@
     if (deployMode === 'build' && registryId === 0) {
       return [envStep, tr('Deploy. Dockotter clones the repository into the folder, so it must be new or empty.')];
     }
-    const composeStep = tr('Put {file} in the folder on the server.', { file });
+    const composeStep =
+      deployMode === 'build' && composeFromGit
+        ? tr('Commit {file} to the repository.', { file })
+        : tr('Put {file} in the folder on the server.', { file });
     if (deployMode === 'upload') {
       return [composeStep, envStep, tr('Upload the image archive to deploy it.')];
     }
@@ -102,6 +107,7 @@
       registry_user: registryUser.trim() || undefined,
       registry_pass: registryPass || undefined,
       image_ref: imageRef.trim() || undefined,
+      compose_from_git: composeFromGit && deployMode === 'build' && registryId !== 0,
       custom_log_path: (readAppLog && customLogPath.trim()) || undefined,
       log_parser_type: readAppLog ? logParserType : 'plain',
       node_id: nodeId,
@@ -198,6 +204,9 @@
               </div>
             {/if}
           </div>
+          {#if registryId !== 0}
+            <ComposeFromGitField bind:checked={composeFromGit} />
+          {/if}
         {:else if deployMode === 'pull'}
           <div class="grid gap-6 md:grid-cols-2">
             <RegistrySelect bind:value={registryId} bind:host={registryHost} />

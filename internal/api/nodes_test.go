@@ -51,6 +51,12 @@ func (s *stubRemoteHostExec) ProjectAction(context.Context, *db.Project, string,
 func (s *stubRemoteHostExec) WriteEnvFile(_ context.Context, dir string, _ []docker.EnvPair) (string, error) {
 	return filepath.Join(dir, ".env"), nil
 }
+func (s *stubRemoteHostExec) StageComposeFile(context.Context, string, string, string) (string, error) {
+	return "", nil
+}
+func (s *stubRemoteHostExec) ApplyComposeFile(context.Context, string, string) (string, error) {
+	return "", nil
+}
 func (s *stubRemoteHostExec) ComposeBuild(context.Context, *db.Project, []string, func(string)) error {
 	return nil
 }

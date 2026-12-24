@@ -68,6 +68,14 @@ func (r *Resolver) WriteEnvFile(ctx context.Context, workDir string, vars []dock
 	return r.local.WriteEnvFile(ctx, workDir, vars)
 }
 
+func (r *Resolver) StageComposeFile(ctx context.Context, workDir, composeFile, content string) (string, error) {
+	return r.local.StageComposeFile(ctx, workDir, composeFile, content)
+}
+
+func (r *Resolver) ApplyComposeFile(ctx context.Context, workDir, composeFile string) (string, error) {
+	return r.local.ApplyComposeFile(ctx, workDir, composeFile)
+}
+
 func (r *Resolver) ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
 	return r.local.ComposeBuild(ctx, project, extraEnv, onLine)
 }

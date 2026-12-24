@@ -32,6 +32,8 @@ const (
 	MethodListActive          = "ListActiveContainers"
 	MethodProjectAction       = "ProjectAction"
 	MethodWriteEnvFile        = "WriteEnvFile"
+	MethodStageComposeFile    = "StageComposeFile"
+	MethodApplyComposeFile    = "ApplyComposeFile"
 	MethodComposeBuild        = "ComposeBuild"
 	MethodRegistryLogin       = "RegistryLogin"
 	MethodComposePull         = "ComposePull"
@@ -86,6 +88,29 @@ type WriteEnvFileParams struct {
 // WriteEnvFileResult carries the written .env path from MethodWriteEnvFile.
 type WriteEnvFileResult struct {
 	Path string `json:"path"`
+}
+
+// StageComposeFileParams carries arguments for MethodStageComposeFile.
+type StageComposeFileParams struct {
+	WorkDir     string `json:"work_dir"`
+	ComposeFile string `json:"compose_file"`
+	Content     string `json:"content"`
+}
+
+// StageComposeFileResult names the file written by MethodStageComposeFile, relative to the work directory.
+type StageComposeFileResult struct {
+	ComposeFile string `json:"compose_file"`
+}
+
+// ApplyComposeFileParams carries arguments for MethodApplyComposeFile.
+type ApplyComposeFileParams struct {
+	WorkDir     string `json:"work_dir"`
+	ComposeFile string `json:"compose_file"`
+}
+
+// ApplyComposeFileResult names the copy of a file that MethodApplyComposeFile replaced, if it made one.
+type ApplyComposeFileResult struct {
+	Backup string `json:"backup,omitempty"`
 }
 
 // ComposeBuildParams carries arguments for MethodComposeBuild.

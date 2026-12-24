@@ -417,6 +417,7 @@ export const id = {
   'Project name *': 'Nama project *',
   'Project settings saved.': 'Pengaturan project disimpan.',
   'Pull from registry': 'Pull dari registry',
+  'Commit {file} to the repository.': 'Commit {file} ke repository.',
   'Put {file} in the folder on the server.': 'Taruh {file} di folder tersebut di server.',
   'Read a log file of the app': 'Baca file log aplikasi',
   Registry: 'Registry',
@@ -433,6 +434,9 @@ export const id = {
   'Settings: {name}': 'Pengaturan: {name}',
   'Target image reference': 'Alamat image',
   'Target node': 'Node tujuan',
+  'Send the Compose file from the repository': 'Kirim file Compose dari repository',
+  'Every deployment and rollback puts the Compose file of its commit on each server, so you no longer place it there yourself. It must not mount other files of the repository, because only this file is sent. A file already on a server is backed up first.':
+    'Setiap deploy dan rollback menaruh file Compose dari commit-nya di setiap server, jadi Anda tidak perlu menaruhnya sendiri. File itu tidak boleh me-mount file lain dari repository, karena hanya file ini yang dikirim. File yang sudah ada di server dicadangkan dulu.',
   'The panel builds the image once, pushes it here, and every target pulls it. The Compose file on each target needs this image on its service.':
     'Panel mem-build image sekali, menyimpannya di sini, lalu setiap target mem-pull-nya. File Compose di tiap target harus memakai image ini.',
   'Update target node, deployment source, webhook secrets, and log parsers.':
@@ -711,6 +715,8 @@ export const id = {
   "Optional, UUID of this server's tunnel": 'Opsional, UUID tunnel server ini',
   "Optional, the panel's zone if empty": 'Opsional, memakai zone panel jika kosong',
   'Own env values ({count})': 'Nilai env khusus ({count})',
+  'The Compose file comes from the repository, and the folder is created if needed. Two targets on one node need different Compose names and folders.':
+    'File Compose diambil dari repository, dan foldernya dibuat jika belum ada. Dua target di satu node harus memakai nama Compose dan folder yang berbeda.',
   'Place the Compose file in the work directory on that server yourself. Two targets on one node need different Compose names and folders.':
     'Taruh sendiri file Compose di folder kerja server tersebut. Dua target di satu node harus memakai nama Compose dan folder yang berbeda.',
   Run: 'Jalankan',

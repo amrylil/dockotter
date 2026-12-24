@@ -92,6 +92,8 @@ export interface Project {
   /** 0 uses the login stored on the project itself. */
   registry_id: number;
   image_ref: string;
+  /** Whether deployments send the Compose file of the repository to the servers. */
+  compose_from_git: boolean;
   /** Compose service and command that migrate the database. Both are empty if there is none. */
   migrate_service: string;
   migrate_command: string;
@@ -121,6 +123,7 @@ export interface ProjectPayload {
   clear_registry_pass?: boolean;
   registry_id?: number;
   image_ref?: string;
+  compose_from_git?: boolean;
   migrate_service?: string;
   migrate_command?: string;
   custom_log_path?: string;

@@ -61,6 +61,14 @@ func (m *mockAgentExec) WriteEnvFile(_ context.Context, workDir string, vars []d
 	return filepath.Join(workDir, fmt.Sprintf(".env-%d", len(vars))), nil
 }
 
+func (m *mockAgentExec) StageComposeFile(_ context.Context, workDir, composeFile, content string) (string, error) {
+	return workDir + "|" + composeFile + "|" + content, nil
+}
+
+func (m *mockAgentExec) ApplyComposeFile(_ context.Context, workDir, composeFile string) (string, error) {
+	return workDir + "|" + composeFile + ".bak", nil
+}
+
 func (m *mockAgentExec) ComposeBuild(_ context.Context, _ *db.Project, _ []string, onLine func(string)) error {
 	onLine("build step 1")
 	return nil
@@ -230,6 +238,13 @@ func TestHubAndClientRPCStreamingAndReconnect(t *testing.T) {
 	envPath, err := remote.WriteEnvFile(ctx, "/stacks/demo", []docker.EnvPair{{Key: "APP_ENV", Value: "prod"}})
 	if err != nil || envPath != "/stacks/demo/.env-1" {
 		t.Fatalf("WriteEnvFile failed: path=%q err=%v", envPath, err)
+	}
+
+	if name, err := remote.StageComposeFile(ctx, "/stacks/demo", "compose.yml", "services: {}\n"); err != nil || name != "/stacks/demo|compose.yml|services: {}\n" {
+		t.Fatalf("StageComposeFile failed: name=%q err=%v", name, err)
+	}
+	if backup, err := remote.ApplyComposeFile(ctx, "/stacks/demo", "compose.yml"); err != nil || backup != "/stacks/demo|compose.yml.bak" {
+		t.Fatalf("ApplyComposeFile failed: backup=%q err=%v", backup, err)
 	}
 
 	// 2. Streaming RPCs (Action + ComposeUp + Logs)

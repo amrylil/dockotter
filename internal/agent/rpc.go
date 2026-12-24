@@ -70,6 +70,14 @@ var rpcMethods = map[string]rpcMethod{
 		path, err := call.exec.WriteEnvFile(ctx, p.WorkDir, p.Vars)
 		return WriteEnvFileResult{Path: path}, err
 	}),
+	MethodStageComposeFile: unary(func(ctx context.Context, call rpcCall, p StageComposeFileParams) (any, error) {
+		name, err := call.exec.StageComposeFile(ctx, p.WorkDir, p.ComposeFile, p.Content)
+		return StageComposeFileResult{ComposeFile: name}, err
+	}),
+	MethodApplyComposeFile: unary(func(ctx context.Context, call rpcCall, p ApplyComposeFileParams) (any, error) {
+		backup, err := call.exec.ApplyComposeFile(ctx, p.WorkDir, p.ComposeFile)
+		return ApplyComposeFileResult{Backup: backup}, err
+	}),
 	MethodRegistryLogin: unary(func(ctx context.Context, call rpcCall, p docker.RegistryAuth) (any, error) {
 		return nil, call.exec.RegistryLogin(ctx, p)
 	}),

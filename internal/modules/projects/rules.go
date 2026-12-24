@@ -31,6 +31,7 @@ type Input struct {
 	ImageRef            string  `json:"image_ref"`
 	MigrateService      *string `json:"migrate_service"`
 	MigrateCommand      *string `json:"migrate_command"`
+	ComposeFromGit      *bool   `json:"compose_from_git"`
 	CustomLogPath       string  `json:"custom_log_path"`
 	LogParserType       string  `json:"log_parser_type"`
 	NodeID              int64   `json:"node_id"` // 0 keeps the current node
@@ -100,6 +101,16 @@ func build(in Input, existing db.Project, baseDir string) (*db.Project, error) {
 
 	if p.MigrateService, p.MigrateCommand, err = buildMigration(in, existing); err != nil {
 		return nil, err
+	}
+
+	// Only a build on the panel has the repository at hand when it deploys to other servers.
+	buildsOnPanel := p.DeployMode == "build" && p.RegistryID > 0
+	if in.ComposeFromGit != nil && *in.ComposeFromGit && !buildsOnPanel {
+		return nil, apperr.Invalid("compose_from_git requires deploy_mode build with a registry")
+	}
+	p.ComposeFromGit = buildsOnPanel && existing.ComposeFromGit
+	if in.ComposeFromGit != nil {
+		p.ComposeFromGit = *in.ComposeFromGit
 	}
 	return p, nil
 }

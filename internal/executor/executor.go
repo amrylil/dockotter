@@ -35,6 +35,12 @@ type Executor interface {
 	ListActiveContainers(ctx context.Context) ([]docker.ContainerInfo, error)
 	ProjectAction(ctx context.Context, project *db.Project, action string, onLine func(line string)) error
 	WriteEnvFile(ctx context.Context, workDir string, vars []docker.EnvPair) (string, error)
+	// StageComposeFile writes content next to composeFile without replacing it, and returns the name of
+	// the new file relative to workDir. A missing workDir is created.
+	StageComposeFile(ctx context.Context, workDir, composeFile, content string) (string, error)
+	// ApplyComposeFile replaces composeFile with the staged one. If that would lose a file written on the
+	// server, it is copied first and the name of the copy is returned.
+	ApplyComposeFile(ctx context.Context, workDir, composeFile string) (backup string, err error)
 	ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error
 	// RegistryLogin checks that the node can reach the registry and that it accepts auth. Nothing is stored.
 	RegistryLogin(ctx context.Context, auth docker.RegistryAuth) error

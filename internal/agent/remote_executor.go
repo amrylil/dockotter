@@ -96,6 +96,34 @@ func (e *RemoteExecutor) WriteEnvFile(ctx context.Context, workDir string, vars 
 	return res.Path, nil
 }
 
+// StageComposeFile writes a new Compose file next to the current one on the remote host.
+func (e *RemoteExecutor) StageComposeFile(ctx context.Context, workDir, composeFile, content string) (string, error) {
+	if err := e.ensureHub(); err != nil {
+		return "", err
+	}
+	var res StageComposeFileResult
+	if err := e.hub.Call(ctx, e.nodeID, MethodStageComposeFile, StageComposeFileParams{
+		WorkDir: workDir, ComposeFile: composeFile, Content: content,
+	}, &res); err != nil {
+		return "", explainUnsupported(err)
+	}
+	return res.ComposeFile, nil
+}
+
+// ApplyComposeFile puts the staged Compose file into use on the remote host.
+func (e *RemoteExecutor) ApplyComposeFile(ctx context.Context, workDir, composeFile string) (string, error) {
+	if err := e.ensureHub(); err != nil {
+		return "", err
+	}
+	var res ApplyComposeFileResult
+	if err := e.hub.Call(ctx, e.nodeID, MethodApplyComposeFile, ApplyComposeFileParams{
+		WorkDir: workDir, ComposeFile: composeFile,
+	}, &res); err != nil {
+		return "", explainUnsupported(err)
+	}
+	return res.Backup, nil
+}
+
 // ComposeBuild executes docker compose build on the remote node and streams output lines.
 func (e *RemoteExecutor) ComposeBuild(ctx context.Context, project *db.Project, extraEnv []string, onLine func(line string)) error {
 	if err := e.ensureHub(); err != nil {

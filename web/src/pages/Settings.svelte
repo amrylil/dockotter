@@ -3,6 +3,7 @@
   import { tr } from '../lib/i18n.svelte';
   import { router } from '../lib/router.svelte';
   import RegistrySelect from '../components/RegistrySelect.svelte';
+  import ComposeFromGitField from '../components/ComposeFromGitField.svelte';
   import DeployModePicker from '../components/DeployModePicker.svelte';
   import WorkDirField from '../components/WorkDirField.svelte';
   import type { DeployMode, LogParserType, NodeInfo, Project } from '../lib/types';
@@ -37,6 +38,7 @@
   let clearRegistryPass = $state(false);
   let imageRef = $state('');
 
+  let composeFromGit = $state(false);
   let migrateService = $state('');
   let migrateCommand = $state('');
 
@@ -70,6 +72,7 @@
     registryPass = '';
     clearRegistryPass = false;
     imageRef = p.image_ref || '';
+    composeFromGit = p.compose_from_git;
     migrateService = p.migrate_service || '';
     migrateCommand = p.migrate_command || '';
     customLogPath = p.custom_log_path || '';
@@ -130,6 +133,7 @@
         registry_pass: registryPass || undefined,
         clear_registry_pass: clearRegistryPass || undefined,
         image_ref: imageRef.trim(),
+        compose_from_git: composeFromGit && deployMode === 'build' && registryId !== 0,
         migrate_service: migrateService.trim(),
         migrate_command: migrateCommand.trim(),
         custom_log_path: customLogPath.trim(),
@@ -282,6 +286,7 @@
                     {tr('The panel builds the image once, pushes it here, and every target pulls it. The Compose file on each target needs this image on its service.')}
                   </span>
                 </label>
+                <ComposeFromGitField bind:checked={composeFromGit} />
               {:else}
                 <p class="text-sm text-body">{tr('A registry is needed to deploy to more than one target at once.')}</p>
               {/if}

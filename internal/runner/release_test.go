@@ -55,12 +55,16 @@ type siteExec struct {
 	logins   []docker.RegistryAuth
 	onPull   func()
 	stacks   map[string]string // Compose name -> running version
+	files    map[string]string // Compose files by name
+	upFile   string            // content of the Compose file that the stack was started with
 	slowTag  time.Duration
 	// Database migrations: what ran them, and how the next one ends.
 	migrated   []string // version@REGION
 	migrateErr error
-	onMigrate  func()
-	crashing   bool // the app's container exits
+	// Content of the Compose file that the last migration used.
+	migratedWith string
+	onMigrate    func()
+	crashing     bool // the app's container exits
 }
 
 func (s *siteExec) lock() (func(), error) {
@@ -105,6 +109,26 @@ func (s *siteExec) WriteEnvFile(_ context.Context, workDir string, vars []docker
 		s.env[v.Key] = v.Value
 	}
 	return filepath.Join(workDir, ".env"), nil
+}
+
+func (s *siteExec) StageComposeFile(_ context.Context, _, composeFile, content string) (string, error) {
+	unlock, err := s.lock()
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	s.files["next."+composeFile] = content
+	return "next." + composeFile, nil
+}
+
+func (s *siteExec) ApplyComposeFile(_ context.Context, _, composeFile string) (string, error) {
+	unlock, err := s.lock()
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	s.files[composeFile] = s.files["next."+composeFile]
+	return "", nil
 }
 
 func (s *siteExec) ListComposeImages(context.Context, *db.Project) ([]string, error) {
@@ -164,11 +188,16 @@ func (s *siteExec) ComposePull(_ context.Context, _ *db.Project, _ *docker.Regis
 }
 
 func (s *siteExec) ComposeUp(_ context.Context, p *db.Project, _ bool, _ []string, _ func(string)) error {
-	s.set(func() { s.ups++; s.running = s.images[shopImage+":latest"]; s.stacks[p.Slug] = s.running })
+	s.set(func() {
+		s.ups++
+		s.running = s.images[shopImage+":latest"]
+		s.stacks[p.Slug] = s.running
+		s.upFile = s.files[p.ComposeFile]
+	})
 	return nil
 }
 
-func (s *siteExec) ComposeMigrate(_ context.Context, _ *db.Project, service string, command, _ []string, _ func(string)) error {
+func (s *siteExec) ComposeMigrate(_ context.Context, p *db.Project, service string, command, _ []string, _ func(string)) error {
 	s.mu.Lock()
 	hook := s.onMigrate
 	s.mu.Unlock()
@@ -183,6 +212,7 @@ func (s *siteExec) ComposeMigrate(_ context.Context, _ *db.Project, service stri
 	if service != "web" || strings.Join(command, "|") != "app|migrate|--note|two words" {
 		return fmt.Errorf("unexpected migration %s %q", service, command)
 	}
+	s.migratedWith = s.files[p.ComposeFile]
 	s.migrated = append(s.migrated, s.images[shopImage+":latest"]+"@"+s.env["REGION"])
 	return s.migrateErr
 }
@@ -261,7 +291,7 @@ func newShop(t *testing.T, project db.Project, names ...string) *shop {
 		if project.DeployMode == "pull" {
 			image = shopImage + ":" + composeTag
 		}
-		return &siteExec{reg: reg, images: map[string]string{}, stacks: map[string]string{}, compose: []string{"postgres:17", image}}
+		return &siteExec{reg: reg, images: map[string]string{}, stacks: map[string]string{}, files: map[string]string{"docker-compose.yml": "own"}, compose: []string{"postgres:17", image}}
 	}
 	s := &shop{db: database, cfg: cfg, commit: commit, panel: newSite(), sites: map[string]*siteExec{}, targets: map[string]int64{}}
 

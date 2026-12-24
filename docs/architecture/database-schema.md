@@ -32,12 +32,12 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `recovery_codes` | `user_id`, `code_hash` | SHA-256 dari kode cadangan 2FA; dihapus setelah dipakai |
 | `sessions` | `token_hash` unik, `user_id`, `expires_at` | SHA-256 dari token cookie |
 | `nodes` | `name` unik, `is_local`, `agent_token_hash`, `status`, `last_seen_at` | `id=1` adalah node lokal, dibuat saat startup |
-| `projects` | `name` dan `slug` unik, `deploy_mode`, `work_dir`, `node_id`, `status`, `migrate_service`, `migrate_command` | Lihat kolom sensitif di bawah |
+| `projects` | `name` dan `slug` unik, `deploy_mode`, `work_dir`, `node_id`, `status`, `migrate_service`, `migrate_command`, `compose_from_git` | Lihat kolom sensitif di bawah |
 | `env_vars` | unik (`project_id`, `key`), `value_enc`, `is_secret` | Selalu terenkripsi |
 | `registries` | `name` unik, `host`, `push_user`, `push_token_enc`, `pull_user`, `pull_token_enc` | `projects.registry_id` NULL berarti login ada di project |
 | `targets` | unik (`project_id`, `name`), (`node_id`, `compose_name`), (`project_id`, `node_id`, `work_dir`); `branch`, `migrate_mode`, `tunnel_id`, `zone_id`, `is_primary` | Satu target utama per project, disinkronkan dari `projects` oleh `syncPrimaryTarget` |
 | `target_env_vars` | PK (`target_id`, `key`), `value_enc`, `is_secret` | Menimpa `env_vars`; selalu terenkripsi |
-| `releases` | `project_id`, `trigger_type`, `branch`, `commit_hash`, `image_tag`, `image` | Satu push atau satu klik deploy. `image`: hasil build di panel, dikunci dengan digest |
+| `releases` | `project_id`, `trigger_type`, `branch`, `commit_hash`, `image_tag`, `image`, `compose_enc` | Satu push atau satu klik deploy. `image`: hasil build di panel, dikunci dengan digest. `compose_enc`: file Compose dari commit itu, terenkripsi; kosong jika server memakai filenya sendiri |
 | `deployments` | `project_id`, `kind`, `target_id`, `release_id`, `trigger_type`, `status`, `commit_hash`, `image_tag`, `log_file_path` | Isi log ada di disk |
 | `deployment_steps` | PK (`deployment_id`, `position`), `name`, `status`, `error`, `started_at`, `finished_at` | Waktu dalam milidetik; deployment lama tidak punya baris |
 | `domain_providers` | `provider` (PK), `enabled`, `config_json_enc` | Seluruh JSON terenkripsi |

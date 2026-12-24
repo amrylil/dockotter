@@ -287,7 +287,9 @@
       </p>
     {:else}
       <p class="text-sm text-body">
-        {tr('Place the Compose file in the work directory on that server yourself. Two targets on one node need different Compose names and folders.')}
+        {project?.compose_from_git
+          ? tr('The Compose file comes from the repository, and the folder is created if needed. Two targets on one node need different Compose names and folders.')
+          : tr('Place the Compose file in the work directory on that server yourself. Two targets on one node need different Compose names and folders.')}
       </p>
     {/if}
     {#if formError}
