@@ -1069,6 +1069,7 @@ dockotter/
 │   └── logtail/                  # Container & file app log streamer/parser
 ├── web/                          # Embedded Svelte 5 + Vite + Tailwind Web UI (`//go:embed all:dist`)
 ├── docs/                         # PRD fitur, arsitektur, dan panduan kontributor
+├── website/                      # Landing page & docs pengguna (Astro + Starlight), di-deploy terpisah
 ├── .dockerignore
 ├── AGENTS.md
 ├── .env.example

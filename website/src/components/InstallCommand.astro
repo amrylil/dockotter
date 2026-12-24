@@ -1,0 +1,62 @@
+---
+const command = 'curl -fsSL https://raw.githubusercontent.com/amrylil/dockotter/main/install.sh | bash';
+---
+
+<div class="install">
+  <code>{command}</code>
+  <button type="button" data-copy={command}>Salin</button>
+</div>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy ?? '');
+        button.textContent = 'Tersalin';
+      } catch {
+        button.textContent = 'Gagal menyalin';
+      }
+      window.setTimeout(() => (button.textContent = 'Salin'), 1800);
+    });
+  }
+</script>
+
+<style>
+  .install {
+    display: flex;
+    align-items: stretch;
+    max-width: 100%;
+    background: #071a38;
+    color: #fff;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  code {
+    flex: 1;
+    min-width: 0;
+    padding: 0.875rem 1rem;
+    font: 0.875rem/1.6 var(--mono);
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    flex: none;
+    border: 0;
+    border-inline-start: 1px solid #24406d;
+    padding: 0 1.125rem;
+    background: #0f2a55;
+    color: #fff;
+    font: 600 0.875rem/1 var(--sans);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #17396f;
+  }
+
+  button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+  }
+</style>

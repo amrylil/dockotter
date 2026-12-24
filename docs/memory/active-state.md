@@ -2,7 +2,7 @@
 
 Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di git dan CHANGELOG.
 
-**Terakhir diperbarui:** 2026-12-24
+**Terakhir diperbarui:** 2026-12-25
 
 ## Posisi sekarang
 
@@ -23,6 +23,8 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 - README memuat semua tutorial, dari instalasi sampai pemecahan masalah. Backup, restore, pindah server, dan backup database aplikasi sudah dicoba di container sementara (panel v2.4.0). Contoh domain aplikasi dicoba dengan Caddy tanpa HTTPS, belum dengan Nginx dan Cloudflare Tunnel.
 
 - Menu Backup ([PRD](../prd/features/backup.md)) masuk v2.7.0, tanpa migrasi baru. Sudah dicoba di satu mesin dengan image asli: upgrade dari v2.6.0 dan kembali lagi, agent v2.6.0, serta pindah ke instalasi dengan master key berbeda, termasuk 2FA dan provider domain. Belum dicoba: server terpisah, dan tampilannya di browser.
+
+- Landing dan docs pengguna ada di [website/](../../website/README.md), belum di-deploy. Panduan Cloudflare Access di sana ditulis dari dokumentasi Cloudflare dan belum dicoba dengan akun asli.
 
 ## Sedang dikerjakan
 
@@ -61,6 +63,7 @@ Ditemukan dari pembacaan kode. Yang bertanda **[terbukti]** sudah dicoba pada pa
 
 ## Dokumentasi yang perlu dibereskan
 
+- [ ] Tutorial ada di dua tempat: README dan `website/`. Setelah website tayang, ringkas README dan arahkan ke docs. Sampai saat itu, ubah keduanya.
 - [ ] Nama lama masih tampil ke pengguna: label "DockPilot Panel" di API domain, serta header file `.env` dan config proxy.
 - [ ] Versi di `web/package.json` masih `2.0.0`.
 

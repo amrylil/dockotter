@@ -6,6 +6,7 @@ data/
 coverage.out
 web/node_modules/
 web/dist/
+website/
 *.db
 *.db-wal
 *.db-shm

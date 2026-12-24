@@ -1,0 +1,216 @@
+---
+import logoColor from '../assets/dockotter-horizontal-color.svg?url';
+import logoDark from '../assets/dockotter-horizontal-dark.svg?url';
+import InstallCommand from '../components/InstallCommand.astro';
+import ReleaseBoard from '../components/ReleaseBoard.astro';
+import '../styles/fonts.css';
+import '../styles/landing.css';
+
+const repo = 'https://github.com/amrylil/dockotter';
+const title = 'Dockotter: satu push, semua server ikut diperbarui';
+const description =
+  'Panel self-hosted untuk men-deploy aplikasi Docker Compose ke satu atau banyak server. Image di-build sekali, lalu ditarik semua server bersamaan.';
+
+const features = [
+  {
+    group: 'Deploy',
+    items: [
+      ['Tiga asal image', 'Build dari Git, pull dari registry, atau upload file image untuk server yang terisolasi.'],
+      ['Webhook GitHub dan GitLab', 'Setiap branch bisa punya server tujuan sendiri, misalnya staging dan main.'],
+      ['Migrasi per server', 'Mati, manual, atau otomatis. Kalau gagal, versi lama tetap berjalan.'],
+      ['Rollback', 'Kembali ke versi yang pernah berhasil, di satu server atau semuanya.'],
+    ],
+  },
+  {
+    group: 'Sehari-hari',
+    items: [
+      ['Env bersama dan env per server', 'Nilai yang sama diisi sekali. Yang berbeda diisi di servernya.'],
+      ['Log langsung', 'Log build, container, dan file seperti laravel.log, dari browser.'],
+      ['Domain', 'Cloudflare Tunnel, Caddy, atau Nginx. Setiap server bisa memakai tunnel sendiri.'],
+      ['Backup satu file', 'Semua data panel dalam satu file terkunci password, siap dipulihkan di server baru.'],
+    ],
+  },
+  {
+    group: 'Keamanan',
+    items: [
+      ['Tanpa membuka port', 'Agent menghubungi panel dari dalam. Panel tidak menyimpan kunci SSH server Anda.'],
+      ['Secret terenkripsi', 'Env, token Git, dan login registry disimpan dengan AES-256-GCM.'],
+      ['Verifikasi dua langkah', 'Login dengan kode dari aplikasi authenticator, plus kode cadangan.'],
+      ['Panel bisa ditutup dari internet', 'Hanya untuk tim, lewat Cloudflare Access atau VPN. Deploy tetap jalan.'],
+    ],
+  },
+];
+---
+
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:locale" content="id_ID" />
+    {
+      Astro.site && (
+        <>
+          <link rel="canonical" href={Astro.site.href} />
+          <meta property="og:url" content={Astro.site.href} />
+          <meta property="og:image" content={new URL('/og.png', Astro.site).href} />
+          <meta name="twitter:card" content="summary_large_image" />
+        </>
+      )
+    }
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script is:inline>
+      // The docs store the theme that the visitor chose there.
+      const stored = localStorage.getItem('starlight-theme');
+      document.documentElement.dataset.theme =
+        stored || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#isi">Langsung ke isi</a>
+
+    <header class="top wrap">
+      <a href="/" class="logo" aria-label="Dockotter">
+        <img class="on-light" src={logoColor} alt="" width="170" height="36" />
+        <img class="on-dark" src={logoDark} alt="" width="170" height="36" />
+      </a>
+      <nav aria-label="Utama">
+        <a href="/docs/">Docs</a>
+        <a href={repo}>GitHub</a>
+      </nav>
+    </header>
+
+    <main id="isi">
+      <section class="hero">
+        <div class="wrap">
+          <h1>Satu push, semua server ikut diperbarui.</h1>
+          <div class="pitch">
+            <p>
+              Dockotter adalah panel deploy untuk aplikasi Docker Compose, dipasang di server Anda sendiri. Image
+              di-build sekali, lalu semua server menariknya bersamaan.
+            </p>
+            <div class="start">
+              <InstallCommand />
+              <p>
+                Butuh Linux dengan Docker dan plugin Compose. <a href="/docs/mulai/instalasi/">Baca cara instalasi</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="wrap dock">
+        <ReleaseBoard />
+      </div>
+
+      <section class="wrap">
+        <h2>Dari commit sampai berjalan</h2>
+        <ol class="flow">
+          <li>
+            <h3>Anda push ke Git</h3>
+            <p>GitHub atau GitLab mengabari panel. Panel memilih semua server yang mengikuti branch itu.</p>
+          </li>
+          <li>
+            <h3>Panel mem-build sekali</h3>
+            <p>Image dikirim ke registry pilihan Anda: GHCR, Docker Hub, atau registry HTTPS lain.</p>
+          </li>
+          <li>
+            <h3>Setiap server memperbarui diri</h3>
+            <p>Image ditarik, migrasi dijalankan jika diaktifkan, lalu versi baru dinyalakan dan diperiksa.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="wrap split">
+        <div>
+          <h2>Kode dan token Anda tidak ikut tersebar</h2>
+          <p>
+            Saat image di-build di panel, server lain hanya menerima yang dibutuhkan untuk menjalankan aplikasinya.
+            Kalau satu server bermasalah, kode sumber dan token Git tidak ada di sana.
+          </p>
+        </div>
+        <div class="scroll">
+          <table class="where">
+            <thead>
+              <tr><th scope="col">Data</th><th scope="col">Panel</th><th scope="col">Server lain</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Kode sumber</th><td>Ada</td><td class="none">Tidak ada</td></tr>
+              <tr><th scope="row">Token Git</th><td>Ada</td><td class="none">Tidak ada</td></tr>
+              <tr><th scope="row">Login push registry</th><td>Ada</td><td class="none">Tidak ada</td></tr>
+              <tr><th scope="row">Login pull registry</th><td>Ada</td><td>Dikirim saat deploy</td></tr>
+              <tr><th scope="row">Env aplikasi</th><td>Semua server</td><td>Miliknya sendiri</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <h2>Yang Anda dapat</h2>
+        {
+          features.map(({ group, items }) => (
+            <div class="group">
+              <h3>{group}</h3>
+              <dl>
+                {items.map(([name, text]) => (
+                  <div>
+                    <dt>{name}</dt>
+                    <dd>{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))
+        }
+      </section>
+
+      <section class="wrap fit">
+        <h2>Cocok untuk Anda?</h2>
+        <div>
+          <h3>Cocok kalau</h3>
+          <ul>
+            <li>Aplikasi Anda sudah memakai Docker Compose, atau mudah dipindahkan ke sana.</li>
+            <li>Satu aplikasi dipakai beberapa instansi atau cabang, masing-masing dengan server sendiri.</li>
+            <li>Anda ingin deploy otomatis tanpa memelihara Jenkins atau skrip SSH.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Belum cocok kalau</h3>
+          <ul>
+            <li>Setiap anggota tim perlu hak akses yang berbeda. Sekarang semua user panel punya akses penuh.</li>
+            <li>Anda butuh Kubernetes, autoscaling, atau perpindahan otomatis saat server mati.</li>
+            <li>Server Anda bukan Linux.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="closing">
+        <div class="wrap">
+          <h2>Pasang di server Anda</h2>
+          <InstallCommand />
+          <p>
+            Installer menanyakan cara membuka panel, lalu menampilkan password admin. Setelah itu,
+            ikuti <a href="/docs/mulai/aplikasi-pertama/">panduan aplikasi pertama</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <p>Dockotter, lisensi MIT.</p>
+      <nav aria-label="Tautan lain">
+        <a href="/docs/">Docs</a>
+        <a href={repo}>GitHub</a>
+        <a href="https://hub.docker.com/r/ulilamry/dockotter">Docker Hub</a>
+        <a href={`${repo}/blob/main/CHANGELOG.md`}>Changelog</a>
+      </nav>
+    </footer>
+  </body>
+</html>

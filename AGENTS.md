@@ -18,6 +18,7 @@ Entry point untuk AI agent dan kontributor. Baca file ini di setiap sesi, lalu b
 | Menambah modul atau fitur | [docs/skills/create-module.md](docs/skills/create-module.md) |
 | Menulis test integrasi / E2E | [docs/skills/write-e2e-test.md](docs/skills/write-e2e-test.md) |
 | Rilis dan deploy | [docs/skills/deploy-check.md](docs/skills/deploy-check.md) |
+| Landing page dan docs untuk pengguna | [website/README.md](website/README.md) |
 
 `PLAN.md` dan `blueprint-*.md` adalah dokumen perencanaan awal. Sebagian isinya sudah usang (misalnya masih menyebut React). Jika dokumen dan kode berbeda, **kode yang benar**; perbaiki dokumennya.
 
@@ -31,6 +32,7 @@ make test                         # go test -v -race ./...
 make build                        # build UI lalu binary statis bin/panel
 cd web && npm run dev             # Vite di :5173, proxy /api ke :8080
 cd web && npm run check           # svelte-check
+cd website && npm run build       # landing dan docs, terpisah dari panel
 ```
 
 Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon atau image ringan tidak tersedia.
@@ -66,8 +68,8 @@ Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon ata
 
 1. Baca `active-state.md` dan PRD fitur terkait.
 2. Kerjakan perubahan sekecil mungkin yang menyelesaikan tugas, beserta test-nya.
-3. Jalankan `make lint` dan `make test`. Jika menyentuh `web/`, jalankan juga `npm run check`.
-4. Perbarui dokumen yang terdampak: PRD fitur, `api-contracts.md`, atau `database-schema.md`.
+3. Jalankan `make lint` dan `make test`. Jika menyentuh `web/`, jalankan juga `npm run check`; jika menyentuh `website/`, `npm run build` di sana.
+4. Perbarui dokumen yang terdampak: PRD fitur, `api-contracts.md`, `database-schema.md`, atau halaman tutorial di `website/`.
 5. Perbarui `active-state.md`. Tambahkan ke `lessons-learned.md` hanya jika ada bug nyata dengan penyebab yang sudah dipastikan.
 
 Commit memakai Conventional Commits (`feat:`, `fix(web):`, `docs:`). Jangan commit, push, atau membuat tag kecuali diminta. Jangan pernah commit `.env` atau isi `data/`.

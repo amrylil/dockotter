@@ -1,0 +1,61 @@
+/* Starlight in the colours of design/brand/BRAND_GUIDELINES.md. */
+:root {
+  --sl-font: 'Archivo Variable';
+  --sl-font-mono: 'JetBrains Mono Variable';
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.1875rem;
+  --sl-content-width: 46rem;
+
+  --sl-color-accent-low: #10264d;
+  --sl-color-accent: #3b82f6;
+  --sl-color-accent-high: #a9c9ff;
+  --sl-color-gray-1: #e8edf5;
+  --sl-color-gray-2: #c0cad9;
+  --sl-color-gray-3: #8c9ab0;
+  --sl-color-gray-4: #54637a;
+  --sl-color-gray-5: #2a3950;
+  --sl-color-gray-6: #17243a;
+  --sl-color-black: #0c1728;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dfe9fb;
+  --sl-color-accent: #0b57d0;
+  --sl-color-accent-high: #083d92;
+  --sl-color-white: #0f1f33;
+  --sl-color-gray-1: #1b2c44;
+  --sl-color-gray-2: #2f4059;
+  --sl-color-gray-3: #51617a;
+  --sl-color-gray-4: #8492a7;
+  --sl-color-gray-5: #c3ccd9;
+  --sl-color-gray-6: #e9eef5;
+  --sl-color-gray-7: #f4f7fb;
+  --sl-color-black: #ffffff;
+}
+
+body {
+  word-spacing: 0.04em; /* Archivo pulls the space after a k too tight */
+}
+
+/* Starlight sizes this for "Auto"; the Indonesian "Otomatis" needs more room. */
+starlight-theme-select select {
+  width: 9em;
+}
+
+h1,
+.sl-markdown-content :is(h2, h3) {
+  font-stretch: 112%;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.site-title img {
+  height: 2.25rem;
+}
+
+/* Wide tables scroll on their own instead of widening the page on a phone. */
+.sl-markdown-content table {
+  font-size: 0.9375rem;
+}

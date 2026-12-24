@@ -59,6 +59,7 @@ web/
   src/pages/          Satu file per halaman
   src/components/     Komponen bersama
   src/lib/            API client, tipe, router, SSE, tema, kelas komponen (ui.ts)
+website/              Landing dan docs pengguna (Astro + Starlight), di-deploy terpisah dan tidak masuk image
 design/brand/         Logo dan panduan brand
 ```
 

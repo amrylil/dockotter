@@ -1,0 +1,245 @@
+---
+// An example of the deployment matrix in the panel. The failed server is deliberate: it shows that
+// one server does not hold up the others.
+type Status = 'done' | 'failed' | 'skipped';
+
+const steps = ['Pull', 'Migrasi', 'Start', 'Verifikasi'];
+const servers: { name: string; time: string; cells: Status[] }[] = [
+  { name: 'A', time: '24 dtk', cells: ['done', 'done', 'done', 'done'] },
+  { name: 'B', time: '31 dtk', cells: ['done', 'done', 'done', 'done'] },
+  { name: 'C', time: '9 dtk', cells: ['done', 'failed', 'skipped', 'skipped'] },
+  { name: 'D', time: '27 dtk', cells: ['done', 'done', 'done', 'done'] },
+];
+const labels: Record<Status, string> = { done: 'Selesai', failed: 'Gagal', skipped: 'Dilewati' };
+// Servers work at the same time but not at the same speed.
+const pace = [0, 0.18, 0.08, 0.3];
+---
+
+<figure class="board">
+  <div class="source">
+    <span class="commit">push ke <b>main</b></span>
+    <span class="build">Panel build dan push image</span>
+    <span class="once">1 kali untuk 4 server</span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Server</th>
+        {steps.map((step) => <th scope="col">{step}</th>)}
+        <th scope="col" class="time">Durasi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        servers.map((server, row) => (
+          <tr>
+            <th scope="row"><span class="prefix">Server </span>{server.name}</th>
+            {server.cells.map((status, column) => (
+              <td>
+                <span class:list={['cell', status]} style={`--at: ${(0.5 + column * 0.45 + pace[row]).toFixed(2)}s`}>
+                  {labels[status]}
+                </span>
+              </td>
+            ))}
+            <td class="time">{server.time}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+
+  <figcaption>
+    Contoh satu rilis. Migrasi di Server C gagal, jadi versi lamanya tetap berjalan, dan tiga server lain tidak
+    ikut tertahan. Setelah diperbaiki, cukup ulangi Server C.
+  </figcaption>
+</figure>
+
+<style>
+  .board {
+    margin: 0;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1.5rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.9375rem;
+  }
+
+  .commit {
+    font-family: var(--mono);
+    font-size: 0.875rem;
+  }
+
+  .build {
+    font-weight: 600;
+  }
+
+  .once {
+    margin-inline-start: auto;
+    color: var(--muted);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 0.25rem;
+    text-align: start;
+  }
+
+  thead th {
+    padding-top: 0.875rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  tbody th {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  th:first-child {
+    width: 22%;
+    padding-inline-start: 1.5rem;
+  }
+
+  .time {
+    width: 14%;
+    padding-inline-end: 1.5rem;
+    text-align: end;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell {
+    display: block;
+    padding: 0.375rem 0.625rem;
+    border-radius: 4px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    animation: settle 0.35s ease-out var(--at) backwards;
+  }
+
+  .done {
+    background: var(--done-bg);
+    color: var(--done);
+  }
+
+  .failed {
+    background: var(--failed-bg);
+    color: var(--failed);
+  }
+
+  .skipped {
+    background: var(--idle-bg);
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  @keyframes settle {
+    from {
+      background: var(--idle-bg);
+      color: transparent;
+    }
+  }
+
+  figcaption {
+    padding: 1rem 1.5rem 1.25rem;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 40rem) {
+    .source,
+    figcaption {
+      padding-inline: 1rem;
+    }
+
+    .once {
+      margin-inline-start: 0;
+    }
+
+    .time {
+      display: none;
+    }
+
+    th:first-child {
+      width: 24%;
+      padding-inline-start: 1rem;
+    }
+
+    th,
+    td {
+      padding-inline: 0.1875rem;
+    }
+
+    tr > :nth-last-child(2) {
+      padding-inline-end: 0.75rem;
+    }
+
+    thead th,
+    .cell {
+      font-size: 0.75rem;
+      letter-spacing: -0.01em;
+    }
+
+    .cell {
+      padding: 0.375rem 0;
+      text-align: center;
+    }
+
+    thead th:not(:first-child) {
+      text-align: center;
+    }
+
+    tbody th {
+      font-size: 0.875rem;
+    }
+  }
+
+  /* The smallest phones: "Server" is in the column heading already, so rows keep only the letter. */
+  @media (max-width: 23rem) {
+    tbody .prefix {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    th:first-child {
+      width: 19%;
+    }
+
+    thead th,
+    .cell {
+      font-size: 0.6875rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cell {
+      animation: none;
+    }
+  }
+</style>
