@@ -238,10 +238,15 @@ func TestPerProjectLockingParallelismAndPullRollback(t *testing.T) {
 
 	fake := &fakeSyncExecutor{
 		activeBySlug: make(map[string]int),
+		holdCh:       make(chan struct{}),
 	}
+	release := sync.OnceFunc(func() { close(fake.holdCh) })
 	mgr := NewManager(database, cfg, fake, logger)
 	mgr.SetVerifyWindow(200 * time.Millisecond)
-	t.Cleanup(func() { _ = mgr.Shutdown(context.Background()) })
+	t.Cleanup(func() {
+		release()
+		_ = mgr.Shutdown(context.Background())
+	})
 
 	// Enqueue 2 deployments for projA and 1 for projB simultaneously.
 	dA1, err := mgr.Enqueue(ctx, DeployRequest{ProjectID: projA.ID, TriggerType: "manual", ImageTag: "v1.0.0"})
@@ -256,6 +261,14 @@ func TestPerProjectLockingParallelismAndPullRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("enqueue dB1: %v", err)
 	}
+
+	// Pulls are held until both projects are in one, however slow the machine is. The pause after that
+	// gives a second deployment of projA the chance to start too early.
+	for deadline := time.Now().Add(5 * time.Second); atomic.LoadInt32(&fake.totalActive) < 2 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(80 * time.Millisecond)
+	release()
 
 	gotA1 := waitForDeployment(t, database, dA1.ID, 5*time.Second)
 	gotA2 := waitForDeployment(t, database, dA2.ID, 5*time.Second)
