@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-25
+
+Download a backup on the Backup page, then upgrade with `docker compose pull && docker compose up -d`. If `PANEL_VERSION` in `.env` names a fixed version, set it to `v2.8.0` first. From a version older than `v2.7.0`, read the notes under each version in between as well.
+
+Workers can keep their `v2.7.0` agent. Only a worker that gets its own folder needs its agent installed again, with the command that the panel shows.
+
+This release adds database migration `011`. Going back to `v2.7.0` works with the same database, but that version ignores the folders: apps outside `PANEL_ALLOWED_BASE_DIR` still deploy, but their folder is refused when you save it, and **Rotate token** shows a command without it.
+
 ### Added
 - Each worker can keep its apps in its own folder, such as `/www/wwwroot` on a server with aaPanel. Set it when you add the node, or later with **Change folder**, which also issues a new token because the agent has to be installed again with that folder mounted. Nodes without a folder keep using `PANEL_ALLOWED_BASE_DIR`. Adds database migration `011`.
 

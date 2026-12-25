@@ -6,9 +6,9 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 ## Posisi sekarang
 
-- Rilis stabil terakhir: **v2.7.0**, disiapkan 2026-12-24. Terbit setelah tag `v2.7.0` di-push. Sebelumnya v2.6.0 dan v2.5.0 (2026-12-24).
+- Rilis stabil terakhir: **v2.8.0**, disiapkan 2026-12-25. Terbit setelah tag `v2.8.0` di-push. Sebelumnya v2.7.0 dan v2.6.0 (2026-12-24).
 - Semua tahap di `PLAN.md` (0–6) selesai, dan semua issue GitHub tertutup.
-- Pemeriksaan 2026-12-24: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
+- Pemeriksaan 2026-12-25: `go vet` bersih, `go test ./...` lulus, `svelte-check` tanpa error.
 - Struktur dokumentasi agent (`AGENTS.md`, `docs/`) baru dibuat.
 - Deploy `build`/`upload` dan rollback di node remote sudah diperbaiki di v2.3.0-rc1. **Agent di semua worker harus ikut diperbarui.**
 - Instalasi lewat Docker Hub (`ulilamry/dockotter`) dan `install.sh`, dengan pilihan tanpa domain, Cloudflare Tunnel, Caddy, Nginx, atau Apache. `install.sh` dan `docker-compose.yml` diambil langsung dari `main`, jadi perubahannya berlaku begitu di-push. Belum dicoba: tunnel dengan token asli dan sertifikat Let's Encrypt. Tag `v2` dan `latest` mulai ada sejak v2.3.0.
@@ -24,7 +24,7 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 - Menu Backup ([PRD](../prd/features/backup.md)) masuk v2.7.0, tanpa migrasi baru. Sudah dicoba di satu mesin dengan image asli: upgrade dari v2.6.0 dan kembali lagi, agent v2.6.0, serta pindah ke instalasi dengan master key berbeda, termasuk 2FA dan provider domain. Belum dicoba: server terpisah, dan tampilannya di browser.
 
-- Folder aplikasi per server ([PRD](../prd/features/multi-server-nodes.md#folder-aplikasi)) selesai dan belum dirilis, dengan migrasi `011`. Sudah dicoba dengan panel dan agent asli di satu mesin.
+- Folder aplikasi per server ([PRD](../prd/features/multi-server-nodes.md#folder-aplikasi)) masuk v2.8.0, dengan migrasi `011`. Sudah dicoba di satu mesin dengan image asli: upgrade dari v2.7.0 dan kembali lagi, serta deploy lewat agent v2.7.0. Belum dicoba di server aaPanel.
 
 - Landing dan docs pengguna ada di [website/](../../website/README.md), belum di-deploy. Panduan Cloudflare Access di sana ditulis dari dokumentasi Cloudflare dan belum dicoba dengan akun asli.
 

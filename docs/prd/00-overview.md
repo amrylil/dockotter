@@ -84,3 +84,4 @@ Pembatasan berdasarkan role, manajemen user dari UI, notifikasi, backup terjadwa
 | v2.5.0 | Panel tertutup dari internet dengan `PANEL_PUBLIC_URL`, panduan Tailscale |
 | v2.6.0 | File Compose dari repo Git dikirim ke semua server |
 | v2.7.0 | Backup dan restore panel dengan satu file, juga untuk pindah server |
+| v2.8.0 | Folder aplikasi yang berbeda per server |
