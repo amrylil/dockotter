@@ -139,6 +139,8 @@ export interface NodeInfo {
   status: string;
   last_seen_at?: string;
   agent_version?: string;
+  /** All apps on the server are in this folder. */
+  base_dir: string;
 }
 
 export interface PanelSettings {

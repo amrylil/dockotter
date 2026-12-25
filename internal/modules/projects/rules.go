@@ -40,6 +40,11 @@ type Input struct {
 
 var composeServicePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
+// nodeID returns the node that a project runs on.
+func nodeID(in Input, existing db.Project) int64 {
+	return cmp.Or(max(in.NodeID, 0), max(existing.NodeID, 0), 1)
+}
+
 // build validates in and returns the project it describes. existing is the project being changed, or
 // an empty one for a new project. Secrets are carried over from existing; new ones in the input are
 // not looked at here.
@@ -59,7 +64,7 @@ func build(in Input, existing db.Project, baseDir string) (*db.Project, error) {
 		RegistryID:      existing.RegistryID,
 		ImageRef:        strings.TrimSpace(in.ImageRef),
 		LogParserType:   cmp.Or(strings.TrimSpace(in.LogParserType), "plain"),
-		NodeID:          cmp.Or(max(in.NodeID, 0), max(existing.NodeID, 0), 1),
+		NodeID:          nodeID(in, existing),
 	}
 	if in.RegistryID != nil {
 		p.RegistryID = max(*in.RegistryID, 0)

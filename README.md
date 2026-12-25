@@ -276,6 +276,17 @@ Server tempat panel terpasang sudah tersedia sebagai node `local`. Server lain m
 
 Agent menolak alamat `http://`, kecuali untuk panel di mesin yang sama. Token, nilai env, dan login registry lewat koneksi ini.
 
+### Folder aplikasi yang berbeda per server
+
+> Perlu panel `v2.8.0` atau lebih baru.
+
+Bawaannya, semua aplikasi harus berada di bawah `/var/www`. Untuk server yang memakai folder lain, misalnya `/www/wwwroot` pada aaPanel, atur di **Cluster nodes**:
+
+* **Server baru:** isi **App folder** saat mendaftarkannya.
+* **Server yang sudah terdaftar:** klik **Change folder**. Agent terputus dan mendapat token baru, jadi hapus agent lama dengan `docker rm -f dockpilot-agent`, lalu tempel perintah yang tampil. Aplikasi tetap berjalan.
+
+Setiap server punya satu folder, dan agent hanya mendapat akses tulis ke folder itu. Folder tidak bisa diganti selama masih ada project di luar folder yang baru. Untuk server panel sendiri, folder diatur lewat `PANEL_ALLOWED_BASE_DIR`.
+
 ### Memperbarui agent atau mengganti token
 
 Lakukan ini setelah memperbarui panel, saat token bocor, atau saat alamat panel berubah. Aplikasi di server itu tidak ikut berhenti.
@@ -312,7 +323,7 @@ Pilih mode sesuai asal image:
 | [`pull`](#mode-pull-dari-registry) | Image sudah ada di registry | Menarik image, lalu menyalakan |
 | [`upload`](#mode-upload-dari-file) | Server tidak bisa menjangkau Git atau registry | Memuat file image yang Anda upload, lalu menyalakan |
 
-Semua folder aplikasi harus berada di bawah `/var/www`.
+Semua folder aplikasi harus berada di bawah `/var/www`, atau di [folder yang diatur untuk server itu](#folder-aplikasi-yang-berbeda-per-server).
 
 ### Mode `build`: dari Git
 
@@ -389,7 +400,7 @@ Ikuti [Menghubungkan server](#menghubungkan-server) untuk server A, B, dan C. Se
 Ikuti [Menambahkan registry](#menambahkan-registry), lalu klik **Test login** dari setiap node.
 
 ### 4. Siapkan file Compose di setiap server
-Letakkan sendiri file Compose di folder aplikasi, di bawah `/var/www`.
+Letakkan sendiri file Compose di folder aplikasi, di bawah `/var/www` atau [folder server itu](#folder-aplikasi-yang-berbeda-per-server).
 
 > **Mulai `v2.6.0`**, langkah ini bisa dilewati: aktifkan **Send the Compose file from the repository** di project. Setiap deploy lalu mengirim file Compose dari repo ke semua server dan membuat foldernya. Pakai `image:` seperti di bawah, dan jangan me-mount file lain dari repo. Port yang berbeda per server diisi lewat env, misalnya `"127.0.0.1:${APP_PORT}:3000"`.
 
@@ -880,7 +891,7 @@ Belum ketemu? Buat [issue di GitHub](https://github.com/amrylil/dockotter/issues
 | `PANEL_DB_PATH` | `./data/panel.db` | Tidak | Lokasi file database SQLite |
 | `PANEL_DATA_DIR` | `./data` | Tidak | Direktori penyimpanan runtime (`logs/`, `uploads/`) |
 | `PANEL_MASTER_KEY` | — | **Ya** | Kunci enkripsi AES-256-GCM 32-byte (64-char hex, base64, atau raw 32-byte) |
-| `PANEL_ALLOWED_BASE_DIR` | `/var/www` | Tidak | Direktori dasar allowlist untuk validasi `work_dir` & `custom_log_path` |
+| `PANEL_ALLOWED_BASE_DIR` | `/var/www` | Tidak | Direktori dasar allowlist untuk validasi `work_dir` & `custom_log_path`. Server lain bisa punya [folder sendiri](#folder-aplikasi-yang-berbeda-per-server) |
 | `PANEL_ADMIN_USER` | — | Opsional | Username admin awal (di-seed otomatis jika tabel `users` kosong) |
 | `PANEL_ADMIN_PASS` | — | Opsional | Password admin awal (wajib diisi berpasangan dengan `PANEL_ADMIN_USER`). Mengubahnya setelah itu tidak berpengaruh |
 | `PANEL_COOKIE_SECURE` | `false` | Tidak | Set `true` di produksi HTTPS (misal di belakang Cloudflare Tunnel) |
@@ -992,6 +1003,7 @@ Format request, response, dan status code ada di [Kontrak API](./docs/architectu
 * `GET /api/nodes` — Daftar controller lokal dan worker node remote (`online`/`offline`, `agent_version`, `last_seen_at`).
 * `POST /api/nodes` — Daftarkan worker node baru dan terbitkan one-time `agent_token` + `install_command`.
 * `POST /api/nodes/{id}/rotate-token` — Putar ulang token agent worker dan putuskan sesi lama.
+* `PUT /api/nodes/{id}/base-dir` — Ganti folder aplikasi worker, sekaligus menerbitkan token dan perintah baru.
 * `DELETE /api/nodes/{id}` — Hapus worker node (melindungi node lokal `#1` dan node yang masih dipakai target).
 * `GET /api/nodes/{id}/metrics` & `GET /api/host/metrics?node_id=...` — Ambil telemetri host lokal atau remote node via WebSocket RPC.
 * `GET /ws/agent` — Endpoint outbound WebSocket worker agent (Bearer agent token + pengecekan SemVer `MAJOR`).

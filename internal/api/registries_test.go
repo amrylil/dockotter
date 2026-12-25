@@ -39,7 +39,7 @@ func TestRegistriesAPI(t *testing.T) {
 		return &loginExec{node: id, calls: &calls}
 	})
 	env.srv = NewServer(env.db, env.cfg, exec, env.runner, nil)
-	node, err := db.CreateNode(t.Context(), env.db, "pemda-a", "hash")
+	node, err := db.CreateNode(t.Context(), env.db, "pemda-a", "hash", "")
 	if err != nil {
 		t.Fatalf("CreateNode: %v", err)
 	}

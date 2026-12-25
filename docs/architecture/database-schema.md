@@ -31,7 +31,7 @@ schema_migrations              (dibuat otomatis oleh migration runner)
 | `users` | `username` unik, `password_hash`, `role`, `totp_secret_enc`, `totp_enabled`, `totp_last_step` | Hash bcrypt. Secret 2FA terenkripsi, dan terisi juga saat 2FA belum selesai diaktifkan |
 | `recovery_codes` | `user_id`, `code_hash` | SHA-256 dari kode cadangan 2FA; dihapus setelah dipakai |
 | `sessions` | `token_hash` unik, `user_id`, `expires_at` | SHA-256 dari token cookie |
-| `nodes` | `name` unik, `is_local`, `agent_token_hash`, `status`, `last_seen_at` | `id=1` adalah node lokal, dibuat saat startup |
+| `nodes` | `name` unik, `is_local`, `agent_token_hash`, `status`, `last_seen_at`, `base_dir` | `id=1` adalah node lokal, dibuat saat startup. `base_dir` kosong berarti `PANEL_ALLOWED_BASE_DIR` |
 | `projects` | `name` dan `slug` unik, `deploy_mode`, `work_dir`, `node_id`, `status`, `migrate_service`, `migrate_command`, `compose_from_git` | Lihat kolom sensitif di bawah |
 | `env_vars` | unik (`project_id`, `key`), `value_enc`, `is_secret` | Selalu terenkripsi |
 | `registries` | `name` unik, `host`, `push_user`, `push_token_enc`, `pull_user`, `pull_token_enc` | `projects.registry_id` NULL berarti login ada di project |
@@ -82,7 +82,7 @@ Tambahkan index jika ada query baru yang memfilter kolom foreign key atau kolom 
 
 ## Aturan migrasi
 
-1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (terakhir: `010`).
+1. Buat `internal/db/migrations/NNN_nama.sql` dengan nomor berikutnya (terakhir: `011`).
 2. Jangan mengubah file yang sudah dirilis. Nama file tercatat di `schema_migrations`, jadi perubahan tidak akan dijalankan ulang di instalasi lama.
 3. Migrasi berjalan otomatis saat startup, satu transaksi per file, urut nama file. Tidak ada migrasi turun.
 4. Kolom baru harus punya default atau boleh NULL, supaya data lama tetap valid.

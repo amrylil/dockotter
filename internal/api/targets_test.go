@@ -17,7 +17,7 @@ func TestTargetsAPI(t *testing.T) {
 	env := setupTestEnv(t)
 	cookie := env.loginAsAdmin(t)
 
-	node, err := db.CreateNode(t.Context(), env.db, "pemda-a", "hash")
+	node, err := db.CreateNode(t.Context(), env.db, "pemda-a", "hash", "")
 	if err != nil {
 		t.Fatalf("CreateNode: %v", err)
 	}

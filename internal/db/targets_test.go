@@ -86,7 +86,7 @@ func TestTargetsFollowProjectAndProtectUniqueness(t *testing.T) {
 		t.Fatalf("Migrate: %v", err)
 	}
 	mustExec(t, database, `INSERT INTO nodes (id, name) VALUES (1, 'local')`)
-	worker, err := CreateNode(ctx, database, "pemda-a", "hash")
+	worker, err := CreateNode(ctx, database, "pemda-a", "hash", "")
 	if err != nil {
 		t.Fatalf("CreateNode: %v", err)
 	}

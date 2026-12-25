@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -17,10 +18,19 @@ type Node struct {
 	AgentTokenHash string
 	LastSeenAt     *time.Time
 	Status         string
+	BaseDir        string // empty uses the folder of the panel; see AppsDir
+}
+
+// AppsDir returns the folder that all apps on the node must be in. panelDir is the one of the panel.
+func (n *Node) AppsDir(panelDir string) string {
+	if n.IsLocal || n.ID == 1 {
+		return panelDir
+	}
+	return cmp.Or(n.BaseDir, panelDir)
 }
 
 const nodeSelectColumns = `
-	id, name, is_local, agent_token_hash, last_seen_at, status
+	id, name, is_local, agent_token_hash, last_seen_at, status, base_dir
 `
 
 func scanNode(scanner rowScanner) (*Node, error) {
@@ -35,6 +45,7 @@ func scanNode(scanner rowScanner) (*Node, error) {
 		&tokenHash,
 		&lastSeenRaw,
 		&status,
+		&n.BaseDir,
 	); err != nil {
 		return nil, err
 	}
@@ -113,11 +124,12 @@ func GetNodeByTokenHash(ctx context.Context, database *sql.DB, tokenHash string)
 }
 
 // CreateNode registers a new remote worker node in offline state until its agent connects.
-func CreateNode(ctx context.Context, database *sql.DB, name, tokenHash string) (*Node, error) {
+// An empty baseDir uses the folder of the panel.
+func CreateNode(ctx context.Context, database *sql.DB, name, tokenHash, baseDir string) (*Node, error) {
 	res, err := database.ExecContext(ctx, `
-		INSERT INTO nodes (name, is_local, agent_token_hash, status)
-		VALUES (?, 0, ?, 'offline')
-	`, strings.TrimSpace(name), tokenHash)
+		INSERT INTO nodes (name, is_local, agent_token_hash, status, base_dir)
+		VALUES (?, 0, ?, 'offline', ?)
+	`, strings.TrimSpace(name), tokenHash, baseDir)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
 			return nil, ErrConflict
@@ -176,6 +188,52 @@ func RotateNodeTokenHash(ctx context.Context, database *sql.DB, id int64, newTok
 		return fmt.Errorf("rotate node token hash: %w", err)
 	}
 	return nil
+}
+
+// MoveNodeBaseDir changes the folder of a remote node together with its agent token, because the agent
+// that uses the old token has only the old folder mounted.
+func MoveNodeBaseDir(ctx context.Context, database *sql.DB, id int64, baseDir, newTokenHash string) error {
+	node, err := GetNodeByID(ctx, database, id)
+	if err != nil {
+		return err
+	}
+	if node.IsLocal || node.ID == 1 {
+		return ErrLocalNodeProtected
+	}
+	if _, err := database.ExecContext(ctx, `
+		UPDATE nodes
+		SET base_dir = ?, agent_token_hash = ?
+		WHERE id = ?
+	`, baseDir, newTokenHash, id); err != nil {
+		return fmt.Errorf("move node base dir: %w", err)
+	}
+	return nil
+}
+
+// ListNodePaths returns the paths on a node that projects and targets use.
+func ListNodePaths(ctx context.Context, database *sql.DB, id int64) ([]string, error) {
+	rows, err := database.QueryContext(ctx, `
+		SELECT work_dir FROM targets WHERE node_id = ?
+		UNION
+		SELECT custom_log_path FROM projects WHERE node_id = ? AND COALESCE(custom_log_path, '') != ''
+	`, id, id)
+	if err != nil {
+		return nil, fmt.Errorf("list node paths: %w", err)
+	}
+	defer rows.Close()
+
+	var paths []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, fmt.Errorf("scan node path: %w", err)
+		}
+		paths = append(paths, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate node paths: %w", err)
+	}
+	return paths, nil
 }
 
 // DeleteNode removes a remote node provided no projects or targets are assigned to it.

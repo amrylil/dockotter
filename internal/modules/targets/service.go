@@ -82,14 +82,17 @@ func (s *Service) prepare(ctx context.Context, in Input, base db.Target) (*db.Ta
 	if err != nil {
 		return nil, err
 	}
-	if placed.NodeID != base.NodeID {
-		if _, err := db.GetNodeByID(ctx, s.db, placed.NodeID); errors.Is(err, db.ErrNotFound) {
-			return nil, apperr.Invalid("selected node does not exist")
-		} else if err != nil {
-			return nil, apperr.Internal("failed to verify node", err)
-		}
+	node, err := db.GetNodeByID(ctx, s.db, placed.NodeID)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, apperr.Invalid("selected node does not exist")
 	}
-	t, err := configure(in, placed, s.cfg.AllowedBaseDir)
+	if err != nil {
+		return nil, apperr.Internal("failed to verify node", err)
+	}
+	if in.WorkDir == "" && (base.ID == 0 || placed.NodeID != base.NodeID) {
+		in.WorkDir = placed.WorkDir // it may not be allowed on this node
+	}
+	t, err := configure(in, placed, node.AppsDir(s.cfg.AllowedBaseDir))
 	if err != nil {
 		return nil, err
 	}

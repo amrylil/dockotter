@@ -24,6 +24,7 @@
   let nodeId = $state(1);
   let branch = $state('');
   let workDir = $state('');
+  let workDirTouched = $state(false);
   let composeFile = $state('');
   let composeName = $state('');
   let composeNameTouched = $state(false);
@@ -82,6 +83,15 @@
     return nodes.find((n) => n.id === id);
   }
 
+  let baseDir = $derived(nodeOf(nodeId)?.base_dir ?? '/var/www');
+
+  // Every server can keep its apps in a different folder.
+  function suggestWorkDir() {
+    if (editing !== 'new' || workDirTouched || !project) return;
+    const same = project.work_dir.startsWith(`${baseDir}/`);
+    workDir = same ? project.work_dir : `${baseDir}/${project.work_dir.split('/').pop() || project.slug}`;
+  }
+
   // The project slug works on any server that does not run this project yet.
   function suggestComposeName() {
     if (editing !== 'new' || composeNameTouched || !project) return;
@@ -97,7 +107,8 @@
     const used = new Set(targets.map((t) => t.node_id));
     nodeId = nodes.find((n) => !used.has(n.id))?.id ?? 1;
     branch = project.git_branch || 'main';
-    workDir = project.work_dir;
+    workDirTouched = false;
+    suggestWorkDir();
     composeFile = project.compose_file || 'docker-compose.yml';
     composeNameTouched = false;
     migrateMode = 'off';
@@ -224,7 +235,13 @@
       {#if !editingPrimary}
         <label class="block space-y-1.5">
           <span class="block text-sm font-medium text-heading">{tr('Node')}</span>
-          <select bind:value={nodeId} onchange={suggestComposeName} class="{selectField} w-full">
+          <select
+            bind:value={nodeId}
+            onchange={() => {
+              suggestComposeName();
+              suggestWorkDir();
+            }}
+            class="{selectField} w-full">
             {#each nodes as n (n.id)}
               <option value={n.id}>{n.name} ({n.status})</option>
             {/each}
@@ -236,7 +253,16 @@
         </label>
         <label class="block space-y-1.5">
           <span class="block text-sm font-medium text-heading">{tr('Work directory')}</span>
-          <input type="text" required bind:value={workDir} class="{inputCls} font-mono" />
+          <input
+            type="text"
+            required
+            bind:value={workDir}
+            oninput={() => (workDirTouched = true)}
+            class="{inputCls} font-mono"
+          />
+          <span class="block text-sm text-body">
+            {tr('Must be inside {dir}, the app folder of this server.', { dir: baseDir })}
+          </span>
         </label>
         <label class="block space-y-1.5">
           <span class="block text-sm font-medium text-heading">{tr('Compose file')}</span>

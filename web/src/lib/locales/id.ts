@@ -630,6 +630,9 @@ export const id = {
     'Panel ini dibuka tanpa HTTPS. Sebelum menjalankan perintah ini di server lain, ganti alamat setelah --server dengan alamat https:// publik panel. Agent menolak http://.',
   'Add worker node': 'Tambah node worker',
   'Agent token': 'Token agent',
+  'All apps on that server must be inside the app folder, for example /www/wwwroot with aaPanel. The agent can write only there. Leave empty to use {dir}.':
+    'Semua aplikasi di server itu harus berada di dalam folder aplikasi, misalnya /www/wwwroot untuk aaPanel. Agent hanya bisa menulis di sana. Kosongkan untuk memakai {dir}.',
+  'App folder': 'Folder aplikasi',
   'CPU ({count} cores)': 'CPU ({count} core)',
   'Collecting host telemetry...': 'Mengumpulkan data server...',
   'Copy this token and launch command now. Only the SHA-256 hash is stored on the controller.':
@@ -637,10 +640,12 @@ export const id = {
   'Credentials for {name}': 'Kredensial untuk {name}',
   'Disk / Uptime': 'Disk / Lama menyala',
   Dismiss: 'Tutup',
+  'Failed to change the folder': 'Gagal mengganti folder',
   'Failed to create node': 'Gagal membuat node',
   'Failed to delete node': 'Gagal menghapus node',
   'Failed to load nodes': 'Gagal memuat node',
   'Failed to rotate token': 'Gagal mengganti token',
+  'If the agent already runs on that server, remove it first:': 'Jika agent sudah berjalan di server itu, hapus dulu:',
   'Last seen:': 'Terakhir terlihat:',
   'Loading nodes...': 'Memuat node...',
   'Monitor the controller host and connect outbound WebSocket worker agents.':
@@ -650,6 +655,9 @@ export const id = {
   'Registered hosts': 'Server terdaftar',
   'Registering...': 'Mendaftarkan...',
   'Rotate token': 'Ganti token',
+  'The agent disconnects and gets a new token. Install it again on that server with the command shown next. Apps keep running, but do not do this during a deployment.':
+    'Agent akan terputus dan mendapat token baru. Pasang lagi di server itu dengan perintah yang tampil setelah ini. Aplikasi tetap berjalan, tetapi jangan lakukan ini saat ada deploy.',
+  'Change folder': 'Ganti folder',
   'Worker run command': 'Perintah untuk server worker',
   'up {uptime}': 'menyala {uptime}',
 
@@ -732,6 +740,7 @@ export const id = {
   'Cloudflare tunnel ID': 'ID tunnel Cloudflare',
   'Cloudflare zone': 'Zone Cloudflare',
   'Cloudflare zone ID': 'ID zone Cloudflare',
+  'Must be inside {dir}, the app folder of this server.': 'Harus di dalam {dir}, folder aplikasi server ini.',
   'Compose name': 'Nama Compose',
   'Delete {name} and its own env values? Containers and files on the server stay.':
     'Hapus {name} beserta nilai env khususnya? Container dan file di server tetap ada.',

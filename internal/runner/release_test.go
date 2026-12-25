@@ -318,7 +318,7 @@ func newShop(t *testing.T, project db.Project, names ...string) *shop {
 
 	byNode := map[int64]*siteExec{}
 	for _, name := range names {
-		node, err := db.CreateNode(ctx, database, name, "hash-"+name)
+		node, err := db.CreateNode(ctx, database, name, "hash-"+name, "")
 		if err != nil {
 			t.Fatal(err)
 		}

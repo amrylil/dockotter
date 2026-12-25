@@ -2,8 +2,10 @@ package nodes
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/amrylil/dockpilot/internal/apperr"
 	"github.com/amrylil/dockpilot/internal/version"
@@ -20,6 +22,32 @@ func cleanName(name string) (string, error) {
 	}
 	return name, nil
 }
+
+// cleanBaseDir returns the folder for the apps of a worker as it is stored. The agent gets write
+// access to it, so folders of the system are refused. Empty means the folder of the panel.
+func cleanBaseDir(dir string) (string, error) {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return "", nil
+	}
+	// A colon separates the two sides of a Docker mount.
+	if !path.IsAbs(dir) || strings.Contains(dir, ":") || strings.ContainsFunc(dir, unicode.IsControl) {
+		return "", apperr.Invalid("base_dir must be an absolute path without a colon, such as /var/www")
+	}
+	dir = path.Clean(dir)
+	parts := strings.Split(strings.TrimPrefix(dir, "/"), "/")
+	switch parts[0] {
+	case "", "bin", "boot", "dev", "etc", "lib", "lib32", "lib64", "proc", "run", "sbin", "sys", "usr":
+		return "", errSystemDir
+	case "var":
+		if len(parts) == 1 || parts[1] == "lib" || parts[1] == "run" {
+			return "", errSystemDir
+		}
+	}
+	return dir, nil
+}
+
+var errSystemDir = apperr.Invalid("base_dir must not be a folder of the system; use one that holds only apps, such as /var/www")
 
 const agentImage = "ulilamry/dockotter"
 

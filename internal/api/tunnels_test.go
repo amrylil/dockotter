@@ -232,7 +232,7 @@ func newTunnelEnv(t *testing.T) *tunnelEnv {
 	}
 	e.targets["primary"] = list[0].ID
 	for _, name := range []string{"A", "B"} {
-		node, err := db.CreateNode(t.Context(), env.db, "node-"+name, "hash-"+name)
+		node, err := db.CreateNode(t.Context(), env.db, "node-"+name, "hash-"+name, "")
 		if err != nil {
 			t.Fatal(err)
 		}

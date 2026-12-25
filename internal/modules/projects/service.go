@@ -103,7 +103,14 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 
 // prepare validates in and returns the project to save.
 func (s *Service) prepare(ctx context.Context, in Input, existing db.Project) (*db.Project, error) {
-	p, err := build(in, existing, s.cfg.AllowedBaseDir)
+	node, err := db.GetNodeByID(ctx, s.db, nodeID(in, existing))
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, apperr.Invalid("selected node does not exist")
+	}
+	if err != nil {
+		return nil, apperr.Internal("failed to verify node", err)
+	}
+	p, err := build(in, existing, node.AppsDir(s.cfg.AllowedBaseDir))
 	if err != nil {
 		return nil, err
 	}
@@ -125,11 +132,6 @@ func (s *Service) prepare(ctx context.Context, in Input, existing db.Project) (*
 		if err := checkImage(p, reg.Host); err != nil {
 			return nil, err
 		}
-	}
-	if _, err := db.GetNodeByID(ctx, s.db, p.NodeID); errors.Is(err, db.ErrNotFound) {
-		return nil, apperr.Invalid("selected node does not exist")
-	} else if err != nil {
-		return nil, apperr.Internal("failed to verify node", err)
 	}
 	return p, nil
 }

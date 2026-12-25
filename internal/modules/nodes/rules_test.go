@@ -65,3 +65,25 @@ func TestCleanName(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanBaseDir(t *testing.T) {
+	for dir, want := range map[string]string{
+		"":                "",
+		" /www/wwwroot/ ": "/www/wwwroot",
+		"/var/www":        "/var/www",
+		"/srv//apps/./x":  "/srv/apps/x",
+		"/home/deploy":    "/home/deploy",
+	} {
+		if got, err := cleanBaseDir(dir); err != nil || got != want {
+			t.Errorf("cleanBaseDir(%q) = %q, %v, want %q", dir, got, err, want)
+		}
+	}
+	for _, dir := range []string{
+		"www", "/", "//", "/etc", "/etc/nginx", "/www/../etc", "/usr/local", "/var", "/var/lib/docker", "/var/run",
+		"/www:/etc", "/www\n/x", "/proc/1/root",
+	} {
+		if got, err := cleanBaseDir(dir); err == nil {
+			t.Errorf("cleanBaseDir(%q) = %q, want an error", dir, got)
+		}
+	}
+}

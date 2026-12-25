@@ -16,8 +16,6 @@
   // The slug and the work directory follow the name until the user types their own.
   let ownSlug = $state<string | null>(null);
   let ownWorkDir = $state<string | null>(null);
-  // The panel only accepts folders inside this one, on every node.
-  let baseDir = $state('/var/www');
 
   let deployMode = $state<DeployMode>('build');
   let nodeId = $state(1);
@@ -44,6 +42,8 @@
   let error = $state('');
 
   let slug = $derived(ownSlug ?? slugify(name));
+  // The panel only accepts folders inside the one of the node.
+  let baseDir = $derived(nodes.find((n) => n.id === nodeId)?.base_dir ?? '/var/www');
   let workDir = $derived(ownWorkDir ?? `${baseDir}/${slug || slugify(name)}`);
   let nodeName = $derived(nodes.find((n) => n.id === nodeId)?.name ?? 'local');
 
@@ -81,10 +81,6 @@
     api
       .listNodes()
       .then((res) => (nodes = res.nodes ?? []))
-      .catch(() => {});
-    api
-      .listDirs()
-      .then((res) => (baseDir = res.base_dir.replace(/\/+$/, '')))
       .catch(() => {});
   });
 

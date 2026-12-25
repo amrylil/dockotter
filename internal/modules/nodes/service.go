@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/amrylil/dockpilot/internal/docker"
 	"github.com/amrylil/dockpilot/internal/executor"
 	"github.com/amrylil/dockpilot/internal/metrics"
+	"github.com/amrylil/dockpilot/internal/validate"
 	"github.com/amrylil/dockpilot/internal/version"
 )
 
@@ -62,17 +64,20 @@ type Access struct {
 	Token string
 }
 
-// Create adds a worker.
-func (s *Service) Create(ctx context.Context, name string) (*Access, error) {
+// Create adds a worker. baseDir is the folder for its apps, or empty for the one of the panel.
+func (s *Service) Create(ctx context.Context, name, baseDir string) (*Access, error) {
 	name, err := cleanName(name)
 	if err != nil {
+		return nil, err
+	}
+	if baseDir, err = cleanBaseDir(baseDir); err != nil {
 		return nil, err
 	}
 	token, err := crypto.RandomHex(32)
 	if err != nil {
 		return nil, apperr.Internal("failed to generate agent token", err)
 	}
-	node, err := db.CreateNode(ctx, s.db, name, crypto.HashToken(token))
+	node, err := db.CreateNode(ctx, s.db, name, crypto.HashToken(token), baseDir)
 	if errors.Is(err, db.ErrConflict) {
 		return nil, apperr.Conflict("node with the same name already exists")
 	}
@@ -97,8 +102,52 @@ func (s *Service) RotateToken(ctx context.Context, id int64) (*Access, error) {
 	case err != nil:
 		return nil, err
 	}
-	s.disconnect(id)
+	return s.reissue(ctx, id, token)
+}
 
+// MoveBaseDir changes the folder for the apps of a worker. Its agent is disconnected and needs the
+// new token, so that it cannot keep running without the new folder mounted: it would write files
+// inside its own container.
+func (s *Service) MoveBaseDir(ctx context.Context, id int64, baseDir string) (*Access, error) {
+	baseDir, err := cleanBaseDir(baseDir)
+	if err != nil {
+		return nil, err
+	}
+	node, err := s.get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	node.BaseDir = baseDir
+	appsDir := node.AppsDir(s.cfg.AllowedBaseDir)
+	paths, err := db.ListNodePaths(ctx, s.db, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, used := range paths {
+		if _, err := validate.AllowedPath(appsDir, used); err != nil {
+			return nil, apperr.Conflict(fmt.Sprintf("a project on this node still uses %s, which is outside %s; change its folder first", used, appsDir))
+		}
+	}
+
+	token, err := crypto.RandomHex(32)
+	if err != nil {
+		return nil, apperr.Internal("failed to generate agent token", err)
+	}
+	err = db.MoveNodeBaseDir(ctx, s.db, id, baseDir, crypto.HashToken(token))
+	switch {
+	case errors.Is(err, db.ErrNotFound):
+		return nil, apperr.NotFound("node not found")
+	case errors.Is(err, db.ErrLocalNodeProtected):
+		return nil, apperr.Invalid("the folder of the local node is set with PANEL_ALLOWED_BASE_DIR")
+	case err != nil:
+		return nil, err
+	}
+	return s.reissue(ctx, id, token)
+}
+
+// reissue disconnects the agent that uses the previous token and returns the node with the new one.
+func (s *Service) reissue(ctx context.Context, id int64, token string) (*Access, error) {
+	s.disconnect(id)
 	node, err := db.GetNodeByID(ctx, s.db, id)
 	if err != nil {
 		return nil, apperr.Internal("failed to reload node", err)

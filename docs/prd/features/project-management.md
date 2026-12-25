@@ -19,7 +19,7 @@
 | `name` | Wajib, unik |
 | `slug` | `^[a-z0-9][a-z0-9-]{0,62}$`, unik; dibuat dari `name` jika kosong |
 | `deploy_mode` | `build`, `pull`, `upload` |
-| `work_dir` | Wajib, absolut, di dalam `PANEL_ALLOWED_BASE_DIR` setelah symlink di-resolve |
+| `work_dir` | Wajib, absolut, di dalam `PANEL_ALLOWED_BASE_DIR` atau [folder node-nya](multi-server-nodes.md#folder-aplikasi), setelah symlink di-resolve |
 | `compose_file` | Relatif terhadap `work_dir`, tidak boleh keluar darinya; default `docker-compose.yml` |
 | `compose_from_git` | Hanya untuk `build` dengan registry; default `false`. Tidak dikirim berarti tetap, dan mati sendiri jika mode atau registry tidak lagi mendukung. Lihat [File Compose dari repo](releases.md#file-compose-dari-repo) |
 | `custom_log_path` | Opsional, aturan path sama dengan `work_dir` |

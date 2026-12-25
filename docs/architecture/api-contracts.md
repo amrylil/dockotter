@@ -70,7 +70,7 @@ Tiga kasus menyimpang dari pola umum:
 | 401 | Belum login, session habis, atau signature/token salah |
 | 403 | Folder tidak bisa dibaca |
 | 404 | Tidak ditemukan |
-| 409 | Konflik: tidak ada target gagal yang bisa diulang, nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, tunnel sudah dipakai server lain, node/registry/target masih dipakai, atau restore saat ada deployment |
+| 409 | Konflik: tidak ada target gagal yang bisa diulang, nama ganda, `compose_name` atau folder target sudah dipakai, target utama dihapus, tunnel sudah dipakai server lain, node/registry/target masih dipakai, folder node diganti saat masih ada aplikasi di luarnya, atau restore saat ada deployment |
 | 426 | Versi MAJOR agent tidak cocok |
 | 429 | Terlalu banyak percobaan login, password, atau kode 2FA; lihat `Retry-After` |
 | 500 | Kesalahan internal |

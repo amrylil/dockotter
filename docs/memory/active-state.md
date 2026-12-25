@@ -24,6 +24,8 @@ Perbarui setiap selesai bekerja. Hapus item yang sudah beres; riwayatnya ada di 
 
 - Menu Backup ([PRD](../prd/features/backup.md)) masuk v2.7.0, tanpa migrasi baru. Sudah dicoba di satu mesin dengan image asli: upgrade dari v2.6.0 dan kembali lagi, agent v2.6.0, serta pindah ke instalasi dengan master key berbeda, termasuk 2FA dan provider domain. Belum dicoba: server terpisah, dan tampilannya di browser.
 
+- Folder aplikasi per server ([PRD](../prd/features/multi-server-nodes.md#folder-aplikasi)) selesai dan belum dirilis, dengan migrasi `011`. Sudah dicoba dengan panel dan agent asli di satu mesin.
+
 - Landing dan docs pengguna ada di [website/](../../website/README.md), belum di-deploy. Panduan Cloudflare Access di sana ditulis dari dokumentasi Cloudflare dan belum dicoba dengan akun asli.
 
 ## Sedang dikerjakan

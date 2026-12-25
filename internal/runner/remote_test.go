@@ -161,7 +161,7 @@ type remoteEnv struct {
 func setupRemoteEnv(t *testing.T, connect func(ctx context.Context, serverURL string)) *remoteEnv {
 	t.Helper()
 	database, cfg, logger := setupRunnerTestDB(t)
-	node, err := db.CreateNode(context.Background(), database, "worker", "hash")
+	node, err := db.CreateNode(context.Background(), database, "worker", "hash", "")
 	if err != nil {
 		t.Fatalf("CreateNode: %v", err)
 	}

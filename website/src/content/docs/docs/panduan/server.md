@@ -22,6 +22,19 @@ Server tempat panel terpasang sudah tersedia sebagai node `local`. Server lain m
 
 Agent menolak alamat `http://`, kecuali untuk panel di mesin yang sama. Token, nilai env, dan login registry lewat koneksi ini.
 
+## Folder aplikasi yang berbeda per server
+
+:::note
+Perlu panel `v2.8.0` atau lebih baru.
+:::
+
+Bawaannya, semua aplikasi harus berada di bawah `/var/www`. Untuk server yang memakai folder lain, misalnya `/www/wwwroot` pada aaPanel, atur di **Cluster nodes**:
+
+* **Server baru:** isi **App folder** saat mendaftarkannya.
+* **Server yang sudah terdaftar:** klik **Change folder**. Agent terputus dan mendapat token baru, jadi hapus agent lama dengan `docker rm -f dockpilot-agent`, lalu tempel perintah yang tampil. Aplikasi tetap berjalan.
+
+Setiap server punya satu folder, dan agent hanya mendapat akses tulis ke folder itu. Folder tidak bisa diganti selama masih ada project di luar folder yang baru. Untuk server panel sendiri, folder diatur lewat `PANEL_ALLOWED_BASE_DIR`.
+
 ## Memperbarui agent atau mengganti token
 
 Lakukan ini setelah memperbarui panel, saat token bocor, atau saat alamat panel berubah. Aplikasi di server itu tidak ikut berhenti.

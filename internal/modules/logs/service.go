@@ -70,11 +70,15 @@ func (s *Service) Container(ctx context.Context, project *db.Project, container 
 }
 
 // App opens the log file that is configured for project.
-func (s *Service) App(project *db.Project, opts logtail.Options) (Stream, error) {
+func (s *Service) App(ctx context.Context, project *db.Project, opts logtail.Options) (Stream, error) {
 	if strings.TrimSpace(project.CustomLogPath) == "" {
 		return nil, apperr.Invalid("custom_log_path is not configured for this project")
 	}
-	path, err := validate.AllowedPath(s.cfg.AllowedBaseDir, project.CustomLogPath)
+	node, err := db.GetNodeByID(ctx, s.db, project.NodeID)
+	if err != nil {
+		return nil, apperr.Internal("failed to load node", err)
+	}
+	path, err := validate.AllowedPath(node.AppsDir(s.cfg.AllowedBaseDir), project.CustomLogPath)
 	if err != nil {
 		return nil, apperr.Invalid("invalid custom_log_path: " + err.Error())
 	}

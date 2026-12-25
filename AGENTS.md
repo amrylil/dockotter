@@ -43,7 +43,7 @@ Test integrasi Docker memakai daemon lokal, dan otomatis di-skip jika daemon ata
 - Secret (token Git, password registry, env var, config provider domain) harus lewat `crypto.Encrypt` sebelum masuk DB. Token session dan agent hanya disimpan sebagai hash SHA-256.
 - Jangan kirim secret tersimpan di response API. Pakai flag `has_*`. Pengecualian yang disengaja: `webhook_secret` pada project, dan env var dengan `?reveal=true`.
 - Jangan tulis secret ke log, argumen command, atau `.git/config`.
-- Setiap path dari user harus lewat `validate.AllowedPath`; `compose_file` lewat `validate.ComposeFile`.
+- Setiap path dari user harus lewat `validate.AllowedPath` dengan folder milik node-nya (`node.AppsDir`); `compose_file` lewat `validate.ComposeFile`.
 - Hostname dan target URL domain harus lewat validator di `internal/domains/types.go`, karena nilainya masuk ke file config proxy.
 - Endpoint baru, termasuk `Routes` milik modul, masuk grup `RequireSession` di `internal/api/routes.go`, kecuali punya verifikasi sendiri seperti webhook.
 

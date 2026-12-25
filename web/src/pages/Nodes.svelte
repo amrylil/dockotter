@@ -10,11 +10,17 @@
   let metricsByNode = $state<Record<number, HostMetrics>>({});
   let loading = $state(true);
   let newName = $state('');
+  let newBaseDir = $state('');
   let creating = $state(false);
+  // The node whose folder is being changed.
+  let movingId = $state<number | null>(null);
+  let movedBaseDir = $state('');
   let busyNodeId = $state<number | null>(null);
   let issuedCreds = $state<CreateNodeResult | null>(null);
   let copiedKey = $state('');
   let error = $state('');
+
+  let panelBaseDir = $derived(nodes.find((n) => n.is_local)?.base_dir ?? '/var/www');
 
   async function loadNodesAndMetrics() {
     try {
@@ -59,14 +65,31 @@
     creating = true;
     error = '';
     try {
-      const res = await api.createNode(newName.trim());
+      const res = await api.createNode(newName.trim(), newBaseDir.trim());
       issuedCreds = res;
       newName = '';
+      newBaseDir = '';
       await loadNodesAndMetrics();
     } catch (err) {
       error = err instanceof Error ? err.message : tr('Failed to create node');
     } finally {
       creating = false;
+    }
+  }
+
+  async function handleMove(e: SubmitEvent, node: NodeInfo) {
+    e.preventDefault();
+    busyNodeId = node.id;
+    error = '';
+    try {
+      issuedCreds = await api.moveNodeBaseDir(node.id, movedBaseDir.trim());
+      movingId = null;
+      await loadNodesAndMetrics();
+      window.scrollTo({ top: 0 });
+    } catch (err) {
+      error = err instanceof Error ? err.message : tr('Failed to change the folder');
+    } finally {
+      busyNodeId = null;
     }
   }
 
@@ -147,6 +170,17 @@
         class="{inputField} w-full"
       />
     </label>
+    <label class="flex-1 min-w-[220px] space-y-1.5">
+      <span class="block text-sm font-medium text-heading">
+        {tr('App folder')}
+      </span>
+      <input
+        type="text"
+        bind:value={newBaseDir}
+        placeholder={panelBaseDir}
+        class="{inputField} w-full font-mono"
+      />
+    </label>
     <button
       type="submit"
       disabled={creating}
@@ -154,6 +188,9 @@
     >
       {creating ? tr('Registering...') : tr('Add worker node')}
     </button>
+    <p class="basis-full text-sm text-body break-words">
+      {tr('All apps on that server must be inside the app folder, for example /www/wwwroot with aaPanel. The agent can write only there. Leave empty to use {dir}.', { dir: panelBaseDir })}
+    </p>
   </form>
 
   <!-- One-time credential banner -->
@@ -205,6 +242,10 @@
             {copiedKey === 'cmd' ? tr('Copied') : tr('Copy')}
           </button>
         </div>
+        <p class="text-sm text-fg-success-strong">
+          {tr('If the agent already runs on that server, remove it first:')}
+          <code class="font-mono">docker rm -f dockpilot-agent</code>
+        </p>
         {#if window.location.protocol !== 'https:' && issuedCreds.install_command.includes(window.location.host)}
           <p class="{alert('warning')} px-3 py-2">
             {tr('You opened this panel without HTTPS. Before running the command on another server, replace the address after --server with the public https:// address of the panel. Agents refuse http://.')}
@@ -238,6 +279,7 @@
                   <div class="text-sm text-body tabular-nums">
                     Node #{node.id}{node.is_local ? ' (controller)' : ''}{node.agent_version ? ` · ${node.agent_version}` : ''}
                   </div>
+                  <div class="text-sm text-body break-all">{tr('App folder')}: <span class="font-mono">{node.base_dir}</span></div>
                 </div>
                 <StatusPill status={node.status} />
               </div>
@@ -270,10 +312,44 @@
               {/if}
             </div>
 
+            {#if movingId === node.id}
+              <form onsubmit={(e) => void handleMove(e, node)} class="p-5 space-y-3 bg-neutral-secondary">
+                <label class="block space-y-1.5">
+                  <span class="block text-sm font-medium text-heading">{tr('App folder')}</span>
+                  <input
+                    type="text"
+                    bind:value={movedBaseDir}
+                    placeholder={panelBaseDir}
+                    class="{inputField} w-full font-mono"
+                  />
+                </label>
+                <p class="text-sm text-body">
+                  {tr('The agent disconnects and gets a new token. Install it again on that server with the command shown next. Apps keep running, but do not do this during a deployment.')}
+                </p>
+                <div class="flex items-center gap-2.5">
+                  <button type="submit" disabled={busy} class={btn('primary', 'sm')}>
+                    {busy ? tr('Saving...') : tr('Change folder')}
+                  </button>
+                  <button type="button" onclick={() => (movingId = null)} class={btn('secondary', 'sm')}>{tr('Cancel')}</button>
+                </div>
+              </form>
+            {/if}
+
             <div class="px-5 py-3 bg-neutral-secondary/60 flex flex-wrap items-center justify-between gap-2 text-sm text-body tabular-nums">
               <span>{tr('Last seen:')} {node.last_seen_at ? formatDateTime(node.last_seen_at) : tr('Never')}</span>
               {#if !node.is_local}
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onclick={() => {
+                      movingId = node.id;
+                      movedBaseDir = node.base_dir;
+                    }}
+                    class={btn('secondary', 'xs')}
+                  >
+                    {tr('Change folder')}
+                  </button>
                   <button
                     type="button"
                     disabled={busy}

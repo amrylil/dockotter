@@ -30,6 +30,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/api/nodes", h.list)
 	r.Post("/api/nodes", h.create)
 	r.Post("/api/nodes/{id}/rotate-token", h.rotateToken)
+	r.Put("/api/nodes/{id}/base-dir", h.moveBaseDir)
 	r.Delete("/api/nodes/{id}", h.delete)
 	r.Get("/api/nodes/{id}/metrics", h.metrics)
 
@@ -50,9 +51,10 @@ type Response struct {
 	Status       string     `json:"status"`
 	LastSeenAt   *time.Time `json:"last_seen_at,omitempty"`
 	AgentVersion string     `json:"agent_version,omitempty"`
+	BaseDir      string     `json:"base_dir"`
 }
 
-func toResponse(n Node) Response {
+func (h *Handler) response(n Node) Response {
 	return Response{
 		ID:           n.ID,
 		Name:         n.Name,
@@ -60,6 +62,7 @@ func toResponse(n Node) Response {
 		Status:       n.Status,
 		LastSeenAt:   n.LastSeenAt,
 		AgentVersion: n.AgentVersion,
+		BaseDir:      n.AppsDir(h.svc.cfg.AllowedBaseDir),
 	}
 }
 
@@ -71,19 +74,20 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := make([]Response, 0, len(nodes))
 	for _, n := range nodes {
-		resp = append(resp, toResponse(n))
+		resp = append(resp, h.response(n))
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"nodes": resp})
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name string `json:"name"`
+		Name    string `json:"name"`
+		BaseDir string `json:"base_dir"`
 	}
 	if !httpx.ReadJSON(w, r, &req) {
 		return
 	}
-	access, err := h.svc.Create(r.Context(), req.Name)
+	access, err := h.svc.Create(r.Context(), req.Name, req.BaseDir)
 	if err != nil {
 		httpx.Fail(h.logger, w, r, err, "failed to create node")
 		return
@@ -104,6 +108,25 @@ func (h *Handler) rotateToken(w http.ResponseWriter, r *http.Request) {
 	h.writeAccess(w, r, http.StatusOK, access)
 }
 
+func (h *Handler) moveBaseDir(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.ReadID(w, r, "node")
+	if !ok {
+		return
+	}
+	var req struct {
+		BaseDir string `json:"base_dir"`
+	}
+	if !httpx.ReadJSON(w, r, &req) {
+		return
+	}
+	access, err := h.svc.MoveBaseDir(r.Context(), id, req.BaseDir)
+	if err != nil {
+		httpx.Fail(h.logger, w, r, err, "failed to change the folder of the node")
+		return
+	}
+	h.writeAccess(w, r, http.StatusOK, access)
+}
+
 // writeAccess sends a node with its new agent token and the command that installs the agent.
 func (h *Handler) writeAccess(w http.ResponseWriter, r *http.Request, status int, a *Access) {
 	server := h.svc.cfg.PublicURL
@@ -111,9 +134,9 @@ func (h *Handler) writeAccess(w http.ResponseWriter, r *http.Request, status int
 		server = panelURL(r)
 	}
 	httpx.WriteJSON(w, status, map[string]any{
-		"node":            toResponse(a.Node),
+		"node":            h.response(a.Node),
 		"agent_token":     a.Token,
-		"install_command": installCommand(server, h.svc.cfg.AllowedBaseDir, a.Node.Name, a.Token),
+		"install_command": installCommand(server, a.Node.AppsDir(h.svc.cfg.AllowedBaseDir), a.Node.Name, a.Token),
 	})
 }
 

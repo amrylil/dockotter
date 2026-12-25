@@ -9,6 +9,7 @@
 | --- | --- | --- |
 | GET, POST | `/api/nodes` | Daftar, daftarkan node |
 | POST | `/api/nodes/{id}/rotate-token` | Ganti token dan putuskan agent |
+| PUT | `/api/nodes/{id}/base-dir` | Ganti folder aplikasi, token, dan perintah agent |
 | DELETE | `/api/nodes/{id}` | Hapus node |
 | GET | `/api/nodes/{id}/metrics` | Metrik node |
 | GET | `/api/host/metrics?node_id=` | Metrik host, default lokal |
@@ -40,6 +41,13 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 - Daftar container aktif setara `docker ps`: termasuk container di luar Dockotter, tanpa yang sudah berhenti. `project` berisi `id` dan `name` jika nama Compose-nya dipakai target di node itu, selain itu `null`. Daftar ini hanya untuk dilihat; dashboard memuat ulang tiap 10 detik.
 - Node lokal (`id=1`) tidak bisa dihapus dan tidak punya token. Node yang masih dipakai project tidak bisa dihapus (409).
 
+## Folder aplikasi
+
+- Setiap worker punya satu folder dasar (`base_dir`). Semua `work_dir` dan `custom_log_path` di node itu harus berada di dalamnya, dan perintah agent me-mount folder itu saja. Kosong berarti memakai `PANEL_ALLOWED_BASE_DIR` milik panel, seperti sebelum v2.8.0. Node lokal selalu memakai milik panel.
+- Folder diisi saat mendaftarkan node atau diganti belakangan. Folder sistem (`/`, `/etc`, `/usr`, `/var/lib`, dan sejenisnya) dan path yang memuat titik dua ditolak.
+- Mengganti folder juga mengganti token dan memutus agent. Agent lama tidak me-mount folder baru, sehingga file akan ditulis di dalam container-nya sendiri tanpa error.
+- Penggantian ditolak (409) selama masih ada target atau log di luar folder yang baru.
+
 ## Keamanan
 
 - Agent menolak `--server` tanpa HTTPS sebelum mengirim token. Pengecualiannya hanya `localhost` dan alamat loopback, untuk panel di mesin yang sama; alamat jaringan lokal seperti `10.0.0.5` juga ditolak. Alamat tanpa skema dianggap `https://`.
@@ -59,4 +67,4 @@ Panel (server) ◄── WebSocket outbound ── Agent (worker)
 - Metrik dan daftar container node yang offline mengembalikan 503. Begitu juga daftar container jika Docker tidak tersedia atau agent-nya terlalu lama.
 - Setelah koneksi putus, agent tersambung kembali tanpa campur tangan.
 
-**Test:** `TestInstallCommand`, `TestPanelURL`, `TestBuildWebSocketURL`, `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`
+**Test:** `TestNodeBaseDir`, `TestCleanBaseDir`, `TestInstallCommand`, `TestPanelURL`, `TestBuildWebSocketURL`, `TestNodesCRUDAndWebSocketAgentLifecycle`, `TestHubAndClientRPCStreamingAndReconnect`, `TestRemoteDeployWithOutdatedAgentFailsClearly`, `TestCompatibleMajor`, `TestHostMetricsEndpoint`

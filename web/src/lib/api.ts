@@ -187,10 +187,18 @@ export const api = {
 
   listNodes: () => apiFetch<{ nodes: NodeInfo[] }>('/api/nodes'),
 
-  createNode: (name: string) =>
+  /** An empty baseDir uses the folder of the panel. */
+  createNode: (name: string, baseDir: string) =>
     apiFetch<CreateNodeResult>('/api/nodes', {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, base_dir: baseDir }),
+    }),
+
+  /** Also replaces the agent token, because the agent has to be installed again. */
+  moveNodeBaseDir: (id: number, baseDir: string) =>
+    apiFetch<CreateNodeResult>(`/api/nodes/${id}/base-dir`, {
+      method: 'PUT',
+      body: JSON.stringify({ base_dir: baseDir }),
     }),
 
   rotateNodeToken: (id: number | string) =>

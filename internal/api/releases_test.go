@@ -67,7 +67,7 @@ func TestReleasesAPI(t *testing.T) {
 		}
 		return rec.Body.String()
 	}
-	node, err := db.CreateNode(t.Context(), env.db, "pemda", "hash")
+	node, err := db.CreateNode(t.Context(), env.db, "pemda", "hash", "")
 	if err != nil {
 		t.Fatal(err)
 	}

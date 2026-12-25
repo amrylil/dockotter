@@ -79,7 +79,7 @@ func (h *Handler) app(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	stream, err := h.svc.App(project, opts)
+	stream, err := h.svc.App(r.Context(), project, opts)
 	h.serve(w, r, stream, err)
 }
 

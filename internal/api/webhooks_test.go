@@ -59,7 +59,7 @@ func TestWebhookFromWorkflow(t *testing.T) {
 		return project
 	}
 	app, other, built := create("app", "pull"), create("other", "pull"), create("built", "build")
-	node, err := db.CreateNode(t.Context(), env.db, "pemda", "hash")
+	node, err := db.CreateNode(t.Context(), env.db, "pemda", "hash", "")
 	if err != nil {
 		t.Fatal(err)
 	}

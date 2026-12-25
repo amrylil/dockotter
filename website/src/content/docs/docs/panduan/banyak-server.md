@@ -32,7 +32,7 @@ Ikuti [Menambahkan registry](/docs/panduan/registry/), lalu klik **Test login** 
 
 ## 4. Siapkan file Compose di setiap server
 
-Letakkan sendiri file Compose di folder aplikasi, di bawah `/var/www`.
+Letakkan sendiri file Compose di folder aplikasi, di bawah `/var/www` atau [folder server itu](/docs/panduan/server/#folder-aplikasi-yang-berbeda-per-server).
 
 :::note
 **Mulai `v2.6.0`**, langkah ini bisa dilewati: aktifkan **Send the Compose file from the repository** di project. Setiap deploy lalu mengirim file Compose dari repo ke semua server dan membuat foldernya. Pakai `image:` seperti di bawah, dan jangan me-mount file lain dari repo. Port yang berbeda per server diisi lewat env, misalnya `"127.0.0.1:${APP_PORT}:3000"`.

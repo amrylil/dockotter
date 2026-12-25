@@ -13,7 +13,7 @@ Pilih mode sesuai asal image:
 | [`pull`](/docs/mulai/aplikasi-pertama/#mode-pull-dari-registry) | Image sudah ada di registry | Menarik image, lalu menyalakan |
 | [`upload`](/docs/mulai/aplikasi-pertama/#mode-upload-dari-file) | Server tidak bisa menjangkau Git atau registry | Memuat file image yang Anda upload, lalu menyalakan |
 
-Semua folder aplikasi harus berada di bawah `/var/www`.
+Semua folder aplikasi harus berada di bawah `/var/www`, atau di [folder yang diatur untuk server itu](/docs/panduan/server/#folder-aplikasi-yang-berbeda-per-server).
 
 ## Mode `build`: dari Git
 
